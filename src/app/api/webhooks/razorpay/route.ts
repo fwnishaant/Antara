@@ -1,79 +1,103 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { RazorpayService } from '@/lib/razorpay';
+import crypto from 'crypto';
+import { z } from 'zod';
 import { store } from '@/lib/db/store';
-import { RevenueAttributionEngine } from '@/lib/analytics/attribution';
+import { RazorpayService } from '@/lib/razorpay';
+import { HttpError, ok, route } from '@/server/http';
+import { finalizeCapturedPayment, handlePaymentFailed, handlePaymentLinkPaid } from '@/server/payments';
 
-export async function POST(req: NextRequest) {
-  try {
-    const rawBody = await req.text();
-    const webhookSig = req.headers.get('x-razorpay-signature') || '';
+export const dynamic = 'force-dynamic';
 
-    const isValid = RazorpayService.verifyWebhookSignature(rawBody, webhookSig);
-    if (!isValid) {
-      return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 400 });
+const PaymentEntity = z.object({
+  id: z.string(),
+  order_id: z.string().nullish(),
+  method: z.string().nullish(),
+  error_code: z.string().nullish(),
+  error_description: z.string().nullish(),
+});
+
+const WebhookSchema = z.object({
+  event: z.string(),
+  payload: z
+    .object({
+      payment: z.object({ entity: PaymentEntity }).optional(),
+      payment_link: z.object({ entity: z.object({ id: z.string() }) }).optional(),
+    })
+    .passthrough(),
+});
+
+function malformed(): never {
+  throw new HttpError(400, 'INVALID_PAYLOAD', 'Webhook payload is missing required fields');
+}
+
+async function handleEvent(event: z.infer<typeof WebhookSchema>) {
+  const payment = event.payload.payment?.entity;
+
+  switch (event.event) {
+    case 'payment.captured':
+      if (!payment?.order_id) return malformed();
+      finalizeCapturedPayment({
+        razorpayOrderId: payment.order_id,
+        razorpayPaymentId: payment.id,
+        method: payment.method ?? undefined,
+      });
+      return { handled: event.event };
+
+    case 'payment.failed':
+      if (!payment?.order_id) return malformed();
+      await handlePaymentFailed({
+        razorpayOrderId: payment.order_id,
+        razorpayPaymentId: payment.id,
+        errorCode: payment.error_code ?? undefined,
+        errorDescription: payment.error_description ?? undefined,
+      });
+      return { handled: event.event };
+
+    case 'payment_link.paid': {
+      const link = event.payload.payment_link?.entity;
+      if (!link || !payment) return malformed();
+      handlePaymentLinkPaid({ paymentLinkId: link.id, razorpayPaymentId: payment.id });
+      return { handled: event.event };
     }
 
-    const payload = JSON.parse(rawBody);
-    const event = payload.event;
-
-    if (event === 'payment.captured') {
-      const payment = payload.payload.payment.entity;
-      store.recordPayment({
-        razorpayPaymentId: payment.id,
-        razorpayOrderId: payment.order_id,
-        orderId: `ord_${payment.order_id}`,
-        customerName: payment.email || 'Razorpay Shopper',
-        amount: payment.amount / 100,
-        status: 'captured',
-        method: payment.method,
-      });
-    } else if (event === 'payment.failed') {
-      const payment = payload.payload.payment.entity;
-      store.recordPayment({
-        razorpayPaymentId: payment.id,
-        razorpayOrderId: payment.order_id,
-        orderId: `ord_${payment.order_id}`,
-        customerName: payment.email || 'Razorpay Shopper',
-        amount: payment.amount / 100,
-        status: 'failed',
-        method: payment.method,
-        errorCode: payment.error_code,
-        errorDescription: payment.error_description,
-      });
-
-      store.recordEvent({
-        type: 'PAYMENT_FAILED',
-        customerId: 'cust_1088',
-        customerName: payment.email || 'Shopper',
-        sessionId: `sess_${Date.now()}`,
-        metadata: {
-          razorpayPaymentId: payment.id,
-          amount: payment.amount / 100,
-          reason: payment.error_description,
-        },
-      });
-    } else if (event === 'payment_link.paid') {
-      const pLink = payload.payload.payment_link.entity;
-      const order = store.createOrder({
-        customerId: 'cust_1088',
-        customerName: pLink.customer?.name || 'Vikramaditya Rao',
-        items: [{ product: store.getProductById('prod_5')!, quantity: 1 }],
-        totalAmount: pLink.amount / 100,
-        baseAmount: 0,
-        aiInfluencedAmount: pLink.amount / 100,
-        status: 'recovered',
-        paymentMethod: 'Razorpay Payment Link',
-        razorpayOrderId: pLink.order_id || pLink.id,
-        razorpayPaymentId: `pay_rec_${pLink.id}`,
-        isAiAttributed: true,
-        attributionType: 'recovery',
-      });
-
-      RevenueAttributionEngine.calculateAttribution(order);
-    }
-
-    return NextResponse.json({ status: 'ok', receivedEvent: event });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Webhook processing failed' }, { status: 500 });
+    default:
+      return { ignored: true };
   }
 }
+
+/**
+ * Razorpay webhook receiver. Order of checks: signature (on the raw bytes) → JSON →
+ * replay protection → handling. Known business outcomes (unknown order, already paid)
+ * are acknowledged with 200 so Razorpay does not retry them forever.
+ */
+export const POST = route(async (req: Request) => {
+  const rawBody = await req.text();
+  const signature = req.headers.get('x-razorpay-signature') ?? '';
+  if (!RazorpayService.verifyWebhookSignature(rawBody, signature)) {
+    throw new HttpError(400, 'INVALID_SIGNATURE', 'Webhook signature is invalid');
+  }
+
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(rawBody);
+  } catch {
+    throw new HttpError(400, 'INVALID_JSON', 'Webhook body is not valid JSON');
+  }
+  const parsed = WebhookSchema.safeParse(parsedJson);
+  if (!parsed.success) malformed();
+
+  const eventId =
+    req.headers.get('x-razorpay-event-id') ?? `sha256_${crypto.createHash('sha256').update(rawBody).digest('hex')}`;
+  if (store.hasProcessedWebhookEvent(eventId)) return ok({ duplicate: true });
+
+  let result: Record<string, unknown>;
+  try {
+    result = await handleEvent(parsed.data);
+  } catch (err) {
+    if (err instanceof HttpError && err.code === 'ORDER_NOT_FOUND') result = { ignored: 'unknown_order' };
+    else if (err instanceof HttpError && err.code === 'ALREADY_PAID') result = { ignored: 'already_paid' };
+    else throw err; // real failure: not marked processed, so Razorpay's retry can succeed later
+  }
+
+  store.markWebhookEventProcessed(eventId);
+  return ok(result);
+});
