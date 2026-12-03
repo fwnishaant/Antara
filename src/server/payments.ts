@@ -227,6 +227,14 @@ export async function handlePaymentFailed(input: {
       orderId: order.id,
     });
 
+    // The shopper may have retried and paid while the agent was working: never leave a
+    // payable recovery link on a paid order (it could charge them twice).
+    const current = store.getOrderById(order.id);
+    if (!current || isPaid(current)) {
+      void RazorpayService.cancelPaymentLink(agent.paymentLinkId);
+      throw new HttpError(409, 'ALREADY_PAID', 'This order has already been paid');
+    }
+
     const recovery: RecoveryInfo = {
       paymentLinkId: agent.paymentLinkId,
       paymentUrl: agent.paymentUrl,

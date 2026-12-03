@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { z } from 'zod';
 import { store } from '@/lib/db/store';
 import { RazorpayService } from '@/lib/razorpay';
-import { assertDemoEnabled } from '@/server/demo';
+import { assertSimulatorAvailable } from '@/server/demo';
 import { HttpError, ok, parseJson, route } from '@/server/http';
 import { handlePaymentFailed, handlePaymentLinkPaid } from '@/server/payments';
 
@@ -20,13 +20,6 @@ const SimulateSchema = z.discriminatedUnion('outcome', [
 ]);
 
 const demoPaymentId = () => `pay_demo_${crypto.randomBytes(7).toString('hex')}`;
-
-function assertSimulatorAvailable() {
-  assertDemoEnabled();
-  if (RazorpayService.getMode() === 'live') {
-    throw new HttpError(403, 'SIMULATOR_DISABLED', 'The payment simulator is disabled when live Razorpay keys are configured');
-  }
-}
 
 export const POST = route(async (req: Request) => {
   const input = await parseJson(req, SimulateSchema);

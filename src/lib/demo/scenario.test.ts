@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { store } from '@/lib/db/store';
 import { DemoScenarioRunner } from '@/lib/demo/scenario';
 import { POST as runDemo } from '@/app/api/demo/run/route';
+import { POST as resetDemoRoute } from '@/app/api/demo/reset/route';
+
+const resetDemo = () => resetDemoRoute();
 
 const post = (body: unknown) =>
   new Request('http://localhost/api/demo/run', {
@@ -80,5 +83,46 @@ describe('POST /api/demo/run', () => {
   it('is forbidden when demo mode is disabled', async () => {
     vi.stubEnv('DEMO_MODE', 'false');
     expect((await runDemo(post({ scenario: 'growth' }))).status).toBe(403);
+  });
+
+  it.each(['growth', 'recovery'])('is forbidden with live Razorpay keys and creates nothing (%s)', async (scenario) => {
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
+    vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const ordersBefore = store.getOrders().length;
+    const actionsBefore = store.getActions().length;
+
+    const res = await runDemo(post({ scenario }));
+    vi.unstubAllGlobals();
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('SIMULATOR_DISABLED');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(store.getOrders()).toHaveLength(ordersBefore);
+    expect(store.getActions()).toHaveLength(actionsBefore);
+  });
+});
+
+describe('POST /api/demo/reset', () => {
+  it('resets in demo mode', async () => {
+    expect((await resetDemo()).status).toBe(200);
+  });
+
+  it('is forbidden with live Razorpay keys and keeps real orders', async () => {
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
+    vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
+    const live = store.createOrder({
+      customerId: 'cust_live',
+      customerName: 'Live Shopper',
+      items: [],
+      status: 'pending',
+      totalAmount: 100,
+      baseAmount: 100,
+      aiInfluencedAmount: 0,
+    } as never);
+    const res = await resetDemo();
+    expect(res.status).toBe(403);
+    expect(store.getOrderById(live.id)).toBeDefined();
   });
 });

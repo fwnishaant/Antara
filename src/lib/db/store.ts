@@ -1,4 +1,5 @@
 import 'server-only';
+import crypto from 'crypto';
 import {
   Product,
   Customer,
@@ -28,6 +29,11 @@ import {
   INITIAL_SETTINGS,
   INITIAL_ANALYTICS,
 } from './data';
+
+/** Time-ordered id with random bytes, so two records made in the same millisecond never collide. */
+export function uniqueId(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}${crypto.randomBytes(4).toString('hex')}`;
+}
 
 class AntaraStore {
   private products: Product[] = [...SEEDED_PRODUCTS];
@@ -134,7 +140,7 @@ class AntaraStore {
   public addCustomer(customer: Omit<Customer, 'id'>) {
     const newCustomer: Customer = {
       ...customer,
-      id: `cust_${Date.now().toString(36)}${Math.random().toString(36).substring(2, 6)}`,
+      id: uniqueId('cust'),
     };
     this.customers.unshift(newCustomer);
     this.notify();
@@ -231,7 +237,7 @@ class AntaraStore {
     const count = this.orders.length + 904;
     const newOrder: Order = {
       ...order,
-      id: `ord_${Date.now()}`,
+      id: uniqueId('ord'),
       orderNumber: `ANT-2026-${count}`,
       createdAt: new Date().toISOString(),
     };
@@ -284,7 +290,7 @@ class AntaraStore {
   public recordPayment(payment: Omit<PaymentTransaction, 'id' | 'createdAt'>) {
     const newPayment: PaymentTransaction = {
       ...payment,
-      id: `pay_tx_${Date.now()}`,
+      id: uniqueId('pay_tx'),
       createdAt: new Date().toISOString(),
     };
     this.payments.unshift(newPayment);

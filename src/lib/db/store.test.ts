@@ -32,6 +32,22 @@ describe('store orders', () => {
     store.resetDemoData();
   });
 
+  it('gives orders and payments created in the same millisecond distinct ids', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+    const a = store.createOrder(pendingOrder('order_a'));
+    const b = store.createOrder(pendingOrder('order_b'));
+    expect(a.id).not.toBe(b.id);
+    store.updateOrder(a.id, { status: 'completed' });
+    expect(store.getOrderById(b.id)?.razorpayOrderId).toBe('order_b');
+    expect(store.getOrderById(b.id)?.status).toBe('pending');
+
+    const payment = { orderId: a.id, customerName: 'x', amount: 1, status: 'captured' as const, method: 'card' };
+    const p1 = store.recordPayment({ ...payment, razorpayPaymentId: 'p1', razorpayOrderId: 'order_a' });
+    const p2 = store.recordPayment({ ...payment, razorpayPaymentId: 'p2', razorpayOrderId: 'order_a' });
+    vi.restoreAllMocks();
+    expect(p1.id).not.toBe(p2.id);
+  });
+
   it('pending orders do not emit ORDER_COMPLETED', () => {
     const before = store.getEvents().length;
     store.createOrder(pendingOrder('order_x'));

@@ -96,7 +96,7 @@ To use real services, copy `.env.example` to `.env.local` and fill in what you h
 
 | Variable | Purpose |
 |---|---|
-| `DEMO_MODE` | Demo tools (`/demo`, `/api/demo/*`, payment simulator) are on unless this is exactly `false`. |
+| `DEMO_MODE` | Demo tools (`/demo`, `/api/demo/*`, payment simulator) are on unless this is exactly `false` (production builds included). They are always off while real Razorpay keys are configured. With `DEMO_MODE=false` and no Razorpay keys, checkout answers 503. |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` | Live LLM responses. Also switch *Dashboard → Settings → AI Agent Execution Mode* to LIVE. |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay **test** keys. Real Razorpay is used only when the key id starts with `rzp_test_`/`rzp_live_` and a secret is set. The browser gets the key id from the create-order API, so there is no `NEXT_PUBLIC_` Razorpay variable. |
 | `RAZORPAY_WEBHOOK_SECRET` | Must match the webhook secret in the Razorpay dashboard. With live keys and no secret, all webhooks are rejected. |

@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RazorpayService } from '@/lib/razorpay';
 
@@ -88,6 +90,34 @@ describe('webhook signature verification', () => {
   it('signs demo webhooks with the demo secret', () => {
     const body = '{}';
     expect(RazorpayService.verifyWebhookSignature(body, hmac('antara_demo_webhook_secret', body))).toBe(true);
+  });
+});
+
+describe('one demo rule (DEMO_MODE unset = demo on, also in production)', () => {
+  it('signs simulated payments in a production build with no keys and no DEMO_MODE', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(RazorpayService.signForSimulation('o', 'p')).toBe(hmac('antara_demo_key_secret', 'o|p'));
+    const body = '{}';
+    expect(RazorpayService.verifyWebhookSignature(body, hmac('antara_demo_webhook_secret', body))).toBe(true);
+  });
+
+  it('answers 503 PAYMENTS_NOT_CONFIGURED when DEMO_MODE=false and no keys are set', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DEMO_MODE', 'false');
+    expect(() => RazorpayService.signForSimulation('o', 'p')).toThrow(
+      expect.objectContaining({ status: 503, code: 'PAYMENTS_NOT_CONFIGURED' })
+    );
+  });
+});
+
+describe('.env.example', () => {
+  it('stays in demo mode when copied unchanged', () => {
+    const text = readFileSync(path.resolve(__dirname, '../../../.env.example'), 'utf8');
+    for (const line of text.split(/\r?\n/)) {
+      const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+      if (m) vi.stubEnv(m[1], m[2]);
+    }
+    expect(RazorpayService.getMode()).toBe('demo');
   });
 });
 
@@ -202,9 +232,12 @@ describe('cancelPaymentLink', () => {
 });
 
 describe('production guard', () => {
-  it('refuses to use the demo secret in production without DEMO_MODE', () => {
+  it('refuses to use the demo secret in production when DEMO_MODE=false', () => {
     vi.stubEnv('NODE_ENV', 'production');
-    expect(() => RazorpayService.verifySignature('o', 'p', 'a'.repeat(64))).toThrow('RAZORPAY_KEY_SECRET is required');
+    vi.stubEnv('DEMO_MODE', 'false');
+    expect(() => RazorpayService.verifySignature('o', 'p', 'a'.repeat(64))).toThrow(
+      expect.objectContaining({ status: 503, code: 'PAYMENTS_NOT_CONFIGURED' })
+    );
   });
 
   it('allows the demo secret in production when DEMO_MODE=true', () => {
