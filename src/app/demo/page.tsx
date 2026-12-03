@@ -3,8 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Terminal, Play, AlertTriangle, RotateCcw, Sparkles, CheckCircle2, LayoutDashboard, ArrowRight } from 'lucide-react';
-import { store } from '@/lib/db/store';
-import { DemoScenarioRunner } from '@/lib/demo/scenario';
+import { runDemoScenario, resetDemoData } from '@/lib/demo/client';
 import { Navbar } from '@/components/layout/Navbar';
 
 export default function DemoControlPanelPage() {
@@ -21,26 +20,43 @@ export default function DemoControlPanelPage() {
   const handleRunGrowthScenario = async () => {
     setIsRunning(true);
     addLog('Starting 7-Step AI Growth Scenario...');
-    await DemoScenarioRunner.runGrowthDemo((step) => {
-      addLog(`Step ${step.stepIndex}/${step.totalSteps}: ${step.title} (${step.agentName})`);
-    });
-    addLog('AI Growth Scenario Completed! Incremental revenue attributed to Merchant Dashboard.');
-    setIsRunning(false);
+    try {
+      await runDemoScenario('growth', (step) => {
+        addLog(`Step ${step.stepIndex}/${step.totalSteps}: ${step.title} (${step.agentName})`);
+      });
+      addLog('AI Growth Scenario Completed! Incremental revenue attributed to Merchant Dashboard.');
+    } catch (err) {
+      addLog(`Growth scenario failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setIsRunning(false);
+    }
   };
 
   const handleRunRecoveryScenario = async () => {
     setIsRunning(true);
     addLog('Starting 5-Step Payment Failure & Recovery Scenario...');
-    await DemoScenarioRunner.runRecoveryDemo((step) => {
-      addLog(`Step ${step.stepIndex}/${step.totalSteps}: ${step.title}`);
-    });
-    addLog('Payment Recovery Scenario Completed! Recovered Revenue metric updated.');
-    setIsRunning(false);
+    try {
+      await runDemoScenario('recovery', (step) => {
+        addLog(`Step ${step.stepIndex}/${step.totalSteps}: ${step.title}`);
+      });
+      addLog('Payment Recovery Scenario Completed! Recovered Revenue metric updated.');
+    } catch (err) {
+      addLog(`Recovery scenario failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setIsRunning(false);
+    }
   };
 
-  const handleResetData = () => {
-    store.resetDemoData();
-    addLog('Demo state reset to initial seed values (30 products, 50 customers, 100+ events).');
+  const handleResetData = async () => {
+    setIsRunning(true);
+    try {
+      await resetDemoData();
+      addLog('Demo state reset to initial seed values (30 products, 50 customers, 100+ events).');
+    } catch (err) {
+      addLog(`Reset failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setIsRunning(false);
+    }
   };
 
   return (

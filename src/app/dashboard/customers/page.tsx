@@ -1,25 +1,22 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Users, Search, Filter, ShieldAlert, Sparkles, ShoppingCart, ArrowRight, Eye, ChevronRight } from 'lucide-react';
-import { store } from '@/lib/db/store';
+import { useApi } from '@/lib/api/hooks';
+import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
-import { Customer, CustomerSegment } from '@/types';
+import { Customer, CustomerSegment, Product } from '@/types';
 
 export default function CustomersDashboardPage() {
-  const [customers, setCustomers] = useState<Customer[]>(store.getCustomers());
-  const [segments, setSegments] = useState<CustomerSegment[]>(store.getSegments());
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(customers[0]);
+  const { data, error } = useApi<{ customers: Customer[]; segments: CustomerSegment[] }>('/api/customers');
+  const customers = data?.customers ?? [];
+  const segments = data?.segments ?? [];
+  const { data: products = [] } = useApi<Product[]>('/api/products', { refreshMs: 30000 });
+  // Track the selection by id so the profile panel shows live numbers on every refresh.
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const selectedCustomer = customers.find((c) => c.id === selectedCustomerId) ?? customers[0] ?? null;
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSegmentFilter, setSelectedSegmentFilter] = useState<string>('All');
-
-  useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setCustomers(store.getCustomers());
-      setSegments(store.getSegments());
-    });
-    return unsub;
-  }, []);
 
   const filteredCustomers = customers.filter((c) => {
     const matchesQuery = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.email.toLowerCase().includes(searchQuery.toLowerCase());
@@ -29,6 +26,7 @@ export default function CustomersDashboardPage() {
 
   return (
     <div className="space-y-8 font-sans pb-12">
+      <LoadError error={error} />
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div>
@@ -121,7 +119,7 @@ export default function CustomersDashboardPage() {
               return (
                 <div
                   key={cust.id}
-                  onClick={() => setSelectedCustomer(cust)}
+                  onClick={() => setSelectedCustomerId(cust.id)}
                   className={`p-4 flex items-center justify-between hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors cursor-pointer ${
                     isSelected ? 'bg-teal-50/40 dark:bg-teal-950/30 border-l-4 border-l-teal-600' : ''
                   }`}
@@ -225,7 +223,7 @@ export default function CustomersDashboardPage() {
                   </span>
                   <div className="space-y-1">
                     {selectedCustomer.viewedProductIds.map((pId) => {
-                      const prod = store.getProductById(pId);
+                      const prod = products.find((p) => p.id === pId);
                       return (
                         <div key={pId} className="p-2 rounded bg-zinc-50 dark:bg-zinc-800/50 flex items-center justify-between">
                           <span className="truncate">{prod ? prod.name : pId}</span>

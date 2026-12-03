@@ -1,23 +1,18 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { CreditCard, ShieldCheck, AlertCircle, ArrowUpRight, Sparkles } from 'lucide-react';
-import { store } from '@/lib/db/store';
+import { useApi } from '@/lib/api/hooks';
+import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
 import { PaymentTransaction } from '@/types';
 
 export default function PaymentsDashboardPage() {
-  const [payments, setPayments] = useState<PaymentTransaction[]>(store.getPayments());
-
-  useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setPayments(store.getPayments());
-    });
-    return unsub;
-  }, []);
+  const { data: payments = [], error } = useApi<PaymentTransaction[]>('/api/payments');
 
   return (
     <div className="space-y-8 font-sans pb-12">
+      <LoadError error={error} />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div>

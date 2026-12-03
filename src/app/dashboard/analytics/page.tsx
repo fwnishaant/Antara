@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { LineChart, Sparkles, TrendingUp, Filter, BarChart2, PieChart } from 'lucide-react';
 import {
   BarChart,
@@ -14,7 +14,8 @@ import {
   Pie,
   Cell,
 } from 'recharts';
-import { store } from '@/lib/db/store';
+import { useApi } from '@/lib/api/hooks';
+import { LoadError } from '@/components/common/LoadError';
 import { formatINR } from '@/lib/utils';
 import { AnalyticsSummary } from '@/types';
 
@@ -25,17 +26,13 @@ const ATTRIBUTION_BREAKDOWN = [
 ];
 
 export default function AnalyticsDashboardPage() {
-  const [analytics, setAnalytics] = useState<AnalyticsSummary>(store.getAnalytics());
-
-  useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setAnalytics(store.getAnalytics());
-    });
-    return unsub;
-  }, []);
+  // The overview also runs the Analyst agent (an LLM call in live mode), so poll it gently.
+  const { data, error } = useApi<{ analytics: AnalyticsSummary }>('/api/analytics/overview', { refreshMs: 30000 });
+  const analytics = data?.analytics;
 
   return (
     <div className="space-y-8 font-sans pb-12">
+      <LoadError error={error} />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div>
@@ -60,7 +57,7 @@ export default function AnalyticsDashboardPage() {
             AI Revenue Contribution Channels
           </h3>
           <p className="text-xs text-zinc-500 mb-6">
-            Total AI Attributed: {formatINR(analytics.aiAttributedRevenue)}
+            Total AI Attributed: {analytics ? formatINR(analytics.aiAttributedRevenue) : '—'}
           </p>
 
           <div className="h-64 w-full flex items-center justify-center">

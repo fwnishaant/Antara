@@ -1,25 +1,31 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { Target, Play, Pause, Sparkles, ArrowLeft, BrainCircuit, ShieldAlert, TrendingUp, Users, DollarSign } from 'lucide-react';
-import { store } from '@/lib/db/store';
+import { useApi } from '@/lib/api/hooks';
+import { apiSend } from '@/lib/api/client';
+import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
 import { Campaign } from '@/types';
 
 export default function CampaignsDashboardPage() {
-  const [campaigns, setCampaigns] = useState<Campaign[]>(store.getCampaigns());
+  const { data: campaigns = [], error, mutate } = useApi<Campaign[]>('/api/campaigns');
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setCampaigns(store.getCampaigns());
-    });
-    return unsub;
-  }, []);
-
-  const handleToggleStatus = (id: string, currentStatus: Campaign['status']) => {
+  const handleToggleStatus = async (id: string, currentStatus: Campaign['status']) => {
     const nextStatus = currentStatus === 'active' ? 'paused' : 'active';
-    store.updateCampaignStatus(id, nextStatus);
+    setPendingId(id);
+    setActionError(null);
+    try {
+      await apiSend(`/api/campaigns/${encodeURIComponent(id)}`, 'PATCH', { status: nextStatus });
+      await mutate();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not update campaign');
+    } finally {
+      setPendingId(null);
+    }
   };
 
   const activeCount = campaigns.filter((c) => c.status === 'active').length;
@@ -41,6 +47,12 @@ export default function CampaignsDashboardPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 font-sans pb-16">
+      <LoadError error={error} />
+      {actionError && (
+        <div role="alert" className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs font-semibold">
+          {actionError}
+        </div>
+      )}
       {/* Back Link & Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div className="space-y-1">
@@ -202,6 +214,7 @@ export default function CampaignsDashboardPage() {
 
                 <button
                   onClick={() => handleToggleStatus(cmp.id, cmp.status)}
+                  disabled={pendingId === cmp.id}
                   className={`px-3.5 py-1.5 rounded-xl font-bold transition-colors flex items-center gap-1.5 shadow-xs ${
                     cmp.status === 'active'
                       ? 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200'
