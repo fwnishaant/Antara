@@ -108,6 +108,14 @@ export interface AgentAction {
   };
 }
 
+/** What the browser sends for a cart line: ids and quantities only, never prices. */
+export interface CartLineInput {
+  productId: string;
+  quantity: number;
+  /** Id of the logged AI bundle action this line was added from, if any. */
+  bundleActionId?: string;
+}
+
 export interface CartItem {
   product: Product;
   quantity: number;
