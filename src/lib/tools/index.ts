@@ -2,6 +2,7 @@ import { store } from '@/lib/db/store';
 import { Product, Customer, Order, CartItem, AgentAction } from '@/types';
 import { ProductsRepository } from '@/lib/db/products';
 import { CommerceAnalyticsRepository } from '@/lib/db/analytics';
+import { RazorpayService } from '@/lib/razorpay';
 
 export interface ToolResult<T = any> {
   success: boolean;
@@ -209,22 +210,34 @@ export const CommerceTools = {
     };
   },
 
-  createPaymentLink: async (customerId: string, amount: number, description: string): Promise<ToolResult<{ paymentLinkId: string; paymentUrl: string; expiresAt: string }>> => {
+  /** Creates a real Razorpay Payment Link (or a simulated one in demo mode) for the customer. */
+  createPaymentLink: async (input: {
+    customerId: string;
+    amount: number;
+    description: string;
+    referenceId: string;
+    notes?: Record<string, string>;
+  }): Promise<ToolResult<{ paymentLinkId: string; paymentUrl: string; mode: 'live' | 'demo' }>> => {
     const start = Date.now();
-    const linkId = `plink_${Math.random().toString(36).substring(2, 10)}`;
-    const paymentUrl = `https://rzp.io/l/antara_${linkId}`;
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    const customer = store.getCustomerById(input.customerId);
+    const link = await RazorpayService.createPaymentLink({
+      amountRupees: input.amount,
+      customer: {
+        name: customer?.name ?? 'Shopper',
+        email: customer?.email || undefined,
+        contact: customer?.phone || undefined,
+      },
+      description: input.description,
+      referenceId: input.referenceId,
+      notes: input.notes,
+    });
 
     return {
       success: true,
       toolName: 'createPaymentLink',
-      data: {
-        paymentLinkId: linkId,
-        paymentUrl,
-        expiresAt,
-      },
+      data: { paymentLinkId: link.id, paymentUrl: link.short_url, mode: link.mode },
       executionTimeMs: Date.now() - start,
-      explanation: `Generated Razorpay Recovery Payment Link (${linkId}) for ₹${amount} expiring in 15 minutes.`,
+      explanation: `Generated Razorpay Payment Link ${link.id} for ₹${input.amount} (${link.mode} mode).`,
     };
   },
 

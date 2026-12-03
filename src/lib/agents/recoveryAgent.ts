@@ -23,12 +23,20 @@ export class RecoveryAgent {
   public static async analyzeRecoveryOpportunity(
     customerId: string,
     cartValue: number,
-    failureReason = 'Payment gateway timeout / bank auth failure'
-  ): Promise<RecoveryAgentOutput> {
+    failureReason = 'Payment gateway timeout / bank auth failure',
+    opts: { orderId?: string } = {}
+  ): Promise<RecoveryAgentOutput & { actionId: string }> {
     const customer = store.getCustomerById(customerId);
 
-    // Call tool to create recovery payment link
-    const linkTool = await CommerceTools.createPaymentLink(customerId, cartValue, `Cart Recovery for ${customer?.name || 'Customer'}`);
+    // Call tool to create recovery payment link (tied to the order so the payment can be matched back)
+    const referenceId = opts.orderId ?? `recovery_${Date.now().toString(36)}`;
+    const linkTool = await CommerceTools.createPaymentLink({
+      customerId,
+      amount: cartValue,
+      description: `Complete your order${customer ? `, ${customer.name}` : ''}`,
+      referenceId,
+      notes: opts.orderId ? { orderId: opts.orderId } : undefined,
+    });
     const linkData = linkTool.data;
 
     const result = await AIProvider.generateStructured<RecoveryAgentOutput>({
@@ -57,8 +65,17 @@ export class RecoveryAgent {
       },
     });
 
+    // The link comes from the tool call, never from model output (an LLM could invent ids or URLs).
+    const output: RecoveryAgentOutput = {
+      ...result.data,
+      customerId,
+      cartValue,
+      paymentLinkId: linkData.paymentLinkId,
+      paymentUrl: linkData.paymentUrl,
+    };
+
     // Log Action
-    await CommerceTools.logAgentAction({
+    const logged = await CommerceTools.logAgentAction({
       agentId: 'recovery-agent',
       agentName: 'Revenue Recovery Agent',
       customerId,
@@ -74,6 +91,7 @@ export class RecoveryAgent {
       metadata: {
         paymentLinkId: linkData.paymentLinkId,
         paymentUrl: linkData.paymentUrl,
+        orderId: opts.orderId,
         cartValue,
         incentive: result.data.incentiveOffer,
         signals: ['Payment Failed', `Intent Score: ${result.data.intentScore}%`, `Recovery Prob: ${Math.round(result.data.recoveryProbability * 100)}%`],
@@ -97,11 +115,12 @@ export class RecoveryAgent {
       metadata: {
         paymentLinkId: linkData.paymentLinkId,
         paymentUrl: linkData.paymentUrl,
+        orderId: opts.orderId,
         cartValue,
         reason: failureReason,
       },
     });
 
-    return result.data;
+    return { ...output, actionId: logged.data.id };
   }
 }

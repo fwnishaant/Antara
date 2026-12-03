@@ -27,7 +27,7 @@ export interface RazorpayPaymentLinkResponse {
 
 export interface CreatePaymentLinkInput {
   amountRupees: number;
-  customer: { name: string; email: string; contact: string };
+  customer: { name: string; email?: string; contact?: string };
   description: string;
   /** Our order id; Razorpay stores it so the link can be matched back to the order. */
   referenceId: string;
@@ -177,6 +177,19 @@ export class RazorpayService {
       customer: input.customer,
       mode: 'demo',
     };
+  }
+
+  /**
+   * Cancels an unpaid recovery link (e.g. the shopper retried and paid normally), so they
+   * cannot be charged twice. Best effort: failures are logged, never thrown.
+   */
+  public static async cancelPaymentLink(paymentLinkId: string): Promise<void> {
+    if (this.getMode() !== 'live') return;
+    try {
+      await this.postToRazorpay(`/payment_links/${encodeURIComponent(paymentLinkId)}/cancel`, {});
+    } catch (err) {
+      console.error(`[razorpay] could not cancel payment link ${paymentLinkId}`, err);
+    }
   }
 
   /** Checks Razorpay's checkout signature: HMAC_SHA256(order_id|payment_id, key_secret). Never skipped. */

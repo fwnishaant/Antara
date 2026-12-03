@@ -199,16 +199,21 @@ class AntaraStore {
   }
 
   public updateActionStatus(actionId: string, status: AgentAction['status'], attributedRevenue?: number) {
-    this.actions = this.actions.map((act) => {
-      if (act.id === actionId) {
-        return {
-          ...act,
-          status,
-          attributedRevenue: attributedRevenue !== undefined ? attributedRevenue : act.attributedRevenue,
-        };
-      }
-      return act;
-    });
+    const existing = this.getActionById(actionId);
+    if (!existing) return;
+
+    const newRevenue = attributedRevenue !== undefined ? attributedRevenue : existing.attributedRevenue;
+    const delta = newRevenue - existing.attributedRevenue;
+
+    this.actions = this.actions.map((act) =>
+      act.id === actionId ? { ...act, status, attributedRevenue: newRevenue } : act
+    );
+    // Keep the agent's running total in step with its actions' attributed revenue.
+    if (delta !== 0) {
+      this.agents = this.agents.map((ag) =>
+        ag.id === existing.agentId ? { ...ag, attributedRevenue: ag.attributedRevenue + delta } : ag
+      );
+    }
     this.notify();
   }
 

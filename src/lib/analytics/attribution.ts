@@ -1,4 +1,3 @@
-import { store } from '@/lib/db/store';
 import { Order } from '@/types';
 
 export interface AttributionRecord {
@@ -9,49 +8,32 @@ export interface AttributionRecord {
   totalOrderAmount: number;
   baseAmount: number;
   aiInfluencedAmount: number;
-  attributionType: 'bundle' | 'upsell' | 'recovery' | 'discount_conversion';
+  attributionType: 'bundle' | 'upsell' | 'recovery' | 'discount_conversion' | 'none';
   aiActionId?: string;
   timestamp: string;
 }
 
+/**
+ * Describes how much of an order's revenue is attributable to AI.
+ * Pure: it reads the amounts the server priced at checkout (or set on recovery)
+ * and never re-derives them from item positions or client input.
+ */
 export class RevenueAttributionEngine {
   public static calculateAttribution(order: Order): AttributionRecord {
-    let aiInfluencedAmount = order.aiInfluencedAmount || 0;
-    let baseAmount = order.baseAmount || order.totalAmount;
-    let attributionType: AttributionRecord['attributionType'] = order.attributionType || 'bundle';
+    const recovered = order.status === 'recovered';
+    const aiInfluencedAmount = recovered ? order.totalAmount : order.isAiAttributed ? order.aiInfluencedAmount : 0;
 
-    if (order.status === 'recovered') {
-      attributionType = 'recovery';
-      aiInfluencedAmount = order.totalAmount;
-      baseAmount = 0;
-    } else if (order.items.length > 1) {
-      attributionType = 'bundle';
-      const mainItemPrice = order.items[0].product.price * order.items[0].quantity;
-      baseAmount = mainItemPrice;
-      aiInfluencedAmount = Math.max(0, order.totalAmount - baseAmount);
-    }
-
-    const record: AttributionRecord = {
+    return {
       orderId: order.id,
       orderNumber: order.orderNumber,
       customerId: order.customerId,
       customerName: order.customerName,
       totalOrderAmount: order.totalAmount,
-      baseAmount,
+      baseAmount: order.totalAmount - aiInfluencedAmount,
       aiInfluencedAmount,
-      attributionType,
+      attributionType: recovered ? 'recovery' : aiInfluencedAmount > 0 ? order.attributionType ?? 'bundle' : 'none',
       aiActionId: order.aiActionId,
       timestamp: new Date().toISOString(),
     };
-
-    // Update customer record with AI revenue gain
-    const customer = store.getCustomerById(order.customerId);
-    if (customer) {
-      store.updateCustomer(order.customerId, {
-        aiAttributedRevenue: customer.aiAttributedRevenue + aiInfluencedAmount,
-      });
-    }
-
-    return record;
   }
 }
