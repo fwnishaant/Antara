@@ -1,18 +1,11 @@
-import { NextResponse } from 'next/server';
 import { store } from '@/lib/db/store';
 import { AnalystAgent } from '@/lib/agents/analystAgent';
+import { ok, route } from '@/server/http';
 
-export async function GET() {
-  try {
-    const analytics = store.getAnalytics();
-    const insights = await AnalystAgent.analyzeMerchantPerformance();
+export const dynamic = 'force-dynamic';
 
-    return NextResponse.json({
-      success: true,
-      analytics,
-      insights,
-    });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
-}
+export const GET = route(async () => {
+  const analytics = store.getAnalytics();
+  const insights = await AnalystAgent.analyzeMerchantPerformance();
+  return ok({ analytics, insights });
+});

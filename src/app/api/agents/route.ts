@@ -1,11 +1,6 @@
-import { NextResponse } from 'next/server';
 import { store } from '@/lib/db/store';
+import { ok, route } from '@/server/http';
 
-export async function GET() {
-  try {
-    const agents = store.getAgents();
-    return NextResponse.json({ success: true, agents });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
-}
+export const dynamic = 'force-dynamic';
+
+export const GET = route(async () => ok(store.getAgents()));
