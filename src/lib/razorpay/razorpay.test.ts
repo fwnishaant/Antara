@@ -173,6 +173,34 @@ describe('createPaymentLink', () => {
   });
 });
 
+describe('cancelPaymentLink', () => {
+  it('is a no-op in demo mode', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    await RazorpayService.cancelPaymentLink('plink_demo_1');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('calls the cancel endpoint in live mode', async () => {
+    liveEnv();
+    const fetchSpy = vi.fn(async () => new Response('{"status":"cancelled"}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    await RazorpayService.cancelPaymentLink('plink_live_1');
+    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.razorpay.com/v1/payment_links/plink_live_1/cancel');
+    expect(init.method).toBe('POST');
+  });
+
+  it('logs instead of throwing when cancellation fails', async () => {
+    liveEnv();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 400 })));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(RazorpayService.cancelPaymentLink('plink_live_1')).resolves.toBeUndefined();
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+});
+
 describe('production guard', () => {
   it('refuses to use the demo secret in production without DEMO_MODE', () => {
     vi.stubEnv('NODE_ENV', 'production');

@@ -119,6 +119,8 @@ export interface CartLineInput {
 export interface CartItem {
   product: Product;
   quantity: number;
+  /** Price actually charged per unit (after any verified bundle discount). */
+  unitPrice?: number;
   selectedColor?: string;
   selectedSize?: string;
 }
@@ -137,6 +139,15 @@ export interface Order {
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   paymentLinkId?: string;
+  /** Set by the Recovery Agent when a payment for this order failed. */
+  recovery?: {
+    paymentLinkId: string;
+    paymentUrl: string;
+    incentiveOffer: string;
+    intentScore: number;
+  };
+  /** The Recovery Agent action credited if the recovery link is paid. */
+  recoveryActionId?: string;
   createdAt: string;
   isAiAttributed: boolean;
   aiActionId?: string;
