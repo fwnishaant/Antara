@@ -89,7 +89,7 @@ Razorpay must reach your server, so `localhost` won't work. Do this after deploy
 
 1. Go to **https://vercel.com/signup** → **Continue with GitHub**.
 2. **Add New → Project →** import `fwnishaant/Antara`.
-3. Framework is auto-detected as Next.js. Expand **Environment Variables** and add every variable from your `.env.local` **except** that `NEXT_PUBLIC_APP_URL` should be your Vercel URL. Keep `DEMO_MODE=true` so the public demo always works.
+3. Framework is auto-detected as Next.js. Expand **Environment Variables** and add every variable from your `.env.local` **except** that `NEXT_PUBLIC_APP_URL` should be your Vercel URL. Keep `DEMO_MODE=true`. Note: the guided demo tools (`/demo` scenarios, demo reset, payment simulator) switch themselves off whenever real Razorpay keys are set, so they can never create real Razorpay objects or wipe real orders; deploy without Razorpay keys if you want the public demo page to work.
 4. **Deploy.** Every push to `main` redeploys automatically.
 5. Go back to section 2 and register the webhook with this URL.
 

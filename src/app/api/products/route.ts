@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { store } from '@/lib/db/store';
+import { store, uniqueId } from '@/lib/db/store';
 import { ok, parseJson, route } from '@/server/http';
 import type { Product } from '@/types';
 
@@ -23,7 +23,7 @@ export const POST = route(async (req: Request) => {
   const input = await parseJson(req, CreateProductSchema);
   const product: Product = {
     ...input,
-    id: `prod_${Date.now().toString(36)}`,
+    id: uniqueId('prod'),
     tags: input.tags ?? [],
     rating: 0,
     reviewsCount: 0,

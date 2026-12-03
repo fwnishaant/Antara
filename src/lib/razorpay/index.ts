@@ -1,5 +1,6 @@
 import 'server-only';
 import crypto from 'crypto';
+import { isDemoEnabled } from '@/server/env';
 import { HttpError } from '@/server/http';
 
 export interface RazorpayOrderResponse {
@@ -52,8 +53,8 @@ function safeEqualHex(expectedHex: string, receivedHex: string): boolean {
   return crypto.timingSafeEqual(expected, received);
 }
 
-function isProductionWithoutDemo(): boolean {
-  return process.env.NODE_ENV === 'production' && process.env.DEMO_MODE !== 'true';
+function paymentsNotConfigured(): HttpError {
+  return new HttpError(503, 'PAYMENTS_NOT_CONFIGURED', 'Razorpay keys are not configured and demo mode is disabled');
 }
 
 export class RazorpayService {
@@ -71,7 +72,7 @@ export class RazorpayService {
 
   private static getKeySecret(): string {
     if (this.getMode() === 'live') return process.env.RAZORPAY_KEY_SECRET as string;
-    if (isProductionWithoutDemo()) throw new Error('RAZORPAY_KEY_SECRET is required');
+    if (!isDemoEnabled()) throw paymentsNotConfigured();
     return DEMO_KEY_SECRET;
   }
 
@@ -83,7 +84,7 @@ export class RazorpayService {
       console.warn('[razorpay] RAZORPAY_WEBHOOK_SECRET is not set; rejecting all webhooks');
       return null;
     }
-    if (isProductionWithoutDemo()) throw new Error('RAZORPAY_WEBHOOK_SECRET is required');
+    if (!isDemoEnabled()) throw paymentsNotConfigured();
     return DEMO_WEBHOOK_SECRET;
   }
 

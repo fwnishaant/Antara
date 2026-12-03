@@ -96,6 +96,29 @@ describe('priceCart', () => {
     expect(cart.lines.map((l) => l.aiInfluenced)).toEqual([false, true, true]);
   });
 
+  it('gives no discount or attribution to a product tagged into a bundle it is not part of', () => {
+    const local: PricingDeps = {
+      getProduct: (id) => (id === 'big' ? product('big', 100000, { inventory: 50 }) : products[id]),
+      getAction: deps.getAction,
+    };
+    const cart = priceCart(
+      [
+        { productId: 'p1', quantity: 1, bundleActionId: 'a1' },
+        { productId: 'p2', quantity: 1, bundleActionId: 'a1' },
+        { productId: 'p3', quantity: 1, bundleActionId: 'a1' },
+        { productId: 'big', quantity: 10, bundleActionId: 'a1' },
+      ],
+      local
+    );
+    const big = cart.lines.find((l) => l.product.id === 'big')!;
+    expect(big.unitPrice).toBe(100000);
+    expect(big.aiInfluenced).toBe(false);
+    expect(big.bundleActionId).toBeUndefined();
+    expect(cart.discount).toBe(275);
+    expect(cart.aiInfluencedAmount).toBe(708);
+    expect(cart.total).toBe(1558 + 1000000);
+  });
+
   it('gives no discount or attribution for a partial bundle', () => {
     const cart = priceCart(
       [

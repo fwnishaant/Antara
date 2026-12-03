@@ -114,7 +114,9 @@ export function priceCart(lines: CartLineInput[], deps: PricingDeps): PricedCart
       throw new PricingError('OUT_OF_STOCK', `Only ${product.inventory} of ${product.name} left in stock`);
     }
 
-    const bundle = line.bundleActionId ? validBundles.get(line.bundleActionId) : undefined;
+    // A tag counts only on products the logged bundle actually contains.
+    const tagged = line.bundleActionId ? validBundles.get(line.bundleActionId) : undefined;
+    const bundle = tagged?.metadata.productIds?.includes(line.productId) ? tagged : undefined;
     const unitPrice = bundle ? Math.round((product.price * (100 - BUNDLE_DISCOUNT_PCT)) / 100) : product.price;
 
     return {

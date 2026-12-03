@@ -158,6 +158,23 @@ describe('finalizeCapturedPayment', () => {
 });
 
 describe('handlePaymentFailed', () => {
+  it('cancels the new recovery link when a capture lands while the failure is being handled', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    const cancel = vi.spyOn(RazorpayService, 'cancelPaymentLink');
+
+    const failing = handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_f' });
+    // The shopper's immediate retry succeeds before the recovery agent has finished.
+    finalizeCapturedPayment({ razorpayOrderId, razorpayPaymentId: 'pay_retry_ok' });
+
+    await expect(failing).rejects.toMatchObject({ status: 409, code: 'ALREADY_PAID' });
+    const order = store.getOrderById(orderId)!;
+    expect(order.status).toBe('completed');
+    expect(order.paymentLinkId).toBeUndefined();
+    expect(order.recovery).toBeUndefined();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancel.mock.calls[0][0]).toMatch(/^plink_/);
+  });
+
   it('marks the order failed and creates one recovery link for the real customer', async () => {
     const { orderId, razorpayOrderId } = await checkoutOne();
     const res = await handlePaymentFailed({

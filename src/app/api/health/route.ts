@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { store } from '@/lib/db/store';
 import { RazorpayService } from '@/lib/razorpay';
-import { isDemoEnabled } from '@/server/demo';
+import { isDemoEnabled } from '@/server/env';
 
 export const dynamic = 'force-dynamic';
 
