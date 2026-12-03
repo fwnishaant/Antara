@@ -1,10 +1,18 @@
+import crypto from 'crypto';
 import { store } from '@/lib/db/store';
 import { IntentAgent } from '@/lib/agents/intentAgent';
 import { RecommendationAgent } from '@/lib/agents/recommendationAgent';
-import { GrowthAgent } from '@/lib/agents/growthAgent';
-import { RecoveryAgent } from '@/lib/agents/recoveryAgent';
 import { RazorpayService } from '@/lib/razorpay';
-import { RevenueAttributionEngine } from '@/lib/analytics/attribution';
+import { formatINR } from '@/lib/utils';
+import { proposeBundle } from '@/server/bundles';
+import { upsertCustomer } from '@/server/customers';
+import {
+  createCheckout,
+  finalizeCapturedPayment,
+  handlePaymentFailed,
+  handlePaymentLinkPaid,
+} from '@/server/payments';
+import type { Product } from '@/types';
 
 export interface ScenarioStep {
   stepIndex: number;
@@ -14,286 +22,128 @@ export interface ScenarioStep {
   description: string;
   status: 'running' | 'completed' | 'failed';
   delayMs: number;
-  data?: any;
+  data?: Record<string, unknown>;
 }
 
+interface RunOptions {
+  /** Pause between steps (server runs use 0; the page replays steps with its own timing). */
+  delayMs?: number;
+  onStep?: (step: ScenarioStep) => void;
+}
+
+export const DEMO_CUSTOMER = { name: 'Demo Shopper', email: 'demo.shopper@example.com', phone: '9876543210' };
+
+const demoSession = () => `sess_demo_${crypto.randomBytes(6).toString('hex')}`;
+const demoPaymentId = () => `pay_demo_${crypto.randomBytes(7).toString('hex')}`;
+
+/** The preferred product if it is in stock, otherwise the first in-stock product (optionally in a category). */
+function pickInStock(preferredId: string, category?: Product['category']): Product {
+  const preferred = store.getProductById(preferredId);
+  if (preferred && preferred.inventory > 0) return preferred;
+  const products = store.getProducts().filter((p) => p.inventory > 0);
+  const fallback = products.find((p) => !category || p.category === category) ?? products[0];
+  if (!fallback) throw new Error('Demo needs at least one product in stock. Reset demo data to restock.');
+  return fallback;
+}
+
+/**
+ * Guided demos that drive the same services real shoppers use: logged bundle actions,
+ * server pricing, a signed (simulated) Razorpay payment and the payment lifecycle.
+ * Every number shown in a step comes from what actually happened.
+ */
 export class DemoScenarioRunner {
-  public static async runGrowthDemo(onStep?: (step: ScenarioStep) => void): Promise<void> {
-    const totalSteps = 7;
-    const demoCustomerId = 'cust_1042';
-
-    // Step 1: Search & Intent Analysis
-    onStep?.({
-      stepIndex: 1,
-      totalSteps,
-      title: 'Customer Intent Discovery',
-      agentName: 'Intent Intelligence Agent',
-      description: 'Customer searched: "wireless active noise cancelling headphones under 5000"',
-      status: 'running',
-      delayMs: 1200,
-    });
-
-    const intentResult = await IntentAgent.analyzeIntent(demoCustomerId, 'wireless active noise cancelling headphones under 5000');
-    store.recordEvent({
-      type: 'SEARCH_PERFORMED',
-      customerId: demoCustomerId,
-      customerName: 'Rahul Sharma',
-      sessionId: `sess_demo_${Date.now()}`,
-      metadata: { query: 'wireless active noise cancelling headphones under 5000' },
-    });
-
-    await new Promise((res) => setTimeout(res, 1200));
-
-    // Step 2: Recommendations
-    onStep?.({
-      stepIndex: 2,
-      totalSteps,
-      title: 'Catalog Recommendation Selection',
-      agentName: 'Commerce Recommendation Agent',
-      description: 'Selecting AeroPulse ANC Headphones & complementary care kit.',
-      status: 'running',
-      delayMs: 1200,
-    });
-
-    const recResult = await RecommendationAgent.getRecommendations(demoCustomerId, 'Electronics', 'prod_1');
-    await new Promise((res) => setTimeout(res, 1200));
-
-    // Step 3: Product Added to Cart
-    onStep?.({
-      stepIndex: 3,
-      totalSteps,
-      title: 'Item Added to Shopping Cart',
-      agentName: 'Storefront',
-      description: 'AeroPulse ANC Wireless Headphones (₹4,999) added to cart.',
-      status: 'running',
-      delayMs: 1000,
-    });
-
-    const prod1 = store.getProductById('prod_1')!;
-    store.recordEvent({
-      type: 'PRODUCT_ADDED_TO_CART',
-      customerId: demoCustomerId,
-      customerName: 'Rahul Sharma',
-      sessionId: `sess_demo_${Date.now()}`,
-      metadata: { productId: 'prod_1', price: 4999 },
-    });
-
-    await new Promise((res) => setTimeout(res, 1000));
-
-    // Step 4: Growth Agent Bundle Offer
-    onStep?.({
-      stepIndex: 4,
-      totalSteps,
-      title: 'Dynamic Bundle Cross-Sell Intervened',
-      agentName: 'Revenue Growth Agent',
-      description: 'AI recommended Hard-Shell Case + Fast Charging Cable accessory pack (+15% AOV).',
-      status: 'running',
-      delayMs: 1500,
-    });
-
-    const growthResult = await GrowthAgent.evaluateGrowthIntervention(demoCustomerId, [{ product: prod1, quantity: 1 }]);
-    store.recordEvent({
-      type: 'AI_BUNDLE_ACCEPTED',
-      customerId: demoCustomerId,
-      customerName: 'Rahul Sharma',
-      sessionId: `sess_demo_${Date.now()}`,
-      metadata: { bundleId: 'bndl_demo', incrementalRevenue: 1298 },
-    });
-
-    await new Promise((res) => setTimeout(res, 1500));
-
-    // Step 5: Razorpay Checkout Order Creation
-    onStep?.({
-      stepIndex: 5,
-      totalSteps,
-      title: 'Razorpay Order Initialization',
-      agentName: 'Payment Agent',
-      description: 'Created server-side Razorpay Order for ₹6,297 total cart value.',
-      status: 'running',
-      delayMs: 1200,
-    });
-
-    const rzpOrder = await RazorpayService.createOrder(6297, `rcpt_demo_${Date.now()}`);
-    store.recordEvent({
-      type: 'PAYMENT_CREATED',
-      customerId: demoCustomerId,
-      customerName: 'Rahul Sharma',
-      sessionId: `sess_demo_${Date.now()}`,
-      metadata: { razorpayOrderId: rzpOrder.id, amount: 6297 },
-    });
-
-    await new Promise((res) => setTimeout(res, 1200));
-
-    // Step 6: Payment Captured & Verification
-    onStep?.({
-      stepIndex: 6,
-      totalSteps,
-      title: 'Razorpay Payment Capture',
-      agentName: 'Payment Verification',
-      description: 'Razorpay payment signature verified. Order status updated to COMPLETED.',
-      status: 'running',
-      delayMs: 1200,
-    });
-
-    const createdOrder = store.createOrder({
-      customerId: demoCustomerId,
-      customerName: 'Rahul Sharma',
-      items: [
-        { product: store.getProductById('prod_1')!, quantity: 1 },
-        { product: store.getProductById('prod_3')!, quantity: 1 },
-        { product: store.getProductById('prod_4')!, quantity: 1 },
-      ],
-      totalAmount: 6297,
-      baseAmount: 4999,
-      aiInfluencedAmount: 1298,
-      status: 'completed',
-      paymentMethod: 'Razorpay UPI',
-      razorpayOrderId: rzpOrder.id,
-      razorpayPaymentId: `pay_demo_${Date.now()}`,
-      isAiAttributed: true,
-      aiActionId: 'act_201',
-      attributionType: 'bundle',
-    });
-
-    store.recordPayment({
-      razorpayPaymentId: `pay_demo_${Date.now()}`,
-      razorpayOrderId: rzpOrder.id,
-      orderId: createdOrder.id,
-      customerName: 'Rahul Sharma',
-      amount: 6297,
-      status: 'captured',
-      method: 'upi',
-      isRecovery: false,
-    });
-
-    await new Promise((res) => setTimeout(res, 1200));
-
-    // Step 7: Revenue Attribution & Growth Analyst
-    onStep?.({
-      stepIndex: 7,
-      totalSteps,
-      title: 'AI Revenue Attributed & Dashboard Updated',
-      agentName: 'Autonomous Growth Analyst',
-      description: 'Attributed +₹1,298 incremental revenue to AI agents. Updated total revenue metrics!',
-      status: 'completed',
-      delayMs: 500,
-      data: { order: createdOrder, incrementalRevenue: 1298 },
-    });
-
-    RevenueAttributionEngine.calculateAttribution(createdOrder);
+  private static async emit(steps: ScenarioStep[], step: Omit<ScenarioStep, 'status'>, opts: RunOptions) {
+    const full: ScenarioStep = { ...step, status: 'completed' };
+    steps.push(full);
+    opts.onStep?.(full);
+    if (opts.delayMs) await new Promise((res) => setTimeout(res, opts.delayMs));
   }
 
-  public static async runRecoveryDemo(onStep?: (step: ScenarioStep) => void): Promise<void> {
+  public static async runGrowthDemo(opts: RunOptions = {}): Promise<ScenarioStep[]> {
+    const steps: ScenarioStep[] = [];
+    const totalSteps = 7;
+    const delayMs = opts.delayMs ?? 0;
+    const sessionId = demoSession();
+    const customer = upsertCustomer(DEMO_CUSTOMER);
+    const query = 'wireless noise cancelling headphones under 5000';
+
+    // 1. Intent
+    const intent = await IntentAgent.analyzeIntent(customer.id, query);
+    store.recordEvent({ type: 'SEARCH_PERFORMED', customerId: customer.id, customerName: customer.name, sessionId, metadata: { query } });
+    await this.emit(steps, { stepIndex: 1, totalSteps, title: 'Customer Intent Discovery', agentName: 'Intent Intelligence Agent', description: `Shopper searched "${query}". ${intent.summary}`, delayMs }, opts);
+
+    // 2. Recommendation
+    const primary = pickInStock('prod_1', 'Electronics');
+    await RecommendationAgent.getRecommendations(customer.id, primary.category, primary.id);
+    await this.emit(steps, { stepIndex: 2, totalSteps, title: 'Catalog Recommendation Selection', agentName: 'Commerce Recommendation Agent', description: `Recommended ${primary.name} (${formatINR(primary.price)}).`, delayMs }, opts);
+
+    // 3. Add to cart
+    store.recordEvent({ type: 'PRODUCT_ADDED_TO_CART', customerId: customer.id, customerName: customer.name, sessionId, metadata: { productId: primary.id } });
+    await this.emit(steps, { stepIndex: 3, totalSteps, title: 'Item Added to Shopping Cart', agentName: 'Storefront', description: `${primary.name} added to cart.`, delayMs }, opts);
+
+    // 4. Bundle offer (logged action that checkout can verify)
+    const bundle = proposeBundle({ productId: primary.id, sessionId, customerId: customer.id });
+    store.recordEvent({ type: 'AI_BUNDLE_ACCEPTED', customerId: customer.id, customerName: customer.name, sessionId, metadata: { actionId: bundle.actionId } });
+    await this.emit(steps, {
+      stepIndex: 4, totalSteps, title: 'Dynamic Bundle Cross-Sell Accepted', agentName: 'Revenue Growth Agent',
+      description: `Offered ${bundle.companions.map((p) => p.name).join(' + ')} as a bundle: ${formatINR(bundle.bundlePrice)} instead of ${formatINR(bundle.totalBefore)}.`,
+      delayMs,
+    }, opts);
+
+    // 5. Razorpay order (server-priced)
+    const checkout = await createCheckout({
+      lines: [bundle.primary, ...bundle.companions].map((p) => ({ productId: p.id, quantity: 1, bundleActionId: bundle.actionId })),
+      customer: DEMO_CUSTOMER,
+    });
+    await this.emit(steps, { stepIndex: 5, totalSteps, title: 'Razorpay Order Created', agentName: 'Payment Service', description: `Server-priced Razorpay order ${checkout.razorpayOrderId} for ${formatINR(checkout.amountPaise / 100)}.`, delayMs }, opts);
+
+    // 6. Signed payment, verified exactly like a real Razorpay callback
+    const paymentId = demoPaymentId();
+    const signature = RazorpayService.signForSimulation(checkout.razorpayOrderId, paymentId);
+    if (!RazorpayService.verifySignature(checkout.razorpayOrderId, paymentId, signature)) {
+      throw new Error('Demo payment signature failed verification');
+    }
+    const { order } = finalizeCapturedPayment({ razorpayOrderId: checkout.razorpayOrderId, razorpayPaymentId: paymentId, method: 'upi' });
+    await this.emit(steps, { stepIndex: 6, totalSteps, title: 'Payment Verified & Captured', agentName: 'Payment Verification', description: `HMAC signature verified. Order ${order.orderNumber} is COMPLETED.`, delayMs }, opts);
+
+    // 7. Attribution
+    await this.emit(steps, {
+      stepIndex: 7, totalSteps, title: 'AI Revenue Attributed', agentName: 'Autonomous Growth Analyst',
+      description: `${formatINR(order.aiInfluencedAmount)} of ${formatINR(order.totalAmount)} on order ${order.orderNumber} attributed to the Growth Agent's bundle.`,
+      delayMs,
+      data: { orderId: order.id, aiInfluencedAmount: order.aiInfluencedAmount },
+    }, opts);
+
+    return steps;
+  }
+
+  public static async runRecoveryDemo(opts: RunOptions = {}): Promise<ScenarioStep[]> {
+    const steps: ScenarioStep[] = [];
     const totalSteps = 5;
-    const demoCustomerId = 'cust_1088';
+    const delayMs = opts.delayMs ?? 0;
+    const product = pickInStock('prod_5');
 
-    // Step 1: Failed Checkout Event
-    onStep?.({
-      stepIndex: 1,
-      totalSteps,
-      title: 'Payment Gateway Failure Detected',
-      agentName: 'Payment Agent',
-      description: 'Customer Vikramaditya Rao attempted ₹8,999 checkout. Bank UPI timeout occurred.',
-      status: 'running',
-      delayMs: 1200,
+    const checkout = await createCheckout({ lines: [{ productId: product.id, quantity: 1 }], customer: DEMO_CUSTOMER });
+    const failed = await handlePaymentFailed({
+      razorpayOrderId: checkout.razorpayOrderId,
+      razorpayPaymentId: demoPaymentId(),
+      errorCode: 'GATEWAY_ERROR',
+      errorDescription: 'Bank UPI timeout (simulated)',
     });
 
-    store.recordEvent({
-      type: 'PAYMENT_FAILED',
-      customerId: demoCustomerId,
-      customerName: 'Vikramaditya Rao',
-      sessionId: `sess_fail_${Date.now()}`,
-      metadata: { amount: 8999, reason: 'Bank UPI timeout' },
-    });
+    await this.emit(steps, { stepIndex: 1, totalSteps, title: 'Payment Failure Detected', agentName: 'Payment Service', description: `${failed.order.customerName}'s ${formatINR(failed.order.totalAmount)} payment for ${product.name} failed: bank UPI timeout.`, delayMs }, opts);
+    await this.emit(steps, { stepIndex: 2, totalSteps, title: 'High-Intent Recovery Signal', agentName: 'Revenue Recovery Agent', description: `Intent score ${failed.recovery.intentScore}%. Starting the payment-link recovery workflow.`, delayMs }, opts);
+    await this.emit(steps, { stepIndex: 3, totalSteps, title: 'Razorpay Payment Link Created', agentName: 'Revenue Recovery Agent', description: `Payment link ${failed.recovery.paymentLinkId} created for order ${failed.order.orderNumber}. Offer: ${failed.recovery.incentiveOffer}.`, delayMs }, opts);
 
-    await new Promise((res) => setTimeout(res, 1200));
+    const { order } = handlePaymentLinkPaid({ paymentLinkId: failed.recovery.paymentLinkId, razorpayPaymentId: demoPaymentId() });
+    await this.emit(steps, { stepIndex: 4, totalSteps, title: 'Payment Link Paid', agentName: 'Payment Verification', description: `Shopper paid ${formatINR(order.totalAmount)} through the link. Order ${order.orderNumber} is RECOVERED.`, delayMs }, opts);
+    await this.emit(steps, {
+      stepIndex: 5, totalSteps, title: 'Recovered Revenue Recorded', agentName: 'Autonomous Growth Analyst',
+      description: `${formatINR(order.totalAmount)} added to Recovered Revenue and credited to the Recovery Agent.`,
+      delayMs,
+      data: { orderId: order.id, recoveredAmount: order.totalAmount },
+    }, opts);
 
-    // Step 2: Recovery Agent Detection
-    onStep?.({
-      stepIndex: 2,
-      totalSteps,
-      title: 'High-Intent Recovery Signal Identified',
-      agentName: 'Revenue Recovery Agent',
-      description: 'Customer intent score: 94%. Triggering automated Razorpay Payment Link workflow.',
-      status: 'running',
-      delayMs: 1500,
-    });
-
-    const recoveryOutput = await RecoveryAgent.analyzeRecoveryOpportunity(demoCustomerId, 8999, 'Bank UPI timeout');
-    await new Promise((res) => setTimeout(res, 1500));
-
-    // Step 3: Payment Link Sent
-    onStep?.({
-      stepIndex: 3,
-      totalSteps,
-      title: 'Razorpay Payment Link Deployed',
-      agentName: 'Revenue Recovery Agent',
-      description: `Generated Payment Link (${recoveryOutput.paymentLinkId}) with 15-minute priority dispatch perk.`,
-      status: 'running',
-      delayMs: 1200,
-    });
-
-    await new Promise((res) => setTimeout(res, 1200));
-
-    // Step 4: Payment Link Paid (Webhook simulation)
-    onStep?.({
-      stepIndex: 4,
-      totalSteps,
-      title: 'Payment Link Executed & Verified',
-      agentName: 'Payment Verification',
-      description: 'Customer clicked recovery link and completed ₹8,999 payment via Razorpay Payment Link.',
-      status: 'running',
-      delayMs: 1200,
-    });
-
-    const recoveredOrder = store.createOrder({
-      customerId: demoCustomerId,
-      customerName: 'Vikramaditya Rao',
-      items: [{ product: store.getProductById('prod_5')!, quantity: 1 }],
-      totalAmount: 8999,
-      baseAmount: 0,
-      aiInfluencedAmount: 8999,
-      status: 'recovered',
-      paymentMethod: 'Razorpay Payment Link',
-      razorpayOrderId: `order_rec_${Date.now()}`,
-      razorpayPaymentId: `pay_rec_${Date.now()}`,
-      isAiAttributed: true,
-      attributionType: 'recovery',
-    });
-
-    store.recordPayment({
-      razorpayPaymentId: `pay_rec_${Date.now()}`,
-      razorpayOrderId: `order_rec_${Date.now()}`,
-      orderId: recoveredOrder.id,
-      customerName: 'Vikramaditya Rao',
-      amount: 8999,
-      status: 'captured',
-      method: 'payment_link',
-      isRecovery: true,
-    });
-
-    store.recordEvent({
-      type: 'AI_RECOVERY_SUCCESS',
-      customerId: demoCustomerId,
-      customerName: 'Vikramaditya Rao',
-      sessionId: `sess_rec_${Date.now()}`,
-      metadata: { recoveredAmount: 8999, linkId: recoveryOutput.paymentLinkId },
-    });
-
-    await new Promise((res) => setTimeout(res, 1200));
-
-    // Step 5: Recovered Revenue Updated
-    onStep?.({
-      stepIndex: 5,
-      totalSteps,
-      title: 'Recovered Revenue Recorded',
-      agentName: 'Autonomous Growth Analyst',
-      description: '+₹8,999 added to Recovered Revenue metric on Merchant Dashboard!',
-      status: 'completed',
-      delayMs: 500,
-      data: { order: recoveredOrder, recoveredAmount: 8999 },
-    });
-
-    RevenueAttributionEngine.calculateAttribution(recoveredOrder);
+    return steps;
   }
 }

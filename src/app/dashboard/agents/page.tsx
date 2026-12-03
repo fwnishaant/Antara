@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   BrainCircuit,
   Sparkles,
@@ -13,25 +13,32 @@ import {
   ArrowRight,
   Info,
 } from 'lucide-react';
-import { store } from '@/lib/db/store';
+import { useApi } from '@/lib/api/hooks';
+import { apiSend } from '@/lib/api/client';
+import { LoadError } from '@/components/common/LoadError';
 import { formatINR } from '@/lib/utils';
 import { AgentInfo, SystemSettings } from '@/types';
 
 export default function AgentsDashboardPage() {
-  const [agents, setAgents] = useState<AgentInfo[]>(store.getAgents());
-  const [settings, setSettings] = useState<SystemSettings>(store.getSettings());
-  const [selectedAgent, setSelectedAgent] = useState<AgentInfo | null>(agents[0]);
+  const { data: agents = [], error: agentsError } = useApi<AgentInfo[]>('/api/agents');
+  const { data: settings, error: settingsError, mutate: mutateSettings } = useApi<SystemSettings>('/api/settings');
+  // Track the selection by id so the detail panel shows live numbers on every refresh.
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const selectedAgent = agents.find((a) => a.id === selectedAgentId) ?? agents[0] ?? null;
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setAgents(store.getAgents());
-      setSettings(store.getSettings());
-    });
-    return unsub;
-  }, []);
-
-  const handleAutonomyChange = (level: 1 | 2 | 3) => {
-    store.updateSettings({ autonomyLevel: level });
+  const handleAutonomyChange = async (level: 1 | 2 | 3) => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const updated = await apiSend<SystemSettings>('/api/settings', 'PATCH', { autonomyLevel: level });
+      await mutateSettings(updated, { revalidate: false });
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Could not save autonomy level');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const getAgentIcon = (id: string) => {
@@ -53,6 +60,12 @@ export default function AgentsDashboardPage() {
 
   return (
     <div className="space-y-8 font-sans pb-12">
+      <LoadError error={agentsError ?? settingsError} />
+      {saveError && (
+        <div role="alert" className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs font-semibold">
+          Could not save autonomy level: {saveError}
+        </div>
+      )}
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div>
@@ -106,11 +119,12 @@ export default function AgentsDashboardPage() {
               desc: 'AI automatically executes low-risk cart recovery & accessory bundles. High-risk campaigns remain gated.',
             },
           ].map((item) => {
-            const isSelected = settings.autonomyLevel === item.level;
+            const isSelected = settings?.autonomyLevel === item.level;
             return (
               <button
                 key={item.level}
                 onClick={() => handleAutonomyChange(item.level)}
+                disabled={!settings || saving}
                 className={`p-4 rounded-xl border text-left transition-all ${
                   isSelected
                     ? 'border-teal-600 bg-teal-50/40 dark:bg-teal-950/20 ring-2 ring-teal-500/20'
@@ -139,7 +153,7 @@ export default function AgentsDashboardPage() {
           return (
             <div
               key={ag.id}
-              onClick={() => setSelectedAgent(ag)}
+              onClick={() => setSelectedAgentId(ag.id)}
               className={`p-6 rounded-2xl bg-white dark:bg-zinc-900 border transition-all cursor-pointer shadow-subtle flex flex-col justify-between ${
                 isSelected
                   ? 'border-teal-500 ring-2 ring-teal-500/20 scale-[1.01]'

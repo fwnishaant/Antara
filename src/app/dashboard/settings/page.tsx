@@ -1,36 +1,44 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Settings, ShieldCheck, Sliders, Key, CreditCard, Sparkles, RefreshCw } from 'lucide-react';
-import { store } from '@/lib/db/store';
+import { useApi } from '@/lib/api/hooks';
+import { apiSend } from '@/lib/api/client';
+import { LoadError } from '@/components/common/LoadError';
 import { SystemSettings } from '@/types';
 
 export default function SettingsDashboardPage() {
-  const [settings, setSettings] = useState<SystemSettings>(store.getSettings());
+  const { data: settings, error, mutate } = useApi<SystemSettings>('/api/settings');
   const [savedMsg, setSavedMsg] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setSettings(store.getSettings());
-    });
-    return unsub;
-  }, []);
+  const saveSettings = async (updates: Partial<SystemSettings>, successMsg: string) => {
+    setSaving(true);
+    try {
+      const updated = await apiSend<SystemSettings>('/api/settings', 'PATCH', updates);
+      await mutate(updated, { revalidate: false });
+      setSavedMsg(successMsg);
+    } catch (err) {
+      setSavedMsg(`Save failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setSaving(false);
+      setTimeout(() => setSavedMsg(''), 3000);
+    }
+  };
 
   const handleToggleMode = () => {
+    if (!settings) return;
     const newMode = settings.aiMode === 'demo' ? 'live' : 'demo';
-    store.updateSettings({ aiMode: newMode });
-    setSavedMsg(`Switched to ${newMode.toUpperCase()} mode`);
-    setTimeout(() => setSavedMsg(''), 3000);
+    void saveSettings({ aiMode: newMode }, `Switched to ${newMode.toUpperCase()} mode`);
   };
 
   const handleAutonomyChange = (level: 1 | 2 | 3) => {
-    store.updateSettings({ autonomyLevel: level });
-    setSavedMsg(`Autonomy set to Level ${level}`);
-    setTimeout(() => setSavedMsg(''), 3000);
+    void saveSettings({ autonomyLevel: level }, `Autonomy set to Level ${level}`);
   };
 
   return (
     <div className="space-y-8 font-sans pb-12 max-w-4xl">
+      <LoadError error={error} />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div>
@@ -47,7 +55,13 @@ export default function SettingsDashboardPage() {
         </div>
 
         {savedMsg && (
-          <span className="text-xs font-mono font-bold text-teal-600 bg-teal-50 px-3 py-1 rounded-lg border border-teal-200">
+          <span
+            className={`text-xs font-mono font-bold px-3 py-1 rounded-lg border ${
+              savedMsg.startsWith('Save failed')
+                ? 'text-red-700 bg-red-50 border-red-200'
+                : 'text-teal-600 bg-teal-50 border-teal-200'
+            }`}
+          >
             {savedMsg}
           </span>
         )}
@@ -68,14 +82,15 @@ export default function SettingsDashboardPage() {
 
           <button
             onClick={handleToggleMode}
+            disabled={!settings || saving}
             className={`px-4 py-2 rounded-xl text-xs font-bold font-mono transition-all flex items-center gap-2 ${
-              settings.aiMode === 'demo'
+              settings?.aiMode === 'demo'
                 ? 'bg-amber-500 text-white shadow-xs'
                 : 'bg-teal-700 text-white shadow-xs'
             }`}
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Mode: {settings.aiMode.toUpperCase()}
+            Mode: {settings ? settings.aiMode.toUpperCase() : '…'}
           </button>
         </div>
       </div>

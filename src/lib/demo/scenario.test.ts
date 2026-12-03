@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { store } from '@/lib/db/store';
+import { DemoScenarioRunner } from '@/lib/demo/scenario';
+import { POST as runDemo } from '@/app/api/demo/run/route';
+
+const post = (body: unknown) =>
+  new Request('http://localhost/api/demo/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+beforeEach(() => {
+  vi.stubEnv('RAZORPAY_KEY_ID', '');
+  vi.stubEnv('RAZORPAY_KEY_SECRET', '');
+  vi.stubEnv('DEMO_MODE', '');
+  store.resetDemoData();
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe('growth scenario', () => {
+  it('runs 7 steps through the real checkout and attributes AI revenue', async () => {
+    const aiBefore = store.getAnalytics().aiAttributedRevenue;
+    const ordersBefore = store.getOrders().length;
+
+    const steps = await DemoScenarioRunner.runGrowthDemo();
+
+    expect(steps).toHaveLength(7);
+    expect(steps.map((s) => s.stepIndex)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(steps.every((s) => s.status === 'completed')).toBe(true);
+
+    const order = store.getOrders()[0];
+    expect(store.getOrders().length).toBe(ordersBefore + 1);
+    expect(order.status).toBe('completed');
+    expect(order.isAiAttributed).toBe(true);
+    expect(order.customerName).toBe('Demo Shopper');
+    expect(store.getAnalytics().aiAttributedRevenue).toBe(aiBefore + order.aiInfluencedAmount);
+    expect(steps[6].description).toContain(order.orderNumber);
+  });
+
+  it('reports each step through onStep', async () => {
+    const seen: number[] = [];
+    await DemoScenarioRunner.runGrowthDemo({ onStep: (s) => seen.push(s.stepIndex) });
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('still works after the preferred product sells out', async () => {
+    store.updateProduct('prod_1', { inventory: 0 });
+    const steps = await DemoScenarioRunner.runGrowthDemo();
+    expect(steps).toHaveLength(7);
+    expect(store.getOrders()[0].items.some((i) => i.product.id === 'prod_1')).toBe(false);
+  });
+});
+
+describe('recovery scenario', () => {
+  it('runs 5 steps: failure, recovery link, paid link, recovered revenue', async () => {
+    const recoveredBefore = store.getAnalytics().recoveredRevenue;
+    const steps = await DemoScenarioRunner.runRecoveryDemo();
+
+    expect(steps).toHaveLength(5);
+    const order = store.getOrders()[0];
+    expect(order.status).toBe('recovered');
+    expect(order.paymentLinkId).toMatch(/^plink_demo_/);
+    expect(store.getAnalytics().recoveredRevenue).toBe(recoveredBefore + order.totalAmount);
+    expect(steps[2].description).toContain(order.paymentLinkId!);
+  });
+});
+
+describe('POST /api/demo/run', () => {
+  it('returns the steps of the requested scenario', async () => {
+    const res = await runDemo(post({ scenario: 'recovery' }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.steps).toHaveLength(5);
+  });
+
+  it('rejects unknown scenarios', async () => {
+    expect((await runDemo(post({ scenario: 'x' }))).status).toBe(400);
+  });
+
+  it('is forbidden when demo mode is disabled', async () => {
+    vi.stubEnv('DEMO_MODE', 'false');
+    expect((await runDemo(post({ scenario: 'growth' }))).status).toBe(403);
+  });
+});

@@ -1,23 +1,18 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { ShoppingBag, CheckCircle2, AlertTriangle, Sparkles, CreditCard, ArrowUpRight } from 'lucide-react';
-import { store } from '@/lib/db/store';
+import { useApi } from '@/lib/api/hooks';
+import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
 import { Order } from '@/types';
 
 export default function OrdersDashboardPage() {
-  const [orders, setOrders] = useState<Order[]>(store.getOrders());
-
-  useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setOrders(store.getOrders());
-    });
-    return unsub;
-  }, []);
+  const { data: orders = [], error } = useApi<Order[]>('/api/orders');
 
   return (
     <div className="space-y-8 font-sans pb-12">
+      <LoadError error={error} />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div>

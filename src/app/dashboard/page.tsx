@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   TrendingUp,
@@ -25,7 +25,8 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { store } from '@/lib/db/store';
+import { useApi } from '@/lib/api/hooks';
+import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatTimeAgo } from '@/lib/utils';
 import { AgentAction, AnalyticsSummary, GrowthOpportunity } from '@/types';
 import { ExplainabilityDrawer } from '@/components/common/ExplainabilityDrawer';
@@ -42,23 +43,21 @@ const MOCK_REVENUE_CHART = [
 ];
 
 export default function DashboardOverviewPage() {
-  const [analytics, setAnalytics] = useState<AnalyticsSummary>(store.getAnalytics());
-  const [actions, setActions] = useState<AgentAction[]>(store.getActions());
-  const [opportunities, setOpportunities] = useState<GrowthOpportunity[]>(store.getOpportunities());
+  // The overview also runs the Analyst agent (an LLM call in live mode), so poll it gently;
+  // demo runs refresh it immediately through refreshAllData().
+  const { data: overview, error: overviewError } = useApi<{ analytics: AnalyticsSummary }>('/api/analytics/overview', {
+    refreshMs: 30000,
+  });
+  const { data: activity, error: activityError } = useApi<{ actions: AgentAction[] }>('/api/agents/activity');
+  const { data: opportunities = [], error: opportunitiesError } = useApi<GrowthOpportunity[]>('/api/opportunities');
+  const analytics = overview?.analytics;
+  const actions = activity?.actions ?? [];
   const [selectedAction, setSelectedAction] = useState<AgentAction | null>(null);
   const [timeFilter, setTimeFilter] = useState<'7d' | '30d' | '90d'>('7d');
 
-  useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setAnalytics(store.getAnalytics());
-      setActions(store.getActions());
-      setOpportunities(store.getOpportunities());
-    });
-    return unsub;
-  }, []);
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 font-sans pb-16">
+      <LoadError error={overviewError ?? activityError ?? opportunitiesError} />
       {/* Back to ANTARA & Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div className="space-y-1">
@@ -109,7 +108,7 @@ export default function DashboardOverviewPage() {
           </div>
           <div>
             <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-100 block">
-              {formatINR(analytics.totalRevenue)}
+              {analytics ? formatINR(analytics.totalRevenue) : '—'}
             </span>
             <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 mt-1">
               <TrendingUp className="w-3.5 h-3.5" />
@@ -126,10 +125,10 @@ export default function DashboardOverviewPage() {
           </div>
           <div>
             <span className="text-xl font-black text-teal-950 dark:text-teal-100 block">
-              {formatINR(analytics.aiAttributedRevenue)}
+              {analytics ? formatINR(analytics.aiAttributedRevenue) : '—'}
             </span>
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-teal-700 dark:text-teal-300 mt-1 font-mono">
-              <span>{analytics.aiRevenueContributionPercentage}% total revenue</span>
+              <span>{analytics ? `${analytics.aiRevenueContributionPercentage}% total revenue` : '—'}</span>
             </div>
           </div>
         </div>
@@ -142,7 +141,7 @@ export default function DashboardOverviewPage() {
           </div>
           <div>
             <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-100 block">
-              {analytics.conversionRate}%
+              {analytics ? `${analytics.conversionRate}%` : '—'}
             </span>
             <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 mt-1">
               <TrendingUp className="w-3.5 h-3.5" />
@@ -159,7 +158,7 @@ export default function DashboardOverviewPage() {
           </div>
           <div>
             <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-100 block">
-              {formatINR(analytics.averageOrderValue)}
+              {analytics ? formatINR(analytics.averageOrderValue) : '—'}
             </span>
             <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 mt-1">
               <span>+₹499 bundle lift</span>
@@ -175,7 +174,7 @@ export default function DashboardOverviewPage() {
           </div>
           <div>
             <span className="text-xl font-black text-amber-950 dark:text-amber-100 block">
-              {formatINR(analytics.recoveredRevenue)}
+              {analytics ? formatINR(analytics.recoveredRevenue) : '—'}
             </span>
             <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 mt-1">
               246 payment links
@@ -191,7 +190,7 @@ export default function DashboardOverviewPage() {
           </div>
           <div>
             <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-100 block">
-              {analytics.activeAgentsCount} / 5
+              {analytics ? `${analytics.activeAgentsCount} / 5` : '—'}
             </span>
             <div className="flex items-center gap-1 text-[11px] font-semibold text-teal-600 mt-1">
               <span className="w-2 h-2 rounded-full bg-teal-500" />

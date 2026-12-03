@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Package, Plus, Search, Filter, Edit, Trash2, CheckCircle2, Sparkles } from 'lucide-react';
-import { store } from '@/lib/db/store';
+import { useApi } from '@/lib/api/hooks';
+import { apiSend } from '@/lib/api/client';
+import { LoadError } from '@/components/common/LoadError';
 import { formatINR } from '@/lib/utils';
 import { Product } from '@/types';
 import { ProductImage } from '@/components/common/ProductImage';
 
 export default function ProductsDashboardPage() {
-  const [products, setProducts] = useState<Product[]>(store.getProducts());
+  const { data: products = [], error, mutate } = useApi<Product[]>('/api/products');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -19,12 +21,9 @@ export default function ProductsDashboardPage() {
   const [newProductCategory, setNewProductCategory] = useState<Product['category']>('Electronics');
   const [newProductDesc, setNewProductDesc] = useState('');
 
-  useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setProducts(store.getProducts());
-    });
-    return unsub;
-  }, []);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
 
   const categories = ['All', 'Electronics', 'Fashion', 'Fitness', 'Accessories', 'Home'];
 
@@ -34,39 +33,52 @@ export default function ProductsDashboardPage() {
     return matchesQuery && matchesCat;
   });
 
-  const handleAddProduct = (e: React.FormEvent) => {
+  const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newProductName) return;
+    if (!newProductName.trim()) return;
 
-    store.addProduct({
-      id: `prod_${Date.now()}`,
-      name: newProductName,
-      description: newProductDesc || 'High quality premium commerce item.',
-      price: Number(newProductPrice),
-      originalPrice: Math.round(Number(newProductPrice) * 1.3),
-      category: newProductCategory,
-      image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
-      rating: 4.8,
-      reviewsCount: 1,
-      inventory: 50,
-      tags: ['new-arrival', newProductCategory.toLowerCase()],
-      relatedProductIds: [],
-      complementaryProductIds: [],
-    });
-
-    setIsAddModalOpen(false);
-    setNewProductName('');
-    setNewProductDesc('');
+    setIsSaving(true);
+    setFormError(null);
+    try {
+      await apiSend<Product>('/api/products', 'POST', {
+        name: newProductName.trim(),
+        description: newProductDesc.trim() || 'High quality premium commerce item.',
+        price: Math.round(Number(newProductPrice)),
+        category: newProductCategory,
+        image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
+        inventory: 50,
+        tags: ['new-arrival', newProductCategory.toLowerCase()],
+      });
+      await mutate();
+      setIsAddModalOpen(false);
+      setNewProductName('');
+      setNewProductDesc('');
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Could not save product');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleDeleteProduct = (id: string) => {
-    if (confirm('Are you sure you want to remove this product from the catalog?')) {
-      store.deleteProduct(id);
+  const handleDeleteProduct = async (id: string) => {
+    if (!confirm('Are you sure you want to remove this product from the catalog?')) return;
+    setListError(null);
+    try {
+      await apiSend(`/api/products/${encodeURIComponent(id)}`, 'DELETE');
+      await mutate();
+    } catch (err) {
+      setListError(err instanceof Error ? err.message : 'Could not remove product');
     }
   };
 
   return (
     <div className="space-y-8 font-sans pb-12">
+      <LoadError error={error} />
+      {listError && (
+        <div role="alert" className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs font-semibold">
+          {listError}
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div>
@@ -197,6 +209,8 @@ export default function ProductsDashboardPage() {
                 <input
                   type="text"
                   required
+                  minLength={2}
+                  maxLength={120}
                   placeholder="e.g. AeroFit Performance Watch Strap"
                   value={newProductName}
                   onChange={(e) => setNewProductName(e.target.value)}
@@ -212,6 +226,8 @@ export default function ProductsDashboardPage() {
                   <input
                     type="number"
                     required
+                    min={1}
+                    step={1}
                     value={newProductPrice}
                     onChange={(e) => setNewProductPrice(Number(e.target.value))}
                     className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium"
@@ -249,19 +265,29 @@ export default function ProductsDashboardPage() {
                 />
               </div>
 
+              {formError && (
+                <p role="alert" className="text-red-700 font-semibold">
+                  {formError}
+                </p>
+              )}
+
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-100 dark:border-zinc-800">
                 <button
                   type="button"
-                  onClick={() => setIsAddModalOpen(false)}
+                  onClick={() => {
+                    setIsAddModalOpen(false);
+                    setFormError(null);
+                  }}
                   className="px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 font-bold hover:bg-zinc-100"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold shadow-sm"
+                  disabled={isSaving}
+                  className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold shadow-sm disabled:opacity-50"
                 >
-                  Save Product
+                  {isSaving ? 'Saving…' : 'Save Product'}
                 </button>
               </div>
             </form>
