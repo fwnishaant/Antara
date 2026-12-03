@@ -42,6 +42,8 @@ class AntaraStore {
   private settings: SystemSettings = { ...INITIAL_SETTINGS };
   private analytics: AnalyticsSummary = { ...INITIAL_ANALYTICS };
 
+  private processedWebhookEvents = new Set<string>();
+
   private listeners: Array<() => void> = [];
 
   constructor() {
@@ -123,6 +125,21 @@ class AntaraStore {
     return this.customers.find((c) => c.id === id);
   }
 
+  public findCustomerByEmail(email: string) {
+    const needle = email.trim().toLowerCase();
+    return this.customers.find((c) => c.email.toLowerCase() === needle);
+  }
+
+  public addCustomer(customer: Omit<Customer, 'id'>) {
+    const newCustomer: Customer = {
+      ...customer,
+      id: `cust_${Date.now().toString(36)}${Math.random().toString(36).substring(2, 6)}`,
+    };
+    this.customers.unshift(newCustomer);
+    this.notify();
+    return newCustomer;
+  }
+
   public updateCustomer(id: string, updates: Partial<Customer>) {
     this.customers = this.customers.map((c) => (c.id === id ? { ...c, ...updates } : c));
     this.notify();
@@ -151,6 +168,10 @@ class AntaraStore {
 
   public getActions() {
     return this.actions;
+  }
+
+  public getActionById(id: string) {
+    return this.actions.find((a) => a.id === id);
   }
 
   public logAction(action: Omit<AgentAction, 'id' | 'timestamp'>) {
@@ -210,16 +231,48 @@ class AntaraStore {
     };
     this.orders.unshift(newOrder);
 
-    this.recordEvent({
-      type: 'ORDER_COMPLETED',
-      customerId: order.customerId,
-      customerName: order.customerName,
-      sessionId: `sess_${Date.now()}`,
-      metadata: { orderId: newOrder.id, orderNumber: newOrder.orderNumber, total: newOrder.totalAmount },
-    });
+    if (newOrder.status === 'completed' || newOrder.status === 'recovered') {
+      this.recordEvent({
+        type: 'ORDER_COMPLETED',
+        customerId: order.customerId,
+        customerName: order.customerName,
+        sessionId: `sess_${Date.now()}`,
+        metadata: { orderId: newOrder.id, orderNumber: newOrder.orderNumber, total: newOrder.totalAmount },
+      });
+    }
 
     this.notify();
     return newOrder;
+  }
+
+  public getOrderById(id: string) {
+    return this.orders.find((o) => o.id === id);
+  }
+
+  public getOrderByRazorpayOrderId(razorpayOrderId: string) {
+    return this.orders.find((o) => o.razorpayOrderId === razorpayOrderId);
+  }
+
+  public getOrderByPaymentLinkId(paymentLinkId: string) {
+    return this.orders.find((o) => o.paymentLinkId === paymentLinkId);
+  }
+
+  public updateOrder(id: string, updates: Partial<Order>) {
+    const existing = this.getOrderById(id);
+    if (!existing) throw new Error('Order not found');
+    const updated: Order = { ...existing, ...updates, id: existing.id };
+    this.orders = this.orders.map((o) => (o.id === id ? updated : o));
+    this.notify();
+    return updated;
+  }
+
+  // --- WEBHOOK IDEMPOTENCY ---
+  public hasProcessedWebhookEvent(eventId: string) {
+    return this.processedWebhookEvents.has(eventId);
+  }
+
+  public markWebhookEventProcessed(eventId: string) {
+    this.processedWebhookEvents.add(eventId);
   }
 
   public recordPayment(payment: Omit<PaymentTransaction, 'id' | 'createdAt'>) {
@@ -290,9 +343,12 @@ class AntaraStore {
     this.opportunities = [...SEEDED_OPPORTUNITIES];
     this.segments = [...SEEDED_SEGMENTS];
     this.settings = { ...INITIAL_SETTINGS };
+    this.processedWebhookEvents = new Set<string>();
     this.notify();
   }
 }
 
-// Singleton global instance
-export const store = new AntaraStore();
+// One store per server process. Cached on globalThis so Next.js dev hot-reload and
+// separate route bundles share the same instance instead of each creating their own.
+const globalForStore = globalThis as unknown as { __antaraStore?: AntaraStore };
+export const store: AntaraStore = (globalForStore.__antaraStore ??= new AntaraStore());
