@@ -1,0 +1,187 @@
+import crypto from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RazorpayService } from '@/lib/razorpay';
+
+const hmac = (secret: string, data: string) => crypto.createHmac('sha256', secret).update(data).digest('hex');
+
+function demoEnv() {
+  vi.stubEnv('RAZORPAY_KEY_ID', '');
+  vi.stubEnv('RAZORPAY_KEY_SECRET', '');
+  vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', '');
+  vi.stubEnv('DEMO_MODE', '');
+  vi.stubEnv('NODE_ENV', 'test');
+}
+
+function liveEnv() {
+  vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
+  vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
+  vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'hook_secret');
+}
+
+beforeEach(demoEnv);
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('mode detection', () => {
+  it('is demo with no keys', () => {
+    expect(RazorpayService.getMode()).toBe('demo');
+  });
+
+  it('is demo for placeholder keys containing "demo"', () => {
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_antara_demo_key');
+    vi.stubEnv('RAZORPAY_KEY_SECRET', 'x');
+    expect(RazorpayService.getMode()).toBe('demo');
+  });
+
+  it('is live for real test keys', () => {
+    liveEnv();
+    expect(RazorpayService.getMode()).toBe('live');
+    expect(RazorpayService.getPublicKeyId()).toBe('rzp_test_abc123');
+  });
+});
+
+describe('payment signature verification', () => {
+  it('rejects a fake signature in demo mode (no bypass)', () => {
+    expect(RazorpayService.verifySignature('o', 'p', 'valid_demo_sig')).toBe(false);
+  });
+
+  it('accepts a simulator signature in demo mode', () => {
+    expect(RazorpayService.verifySignature('o', 'p', RazorpayService.signForSimulation('o', 'p'))).toBe(true);
+  });
+
+  it('rejects a simulator signature for a different payment', () => {
+    expect(RazorpayService.verifySignature('o', 'p2', RazorpayService.signForSimulation('o', 'p'))).toBe(false);
+  });
+
+  it('returns false (no throw) for wrong-length or non-hex signatures', () => {
+    expect(RazorpayService.verifySignature('o', 'p', 'abc')).toBe(false);
+    expect(RazorpayService.verifySignature('o', 'p', 'z'.repeat(64))).toBe(false);
+  });
+
+  it('verifies real HMACs with the live key secret', () => {
+    liveEnv();
+    expect(RazorpayService.verifySignature('o', 'p', hmac('live_secret', 'o|p'))).toBe(true);
+    expect(RazorpayService.verifySignature('o', 'p', hmac('other', 'o|p'))).toBe(false);
+  });
+});
+
+describe('webhook signature verification', () => {
+  it('accepts the correct signature and rejects others', () => {
+    liveEnv();
+    const body = '{"event":"payment.captured"}';
+    expect(RazorpayService.verifyWebhookSignature(body, hmac('hook_secret', body))).toBe(true);
+    expect(RazorpayService.verifyWebhookSignature(body, hmac('hook_secret', body + ' '))).toBe(false);
+    expect(RazorpayService.verifyWebhookSignature(body, '')).toBe(false);
+  });
+
+  it('rejects everything in live mode when no webhook secret is configured', () => {
+    liveEnv();
+    vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', '');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const body = '{}';
+    expect(RazorpayService.verifyWebhookSignature(body, hmac('antara_demo_webhook_secret', body))).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('signs demo webhooks with the demo secret', () => {
+    const body = '{}';
+    expect(RazorpayService.verifyWebhookSignature(body, hmac('antara_demo_webhook_secret', body))).toBe(true);
+  });
+});
+
+describe('simulator', () => {
+  it('is disabled in live mode', () => {
+    liveEnv();
+    expect(() => RazorpayService.signForSimulation('o', 'p')).toThrow(
+      expect.objectContaining({ status: 403, code: 'SIMULATOR_DISABLED' })
+    );
+  });
+});
+
+describe('createOrder', () => {
+  it('returns a simulated order in demo mode without calling the network', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const order = await RazorpayService.createOrder(1558, 'rcpt_1', { orderId: 'ord_1' });
+    expect(order.id).toMatch(/^order_demo_/);
+    expect(order.amount).toBe(155800);
+    expect(order.mode).toBe('demo');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('throws RAZORPAY_UNAVAILABLE instead of faking an order when live API fails', async () => {
+    liveEnv();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(RazorpayService.createOrder(100, 'r')).rejects.toMatchObject({
+      status: 502,
+      code: 'RAZORPAY_UNAVAILABLE',
+    });
+    warn.mockRestore();
+  });
+
+  it('sends amount in paise with basic auth in live mode', async () => {
+    liveEnv();
+    const fetchSpy = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ id: 'order_live_1', amount: 10000, currency: 'INR', status: 'created' }), {
+          status: 200,
+        })
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    const order = await RazorpayService.createOrder(100, 'r');
+    expect(order.id).toBe('order_live_1');
+    expect(order.mode).toBe('live');
+    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.razorpay.com/v1/orders');
+    expect(JSON.parse(init.body as string).amount).toBe(10000);
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      `Basic ${Buffer.from('rzp_test_abc123:live_secret').toString('base64')}`
+    );
+  });
+});
+
+describe('createPaymentLink', () => {
+  it('returns a simulated link in demo mode', async () => {
+    const link = await RazorpayService.createPaymentLink({
+      amountRupees: 500,
+      customer: { name: 'A', email: 'a@b.com', contact: '9876543210' },
+      description: 'Recovery',
+      referenceId: 'ord_1',
+      notes: { orderId: 'ord_1' },
+    });
+    expect(link.id).toMatch(/^plink_demo_/);
+    expect(link.short_url).toContain(link.id);
+    expect(link.mode).toBe('demo');
+  });
+
+  it('throws RAZORPAY_UNAVAILABLE when the live API fails', async () => {
+    liveEnv();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(
+      RazorpayService.createPaymentLink({
+        amountRupees: 500,
+        customer: { name: 'A', email: 'a@b.com', contact: '9876543210' },
+        description: 'Recovery',
+        referenceId: 'ord_1',
+      })
+    ).rejects.toMatchObject({ status: 502, code: 'RAZORPAY_UNAVAILABLE' });
+    err.mockRestore();
+  });
+});
+
+describe('production guard', () => {
+  it('refuses to use the demo secret in production without DEMO_MODE', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(() => RazorpayService.verifySignature('o', 'p', 'a'.repeat(64))).toThrow('RAZORPAY_KEY_SECRET is required');
+  });
+
+  it('allows the demo secret in production when DEMO_MODE=true', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DEMO_MODE', 'true');
+    expect(RazorpayService.verifySignature('o', 'p', RazorpayService.signForSimulation('o', 'p'))).toBe(true);
+  });
+});

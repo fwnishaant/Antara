@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { store } from '@/lib/db/store';
+import { RazorpayService } from '@/lib/razorpay';
 
 export async function GET() {
   const settings = store.getSettings();
@@ -13,11 +14,7 @@ export async function GET() {
     mode: {
       demo: process.env.DEMO_MODE === 'true',
       ai: process.env.AI_MODE || 'demo',
-      razorpayLive: !!(
-        process.env.RAZORPAY_KEY_ID &&
-        !process.env.RAZORPAY_KEY_ID.includes('demo') &&
-        process.env.RAZORPAY_KEY_ID.startsWith('rzp_')
-      ),
+      razorpayLive: RazorpayService.getMode() === 'live',
       llmConnected: !!(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
       supabaseConnected: !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
     },
