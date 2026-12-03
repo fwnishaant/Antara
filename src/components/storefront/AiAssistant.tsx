@@ -76,7 +76,7 @@ export const AiShoppingAssistant: React.FC = () => {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: userText, customerId: 'cust_1042' }),
+        body: JSON.stringify({ query: userText }),
       });
 
       if (!res.ok) throw new Error('Failed to reach agent orchestrator');

@@ -2,59 +2,90 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Sparkles, Star, ShoppingBag, ArrowLeft, CheckCircle2, ShieldCheck, Tag } from 'lucide-react';
-import { store } from '@/lib/db/store';
+import { Sparkles, Star, ShoppingBag, ArrowLeft, Tag } from 'lucide-react';
+import { useApi } from '@/lib/api/hooks';
+import { apiSend } from '@/lib/api/client';
+import { trackEvent } from '@/lib/api/track';
+import { addLines, loadCart, writeCart, type CartLine } from '@/lib/cart';
+import { getSessionId } from '@/lib/session';
 import { formatINR } from '@/lib/utils';
 import { Product } from '@/types';
 import { Navbar } from '@/components/layout/Navbar';
-import { IntentAgent } from '@/lib/agents/intentAgent';
 
 import { ProductImage } from '@/components/common/ProductImage';
+
+interface BundleOffer {
+  actionId: string;
+  primary: Product;
+  companions: Product[];
+  totalBefore: number;
+  bundlePrice: number;
+}
 
 export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
   const productId = params?.id as string;
 
-  const [product, setProduct] = useState<Product | null>(null);
-  const [bundleProducts, setBundleProducts] = useState<Product[]>([]);
+  const { data: product, error, isLoading } = useApi<Product>(productId ? `/api/products/${productId}` : null, {
+    refreshMs: 30000,
+  });
+  const [bundle, setBundle] = useState<BundleOffer | null>(null);
   const [isAdded, setIsAdded] = useState(false);
   const [aiReason, setAiReason] = useState('');
 
+  // Once per product: record the view, ask the Intent Agent, and get the Growth Agent's bundle.
+  const loadedId = product?.id;
+  const loadedName = product?.name;
   useEffect(() => {
-    const found = store.getProductById(productId);
-    if (found) {
-      setProduct(found);
+    if (!loadedId || !loadedName) return;
+    let cancelled = false;
+    setBundle(null);
+    setAiReason('');
 
-      // Record PRODUCT_VIEWED Event
-      store.recordEvent({
-        type: 'PRODUCT_VIEWED',
-        customerId: 'cust_1042',
-        customerName: 'Rahul Sharma',
-        sessionId: `sess_${Date.now()}`,
-        metadata: { productId: found.id, productName: found.name, price: found.price },
-      });
+    trackEvent('PRODUCT_VIEWED', { productId: loadedId });
 
-      // Intent Agent Analysis
-      IntentAgent.analyzeIntent('cust_1042', found.name, [found.id]).then((intent) => {
-        setAiReason(intent.summary);
-      });
+    fetch('/api/ai/analyze-intent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ searchQuery: loadedName, viewedProductIds: [loadedId] }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (!cancelled && body?.intent?.summary) setAiReason(body.intent.summary);
+      })
+      .catch(() => {});
 
-      // Find complementary bundle products
-      const compProducts = found.complementaryProductIds
-        .map((id) => store.getProductById(id))
-        .filter((p): p is Product => p !== undefined);
+    apiSend<BundleOffer>('/api/bundles', 'POST', { productId: loadedId, sessionId: getSessionId() })
+      .then((offer) => {
+        if (cancelled || offer.companions.length === 0) return;
+        setBundle(offer);
+        trackEvent('AI_RECOMMENDATION_SHOWN', { productId: loadedId, actionId: offer.actionId });
+      })
+      .catch(() => {});
 
-      setBundleProducts(compProducts.length > 0 ? compProducts : store.getProducts().slice(1, 3));
-    }
-  }, [productId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [loadedId, loadedName]);
+
+  if (isLoading && !product) {
+    return (
+      <div className="min-h-screen bg-[#faf9f6] font-sans">
+        <Navbar />
+        <p className="max-w-md mx-auto py-24 text-center text-xs font-mono text-zinc-500 animate-pulse">Loading product...</p>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
       <div className="min-h-screen bg-[#faf9f6] flex flex-col justify-between font-sans">
         <Navbar />
         <div className="max-w-md mx-auto py-24 text-center">
-          <p className="text-sm font-bold text-zinc-600">Product item not found.</p>
+          <p className="text-sm font-bold text-zinc-600">
+            {error && error.status !== 404 ? `Could not load this product: ${error.message}` : 'Product item not found.'}
+          </p>
           <button onClick={() => router.push('/shop')} className="mt-4 text-xs font-bold text-teal-700 underline">
             Return to Storefront
           </button>
@@ -63,24 +94,19 @@ export default function ProductDetailPage() {
     );
   }
 
+  const inStock = product.inventory > 0;
+
   const handleAddToCart = (includeBundle = false) => {
-    const existingCartRaw = localStorage.getItem('antara_cart');
-    let cartItems: any[] = existingCartRaw ? JSON.parse(existingCartRaw) : [];
+    const lines: CartLine[] =
+      includeBundle && bundle
+        ? [bundle.primary, ...bundle.companions].map((p) => ({ productId: p.id, quantity: 1, bundleActionId: bundle.actionId }))
+        : [{ productId: product.id, quantity: 1 }];
 
-    cartItems.push({ product, quantity: 1 });
-
-    if (includeBundle) {
-      bundleProducts.forEach((b) => cartItems.push({ product: b, quantity: 1 }));
-    }
-
-    localStorage.setItem('antara_cart', JSON.stringify(cartItems));
-
-    store.recordEvent({
-      type: includeBundle ? 'AI_BUNDLE_ACCEPTED' : 'PRODUCT_ADDED_TO_CART',
-      customerId: 'cust_1042',
-      customerName: 'Rahul Sharma',
-      sessionId: `sess_${Date.now()}`,
-      metadata: { productId: product.id, includeBundle },
+    writeCart(addLines(loadCart(), lines));
+    trackEvent(includeBundle ? 'AI_BUNDLE_ACCEPTED' : 'PRODUCT_ADDED_TO_CART', {
+      productId: product.id,
+      includeBundle,
+      ...(includeBundle && bundle ? { actionId: bundle.actionId } : {}),
     });
 
     setIsAdded(true);
@@ -88,9 +114,6 @@ export default function ProductDetailPage() {
       router.push('/cart');
     }, 800);
   };
-
-  const bundleTotalValue = product.price + bundleProducts.reduce((sum, b) => sum + b.price, 0);
-  const bundleDiscountPrice = Math.round(bundleTotalValue * 0.85);
 
   return (
     <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
@@ -137,7 +160,11 @@ export default function ProductDetailPage() {
                 <span>•</span>
                 <span>{product.reviewsCount} Verified Reviews</span>
                 <span>•</span>
-                <span className="text-emerald-600 font-bold">In Stock ({product.inventory} units)</span>
+                {inStock ? (
+                  <span className="text-emerald-600 font-bold">In Stock ({product.inventory} units)</span>
+                ) : (
+                  <span className="text-rose-600 font-bold">Out of Stock</span>
+                )}
               </div>
             </div>
 
@@ -167,7 +194,7 @@ export default function ProductDetailPage() {
             )}
 
             {/* AI Dynamic Bundle Cross-Sell Card */}
-            {bundleProducts.length > 0 && (
+            {bundle && inStock && (
               <div className="p-5 rounded-2xl bg-zinc-900 text-white shadow-xl space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono font-bold uppercase tracking-widest text-teal-400 flex items-center gap-1.5">
@@ -180,7 +207,7 @@ export default function ProductDetailPage() {
                   <div className="text-xs text-zinc-300 font-medium">
                     Combine <strong>{product.name}</strong> with complementary accessories:
                   </div>
-                  {bundleProducts.map((b) => (
+                  {bundle.companions.map((b) => (
                     <div key={b.id} className="p-2.5 rounded-xl bg-zinc-800 flex items-center justify-between text-xs">
                       <span className="truncate">{b.name}</span>
                       <span className="font-bold text-teal-300 shrink-0 ml-2">{formatINR(b.price)}</span>
@@ -191,8 +218,8 @@ export default function ProductDetailPage() {
                 <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
                   <div>
                     <span className="text-xs text-zinc-400 block font-mono">Bundle Special:</span>
-                    <span className="text-xl font-black text-emerald-400">{formatINR(bundleDiscountPrice)}</span>
-                    <span className="text-xs text-zinc-500 line-through ml-2 font-mono">{formatINR(bundleTotalValue)}</span>
+                    <span className="text-xl font-black text-emerald-400">{formatINR(bundle.bundlePrice)}</span>
+                    <span className="text-xs text-zinc-500 line-through ml-2 font-mono">{formatINR(bundle.totalBefore)}</span>
                   </div>
 
                   <button
@@ -208,11 +235,11 @@ export default function ProductDetailPage() {
             {/* Standard Add to Cart CTA */}
             <button
               onClick={() => handleAddToCart(false)}
-              disabled={isAdded}
-              className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition-all"
+              disabled={isAdded || !inStock}
+              className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ShoppingBag className="w-4 h-4" />
-              {isAdded ? 'Added to Cart!' : 'Add Single Item to Cart'}
+              {isAdded ? 'Added to Cart!' : inStock ? 'Add Single Item to Cart' : 'Out of Stock'}
             </button>
           </div>
         </div>

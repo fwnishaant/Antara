@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Search, Filter, Sparkles, Star, ShoppingBag, ArrowRight } from 'lucide-react';
-import { store } from '@/lib/db/store';
+import { useApi } from '@/lib/api/hooks';
+import { trackEvent } from '@/lib/api/track';
 import { formatINR } from '@/lib/utils';
 import { Product } from '@/types';
 import { Navbar } from '@/components/layout/Navbar';
@@ -11,17 +12,19 @@ import { AiShoppingAssistant } from '@/components/storefront/AiAssistant';
 import { ProductImage } from '@/components/common/ProductImage';
 
 export default function StorefrontPage() {
-  const [products, setProducts] = useState<Product[]>(store.getProducts());
+  const { data, error, isLoading } = useApi<Product[]>('/api/products', { refreshMs: 30000 });
+  const products = data ?? [];
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [maxPrice, setMaxPrice] = useState<number>(15000);
+  const [maxPrice] = useState<number>(15000);
 
+  // Record a search once the shopper pauses typing.
   useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setProducts(store.getProducts());
-    });
-    return unsub;
-  }, []);
+    const query = searchQuery.trim();
+    if (query.length < 3) return;
+    const timer = setTimeout(() => trackEvent('SEARCH_PERFORMED', { query }), 800);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const categories = ['All', 'Electronics', 'Fashion', 'Fitness', 'Accessories', 'Home'];
 
@@ -86,6 +89,16 @@ export default function StorefrontPage() {
             />
           </div>
         </div>
+
+        {isLoading && (
+          <p className="text-xs font-mono text-zinc-500 animate-pulse">Loading catalog...</p>
+        )}
+        {error && !data && (
+          <p className="text-xs font-bold text-rose-600">Could not load products: {error.message}</p>
+        )}
+        {data && filteredProducts.length === 0 && (
+          <p className="text-xs text-zinc-500">No products match your filters.</p>
+        )}
 
         {/* Catalog Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
