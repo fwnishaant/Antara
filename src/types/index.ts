@@ -128,6 +128,7 @@ export interface Order {
   paymentMethod: 'Razorpay UPI' | 'Razorpay Card' | 'Razorpay NetBanking' | 'Razorpay Payment Link';
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
+  paymentLinkId?: string;
   createdAt: string;
   isAiAttributed: boolean;
   aiActionId?: string;
