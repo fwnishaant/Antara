@@ -1,3 +1,4 @@
+import 'server-only';
 import { AIProvider } from '@/lib/ai/provider';
 import { CommerceTools } from '@/lib/tools';
 import { store } from '@/lib/db/store';

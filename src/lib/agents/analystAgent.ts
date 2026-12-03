@@ -1,3 +1,4 @@
+import 'server-only';
 import { AIProvider } from '@/lib/ai/provider';
 import { store } from '@/lib/db/store';
 

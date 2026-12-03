@@ -1,3 +1,4 @@
+import 'server-only';
 import { HttpError } from '@/server/http';
 
 /** Demo tooling is on unless DEMO_MODE is explicitly "false" (zero-config demos must work). */

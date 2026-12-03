@@ -1,3 +1,4 @@
+import 'server-only';
 import { AIProvider } from '@/lib/ai/provider';
 import { RecommendationAgent } from '@/lib/agents/recommendationAgent';
 import { GrowthAgent } from '@/lib/agents/growthAgent';

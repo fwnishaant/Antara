@@ -1,3 +1,4 @@
+import 'server-only';
 import { store } from '@/lib/db/store';
 
 export interface StructuredAIRequest<T> {

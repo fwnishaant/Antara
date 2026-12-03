@@ -1,3 +1,4 @@
+import 'server-only';
 import crypto from 'crypto';
 import { store } from '@/lib/db/store';
 import { IntentAgent } from '@/lib/agents/intentAgent';

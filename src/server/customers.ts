@@ -1,3 +1,4 @@
+import 'server-only';
 import { z } from 'zod';
 import { store } from '@/lib/db/store';
 import type { Customer } from '@/types';
