@@ -1,18 +1,17 @@
 import crypto from 'crypto';
-import { store } from '@/lib/db/store';
-import { Order, PaymentTransaction } from '@/types';
+import { HttpError } from '@/server/http';
 
 export interface RazorpayOrderResponse {
   id: string;
   entity: 'order';
-  amount: number;
+  amount: number; // paise
   amount_paid: number;
   amount_due: number;
   currency: 'INR';
   receipt: string;
   status: 'created' | 'attempted' | 'paid';
   attempts: number;
-  notes: Record<string, any>;
+  notes: Record<string, string>;
   created_at: number;
   mode: 'live' | 'demo';
 }
@@ -21,69 +20,120 @@ export interface RazorpayPaymentLinkResponse {
   id: string;
   short_url: string;
   status: 'created' | 'paid' | 'expired';
-  amount: number;
-  customer: {
-    name: string;
-    email?: string;
-    contact?: string;
-  };
+  amount: number; // rupees
+  customer: { name: string; email?: string; contact?: string };
   mode: 'live' | 'demo';
 }
 
+export interface CreatePaymentLinkInput {
+  amountRupees: number;
+  customer: { name: string; email: string; contact: string };
+  description: string;
+  /** Our order id; Razorpay stores it so the link can be matched back to the order. */
+  referenceId: string;
+  notes?: Record<string, string>;
+}
+
+// Publicly known secrets used only when no real keys are configured (demo mode).
+const DEMO_KEY_ID = 'rzp_test_antara_demo_key';
+const DEMO_KEY_SECRET = 'antara_demo_key_secret';
+const DEMO_WEBHOOK_SECRET = 'antara_demo_webhook_secret';
+const API_BASE = 'https://api.razorpay.com/v1';
+
+const randomId = () => crypto.randomBytes(6).toString('hex');
+
+/** Constant-time comparison of two hex digests; false for any malformed input. */
+function safeEqualHex(expectedHex: string, receivedHex: string): boolean {
+  if (typeof receivedHex !== 'string' || !/^[0-9a-f]+$/i.test(receivedHex)) return false;
+  const expected = Buffer.from(expectedHex, 'hex');
+  const received = Buffer.from(receivedHex, 'hex');
+  if (expected.length !== received.length) return false;
+  return crypto.timingSafeEqual(expected, received);
+}
+
+function isProductionWithoutDemo(): boolean {
+  return process.env.NODE_ENV === 'production' && process.env.DEMO_MODE !== 'true';
+}
+
 export class RazorpayService {
-  private static getKeyId(): string {
-    return process.env.RAZORPAY_KEY_ID || 'rzp_test_antara_demo_key';
+  /** `live` only when real Razorpay keys are configured; otherwise the built-in simulator is used. */
+  public static getMode(): 'live' | 'demo' {
+    const key = process.env.RAZORPAY_KEY_ID;
+    const secret = process.env.RAZORPAY_KEY_SECRET;
+    const looksReal = !!key && (key.startsWith('rzp_test_') || key.startsWith('rzp_live_')) && !key.includes('demo');
+    return looksReal && !!secret ? 'live' : 'demo';
+  }
+
+  public static getPublicKeyId(): string {
+    return this.getMode() === 'live' ? (process.env.RAZORPAY_KEY_ID as string) : DEMO_KEY_ID;
   }
 
   private static getKeySecret(): string {
-    return process.env.RAZORPAY_KEY_SECRET || 'antara_secret_demo_12345';
+    if (this.getMode() === 'live') return process.env.RAZORPAY_KEY_SECRET as string;
+    if (isProductionWithoutDemo()) throw new Error('RAZORPAY_KEY_SECRET is required');
+    return DEMO_KEY_SECRET;
   }
 
-  public static isRealCredentialsPresent(): boolean {
-    const key = process.env.RAZORPAY_KEY_ID;
-    const secret = process.env.RAZORPAY_KEY_SECRET;
-    return !!(key && secret && !key.includes('demo') && key.startsWith('rzp_'));
+  /** Returns null when webhooks cannot be verified safely (live keys but no webhook secret). */
+  private static getWebhookSecret(): string | null {
+    const configured = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (configured) return configured;
+    if (this.getMode() === 'live') {
+      console.warn('[razorpay] RAZORPAY_WEBHOOK_SECRET is not set; rejecting all webhooks');
+      return null;
+    }
+    if (isProductionWithoutDemo()) throw new Error('RAZORPAY_WEBHOOK_SECRET is required');
+    return DEMO_WEBHOOK_SECRET;
   }
 
-  public static async createOrder(amount: number, receiptId: string, notes: Record<string, any> = {}): Promise<RazorpayOrderResponse> {
-    const amountInPaisa = Math.round(amount * 100);
+  private static authHeader(): string {
+    return `Basic ${Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString('base64')}`;
+  }
 
-    if (this.isRealCredentialsPresent()) {
-      try {
-        const auth = Buffer.from(`${this.getKeyId()}:${this.getKeySecret()}`).toString('base64');
-        const response = await fetch('https://api.razorpay.com/v1/orders', {
-          method: 'POST',
-          headers: {
-            Authorization: `Basic ${auth}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            amount: amountInPaisa,
-            currency: 'INR',
-            receipt: receiptId,
-            notes,
-          }),
-        });
-
-        if (response.ok) {
-          const resJson = await response.json();
-          return { ...resJson, mode: 'live' };
-        }
-      } catch (err) {
-        console.warn('Razorpay Live API order creation failed, falling back to test order simulator:', err);
+  private static async postToRazorpay<T>(path: string, body: unknown): Promise<T> {
+    try {
+      const res = await fetch(`${API_BASE}${path}`, {
+        method: 'POST',
+        headers: { Authorization: this.authHeader(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        console.error(`[razorpay] ${path} failed with status ${res.status}: ${await res.text().catch(() => '')}`);
+        throw new HttpError(502, 'RAZORPAY_UNAVAILABLE', 'Payment provider is unavailable, please try again');
       }
+      return (await res.json()) as T;
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      console.error(`[razorpay] ${path} request error`, err);
+      throw new HttpError(502, 'RAZORPAY_UNAVAILABLE', 'Payment provider is unavailable, please try again');
+    }
+  }
+
+  public static async createOrder(
+    amountRupees: number,
+    receipt: string,
+    notes: Record<string, string> = {}
+  ): Promise<RazorpayOrderResponse> {
+    const amountPaise = Math.round(amountRupees * 100);
+
+    if (this.getMode() === 'live') {
+      const order = await this.postToRazorpay<Omit<RazorpayOrderResponse, 'mode'>>('/orders', {
+        amount: amountPaise,
+        currency: 'INR',
+        receipt,
+        notes,
+      });
+      return { ...order, mode: 'live' };
     }
 
-    // Demo / Test Mode Simulator Order
-    const mockOrderId = `order_${Math.random().toString(36).substring(2, 12)}`;
     return {
-      id: mockOrderId,
+      id: `order_demo_${randomId()}`,
       entity: 'order',
-      amount: amountInPaisa,
+      amount: amountPaise,
       amount_paid: 0,
-      amount_due: amountInPaisa,
+      amount_due: amountPaise,
       currency: 'INR',
-      receipt: receiptId,
+      receipt,
       status: 'created',
       attempts: 0,
       notes,
@@ -92,99 +142,65 @@ export class RazorpayService {
     };
   }
 
-  public static async createPaymentLink(
-    amount: number,
-    customerName: string,
-    customerEmail: string,
-    customerPhone: string,
-    description: string
-  ): Promise<RazorpayPaymentLinkResponse> {
-    const amountInPaisa = Math.round(amount * 100);
-
-    if (this.isRealCredentialsPresent()) {
-      try {
-        const auth = Buffer.from(`${this.getKeyId()}:${this.getKeySecret()}`).toString('base64');
-        const response = await fetch('https://api.razorpay.com/v1/payment_links', {
-          method: 'POST',
-          headers: {
-            Authorization: `Basic ${auth}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            amount: amountInPaisa,
-            currency: 'INR',
-            accept_partial: false,
-            description,
-            customer: {
-              name: customerName,
-              email: customerEmail,
-              contact: customerPhone,
-            },
-            notify: {
-              sms: true,
-              email: true,
-            },
-            reminder_enable: true,
-          }),
-        });
-
-        if (response.ok) {
-          const resJson = await response.json();
-          return {
-            id: resJson.id,
-            short_url: resJson.short_url,
-            status: resJson.status,
-            amount: amount,
-            customer: resJson.customer,
-            mode: 'live',
-          };
+  public static async createPaymentLink(input: CreatePaymentLinkInput): Promise<RazorpayPaymentLinkResponse> {
+    if (this.getMode() === 'live') {
+      const link = await this.postToRazorpay<{ id: string; short_url: string; status: RazorpayPaymentLinkResponse['status']; customer: RazorpayPaymentLinkResponse['customer'] }>(
+        '/payment_links',
+        {
+          amount: Math.round(input.amountRupees * 100),
+          currency: 'INR',
+          accept_partial: false,
+          description: input.description,
+          reference_id: input.referenceId,
+          customer: input.customer,
+          notify: { sms: true, email: true },
+          reminder_enable: true,
+          notes: input.notes ?? {},
         }
-      } catch (err) {
-        console.warn('Razorpay Payment Link API failed, falling back to simulator:', err);
-      }
+      );
+      return {
+        id: link.id,
+        short_url: link.short_url,
+        status: link.status,
+        amount: input.amountRupees,
+        customer: link.customer,
+        mode: 'live',
+      };
     }
 
-    const mockLinkId = `plink_${Math.random().toString(36).substring(2, 10)}`;
+    const id = `plink_demo_${randomId()}`;
     return {
-      id: mockLinkId,
-      short_url: `https://rzp.io/l/antara_${mockLinkId}`,
+      id,
+      short_url: `https://rzp.io/l/${id}`,
       status: 'created',
-      amount,
-      customer: { name: customerName, email: customerEmail, contact: customerPhone },
+      amount: input.amountRupees,
+      customer: input.customer,
       mode: 'demo',
     };
   }
 
+  /** Checks Razorpay's checkout signature: HMAC_SHA256(order_id|payment_id, key_secret). Never skipped. */
   public static verifySignature(orderId: string, paymentId: string, signature: string): boolean {
-    if (!this.isRealCredentialsPresent()) {
-      // In demo mode, accept test signatures or mock validation
-      return true;
-    }
-
-    try {
-      const generatedSignature = crypto
-        .createHmac('sha256', this.getKeySecret())
-        .update(`${orderId}|${paymentId}`)
-        .digest('hex');
-      return generatedSignature === signature;
-    } catch (err) {
-      console.error('Razorpay signature verification error:', err);
-      return false;
-    }
+    const expected = crypto.createHmac('sha256', this.getKeySecret()).update(`${orderId}|${paymentId}`).digest('hex');
+    return safeEqualHex(expected, signature);
   }
 
-  public static verifyWebhookSignature(bodyText: string, webhookSignature: string): boolean {
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || 'antara_webhook_secret_98765';
-    if (!this.isRealCredentialsPresent()) return true;
+  /** Checks the `x-razorpay-signature` header: HMAC_SHA256(raw body, webhook secret). Never skipped. */
+  public static verifyWebhookSignature(rawBody: string, signature: string): boolean {
+    const secret = this.getWebhookSecret();
+    if (!secret) return false;
+    const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+    return safeEqualHex(expected, signature);
+  }
 
-    try {
-      const expectedSignature = crypto
-        .createHmac('sha256', webhookSecret)
-        .update(bodyText)
-        .digest('hex');
-      return expectedSignature === webhookSignature;
-    } catch (err) {
-      return false;
+  /**
+   * Demo mode only: produces the signature Razorpay would have produced, so the simulated
+   * checkout goes through exactly the same verification code as a real one.
+   */
+  public static signForSimulation(orderId: string, paymentId: string): string {
+    if (this.getMode() === 'live') {
+      throw new HttpError(403, 'SIMULATOR_DISABLED', 'The payment simulator is disabled when live Razorpay keys are configured');
     }
+    return crypto.createHmac('sha256', this.getKeySecret()).update(`${orderId}|${paymentId}`).digest('hex');
   }
 }
