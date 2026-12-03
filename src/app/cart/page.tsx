@@ -1,64 +1,127 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShoppingBag, Trash2, ArrowRight, Sparkles, ShieldCheck } from 'lucide-react';
+import { ShoppingBag, Trash2, ArrowRight, Sparkles } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
 import { Product } from '@/types';
 import { Navbar } from '@/components/layout/Navbar';
 import { ProductImage } from '@/components/common/ProductImage';
-import { store } from '@/lib/db/store';
-import { GrowthAgent } from '@/lib/agents/growthAgent';
+import { useApi } from '@/lib/api/hooks';
+import { apiSend } from '@/lib/api/client';
+import { loadCart, writeCart, type CartLine } from '@/lib/cart';
+
+interface Quote {
+  lines: Array<{ productId: string; quantity: number; unitPrice: number; lineTotal: number; aiInfluenced: boolean }>;
+  subtotal: number;
+  discount: number;
+  total: number;
+}
+
+interface GrowthIntervention {
+  action: string;
+  expectedAdditionalRevenue: number;
+  reasoning: string;
+}
+
+const MAX_QTY = 10;
 
 export default function CartPage() {
   const router = useRouter();
-  const [cartItems, setCartItems] = useState<Array<{ product: Product; quantity: number }>>([]);
-  const [growthIntervention, setGrowthIntervention] = useState<any>(null);
+  const { data: products } = useApi<Product[]>('/api/products', { refreshMs: 30000 });
+  const [lines, setLines] = useState<CartLine[] | null>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [growthIntervention, setGrowthIntervention] = useState<GrowthIntervention | null>(null);
 
   useEffect(() => {
-    const raw = localStorage.getItem('antara_cart');
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        setCartItems(parsed);
-
-        if (parsed.length > 0) {
-          GrowthAgent.evaluateGrowthIntervention('cust_1042', parsed).then((res) => {
-            setGrowthIntervention(res);
-          });
-        }
-      } catch (err) {}
-    } else {
-      // Seed initial cart item if empty for smooth demo
-      const seedProd = store.getProductById('prod_1')!;
-      const initial = [{ product: seedProd, quantity: 1 }];
-      setCartItems(initial);
-      localStorage.setItem('antara_cart', JSON.stringify(initial));
-
-      GrowthAgent.evaluateGrowthIntervention('cust_1042', initial).then((res) => {
-        setGrowthIntervention(res);
-      });
-    }
+    setLines(loadCart());
   }, []);
 
-  const updateQuantity = (idx: number, delta: number) => {
-    const updated = [...cartItems];
-    updated[idx].quantity += delta;
-    if (updated[idx].quantity <= 0) {
-      updated.splice(idx, 1);
+  const updateLines = (next: CartLine[]) => {
+    setLines(next);
+    writeCart(next);
+  };
+
+  // Rows the shopper sees: stored lines joined with live catalog data (unknown products dropped).
+  const rows = useMemo(() => {
+    if (!lines || !products) return [];
+    return lines
+      .map((line, idx) => ({ line, idx, product: products.find((p) => p.id === line.productId) }))
+      .filter((r): r is { line: CartLine; idx: number; product: Product } => !!r.product);
+  }, [lines, products]);
+
+  // Drop lines whose product no longer exists in the catalog.
+  useEffect(() => {
+    if (lines && products && rows.length !== lines.length) updateLines(rows.map((r) => r.line));
+  }, [lines, products, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Server quote: the exact amount checkout will charge, including verified bundle discounts.
+  const linesKey = JSON.stringify(lines ?? []);
+  useEffect(() => {
+    const current: CartLine[] = JSON.parse(linesKey);
+    if (current.length === 0) {
+      setQuote(null);
+      return;
     }
-    setCartItems(updated);
-    localStorage.setItem('antara_cart', JSON.stringify(updated));
+    let cancelled = false;
+    apiSend<Quote>('/api/cart/quote', 'POST', { lines: current })
+      .then((q) => {
+        if (!cancelled) {
+          setQuote(q);
+          setQuoteError(null);
+        }
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setQuoteError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [linesKey]);
+
+  // Growth Agent suggestion, once per page visit.
+  const hasLines = (lines?.length ?? 0) > 0;
+  useEffect(() => {
+    if (!hasLines) return;
+    const current = loadCart().map(({ productId, quantity }) => ({ productId, quantity }));
+    fetch('/api/ai/growth-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lines: current }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => body?.growthAction && setGrowthIntervention(body.growthAction))
+      .catch(() => {});
+  }, [hasLines]);
+
+  const updateQuantity = (idx: number, delta: number) => {
+    if (!lines) return;
+    const target = lines[idx];
+    const product = products?.find((p) => p.id === target.productId);
+    const max = Math.min(MAX_QTY, product?.inventory ?? MAX_QTY);
+    const quantity = Math.min(max, target.quantity + delta);
+    const next = quantity <= 0 ? lines.filter((_, i) => i !== idx) : lines.map((l, i) => (i === idx ? { ...l, quantity } : l));
+    updateLines(next);
   };
 
   const removeItem = (idx: number) => {
-    const updated = cartItems.filter((_, i) => i !== idx);
-    setCartItems(updated);
-    localStorage.setItem('antara_cart', JSON.stringify(updated));
+    if (!lines) return;
+    updateLines(lines.filter((_, i) => i !== idx));
   };
 
-  const subtotal = cartItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const quotedLine = (productId: string) => quote?.lines.find((l) => l.productId === productId);
+  const hasBundleLines = rows.some((r) => r.line.bundleActionId);
+
+  if (lines === null || (lines.length > 0 && !products)) {
+    return (
+      <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
+        <Navbar />
+        <p className="max-w-6xl mx-auto px-4 py-16 text-xs font-mono text-zinc-500 animate-pulse">Loading your cart...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
@@ -66,10 +129,10 @@ export default function CartPage() {
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <h1 className="text-2xl sm:text-3xl font-black text-zinc-900 tracking-tight">
-          Shopping Cart ({cartItems.length} items)
+          Shopping Cart ({rows.length} items)
         </h1>
 
-        {cartItems.length === 0 ? (
+        {rows.length === 0 ? (
           <div className="bg-white border border-zinc-200 rounded-3xl p-12 text-center space-y-4">
             <ShoppingBag className="w-12 h-12 text-zinc-300 mx-auto" />
             <h3 className="text-base font-bold text-zinc-900">Your cart is currently empty</h3>
@@ -85,56 +148,76 @@ export default function CartPage() {
             {/* Left: Cart Items List */}
             <div className="lg:col-span-2 space-y-4">
               <div className="bg-white border border-zinc-200/80 rounded-2xl divide-y divide-zinc-100 shadow-subtle">
-                {cartItems.map((item, idx) => (
-                  <div key={idx} className="p-4 sm:p-5 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <ProductImage
-                        src={item.product.image}
-                        alt={item.product.name}
-                        category={item.product.category}
-                        className="w-16 h-16 rounded-xl object-cover border border-zinc-100 shrink-0"
-                      />
-                      <div>
-                        <h3 className="text-sm font-bold text-zinc-900 line-clamp-1">
-                          {item.product.name}
-                        </h3>
-                        <span className="text-xs font-mono text-zinc-500 block mt-0.5">
-                          {formatINR(item.product.price)} each
+                {rows.map(({ line, idx, product }) => {
+                  const priced = quotedLine(product.id);
+                  const unitPrice = priced?.unitPrice ?? product.price;
+                  return (
+                    <div key={`${line.productId}-${line.bundleActionId ?? 'single'}`} className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <ProductImage
+                          src={product.image}
+                          alt={product.name}
+                          category={product.category}
+                          className="w-16 h-16 rounded-xl object-cover border border-zinc-100 shrink-0"
+                        />
+                        <div>
+                          <h3 className="text-sm font-bold text-zinc-900 line-clamp-1">{product.name}</h3>
+                          <span className="text-xs font-mono text-zinc-500 block mt-0.5">
+                            {formatINR(unitPrice)} each
+                            {unitPrice < product.price && (
+                              <span className="ml-2 line-through text-zinc-400">{formatINR(product.price)}</span>
+                            )}
+                          </span>
+                          {line.bundleActionId && (
+                            <span className="text-[10px] font-bold text-teal-700 flex items-center gap-1 mt-0.5">
+                              <Sparkles className="w-3 h-3" />
+                              AI bundle item
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-4 shrink-0">
+                        <div className="flex items-center gap-2 border border-zinc-200 rounded-lg p-1 text-xs font-bold">
+                          <button
+                            onClick={() => updateQuantity(idx, -1)}
+                            aria-label={`Decrease quantity of ${product.name}`}
+                            className="w-6 h-6 rounded hover:bg-zinc-100 flex items-center justify-center"
+                          >
+                            -
+                          </button>
+                          <span className="w-4 text-center font-mono">{line.quantity}</span>
+                          <button
+                            onClick={() => updateQuantity(idx, 1)}
+                            aria-label={`Increase quantity of ${product.name}`}
+                            className="w-6 h-6 rounded hover:bg-zinc-100 flex items-center justify-center"
+                          >
+                            +
+                          </button>
+                        </div>
+
+                        <span className="text-sm font-extrabold text-zinc-900 w-20 text-right">
+                          {formatINR(priced?.lineTotal ?? product.price * line.quantity)}
                         </span>
-                      </div>
-                    </div>
 
-                    <div className="flex items-center gap-4 shrink-0">
-                      <div className="flex items-center gap-2 border border-zinc-200 rounded-lg p-1 text-xs font-bold">
                         <button
-                          onClick={() => updateQuantity(idx, -1)}
-                          className="w-6 h-6 rounded hover:bg-zinc-100 flex items-center justify-center"
+                          onClick={() => removeItem(idx)}
+                          aria-label={`Remove ${product.name}`}
+                          className="p-1.5 text-zinc-400 hover:text-rose-600 transition-colors"
                         >
-                          -
-                        </button>
-                        <span className="w-4 text-center font-mono">{item.quantity}</span>
-                        <button
-                          onClick={() => updateQuantity(idx, 1)}
-                          className="w-6 h-6 rounded hover:bg-zinc-100 flex items-center justify-center"
-                        >
-                          +
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
-
-                      <span className="text-sm font-extrabold text-zinc-900 w-20 text-right">
-                        {formatINR(item.product.price * item.quantity)}
-                      </span>
-
-                      <button
-                        onClick={() => removeItem(idx)}
-                        className="p-1.5 text-zinc-400 hover:text-rose-600 transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
+
+              {hasBundleLines && quote && quote.discount === 0 && (
+                <p className="text-xs text-amber-700 font-medium">
+                  The AI bundle discount applies only while every item of the bundle is in your cart.
+                </p>
+              )}
 
               {/* Dynamic Growth Intervention Card */}
               {growthIntervention && growthIntervention.action === 'recommend_bundle' && (
@@ -149,9 +232,7 @@ export default function CartPage() {
                     </span>
                   </div>
 
-                  <p className="text-xs text-teal-900 font-medium leading-relaxed">
-                    {growthIntervention.reasoning}
-                  </p>
+                  <p className="text-xs text-teal-900 font-medium leading-relaxed">{growthIntervention.reasoning}</p>
                 </div>
               )}
             </div>
@@ -163,21 +244,29 @@ export default function CartPage() {
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between text-zinc-600">
                   <span>Items Subtotal</span>
-                  <span className="font-bold text-zinc-900">{formatINR(subtotal)}</span>
+                  <span className="font-bold text-zinc-900">{quote ? formatINR(quote.subtotal) : '—'}</span>
                 </div>
+                {quote && quote.discount > 0 && (
+                  <div className="flex items-center justify-between text-zinc-600">
+                    <span>AI Bundle Discount</span>
+                    <span className="font-bold text-emerald-600">−{formatINR(quote.discount)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-zinc-600">
                   <span>Estimated Express Delivery</span>
                   <span className="font-bold text-emerald-600">FREE</span>
                 </div>
                 <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-sm font-black text-zinc-900">
                   <span>Total Amount</span>
-                  <span className="text-lg">{formatINR(subtotal)}</span>
+                  <span className="text-lg">{quote ? formatINR(quote.total) : '—'}</span>
                 </div>
+                {quoteError && <p className="text-rose-600 font-bold">{quoteError}</p>}
               </div>
 
               <button
                 onClick={() => router.push('/checkout')}
-                className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition-all"
+                disabled={!quote || !!quoteError}
+                className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Proceed to Checkout
                 <ArrowRight className="w-4 h-4" />

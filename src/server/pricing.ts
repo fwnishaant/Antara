@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { HttpError } from '@/server/http';
 import type { AgentAction, CartLineInput, Product } from '@/types';
 
@@ -5,6 +6,21 @@ import type { AgentAction, CartLineInput, Product } from '@/types';
 export const BUNDLE_DISCOUNT_PCT = 15;
 export const MAX_LINE_QTY = 10;
 const MAX_BUNDLE_COMPANIONS = 2;
+
+/**
+ * Request schema for cart lines. Only ids and quantities are read; any price or amount
+ * a client sends is dropped. Quantity rules are enforced by priceCart (PricingError codes).
+ */
+export const CartLinesSchema = z
+  .array(
+    z.object({
+      productId: z.string().min(1).max(64),
+      quantity: z.number(),
+      bundleActionId: z.string().min(1).max(64).optional(),
+    })
+  )
+  .min(1)
+  .max(20);
 
 export interface PricedLine {
   product: Product;
