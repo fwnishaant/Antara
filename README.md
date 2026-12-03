@@ -90,24 +90,22 @@ ANTARA integrates Razorpay for standard checkout and automated payment recovery:
 
 ## ⚙️ Environment Variables
 
-Copy `.env.example` to `.env.local`:
+**No keys are needed.** With an empty `.env.local` (or none at all) ANTARA runs in demo mode: the AI agents use deterministic fallback logic, and Razorpay calls go to a built-in simulator that signs payments with a demo secret and passes them through the *same* server-side verification code used with real keys.
 
-```env
-# Operating Mode (Set demo to run zero-config out of the box)
-DEMO_MODE=true
-AI_MODE=demo
+To use real services, copy `.env.example` to `.env.local` and fill in what you have — every variable is documented there:
 
-# Optional: Live LLM Keys (Gemini / OpenAI)
-GEMINI_API_KEY=
-OPENAI_API_KEY=
+| Variable | Purpose |
+|---|---|
+| `DEMO_MODE` | Demo tools (`/demo`, `/api/demo/*`, payment simulator) are on unless this is exactly `false`. |
+| `GEMINI_API_KEY` / `OPENAI_API_KEY` | Live LLM responses. Also switch *Dashboard → Settings → AI Agent Execution Mode* to LIVE. |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay **test** keys. Real Razorpay is used only when the key id starts with `rzp_test_`/`rzp_live_` and a secret is set. The browser gets the key id from the create-order API, so there is no `NEXT_PUBLIC_` Razorpay variable. |
+| `RAZORPAY_WEBHOOK_SECRET` | Must match the webhook secret in the Razorpay dashboard. With live keys and no secret, all webhooks are rejected. |
+| `AI_MODE` | Informational only (shown by `/api/health`). |
+| Supabase variables | Not used yet — persistence arrives in Phase 2. |
 
-# Optional: Razorpay Test Mode Credentials
-RAZORPAY_KEY_ID=rzp_test_antara_demo_key
-RAZORPAY_KEY_SECRET=antara_secret_demo_12345
-RAZORPAY_WEBHOOK_SECRET=antara_webhook_secret_98765
+**Razorpay webhook setup** (only with real keys): in the Razorpay dashboard → *Settings → Webhooks*, add `<your public app URL>/api/webhooks/razorpay` with the events `payment.captured`, `payment.failed` and `payment_link.paid`. For local testing, expose port 3000 with a tunnel such as ngrok.
 
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-```
+> Data lives in server memory in Phase 1, so restarting the server resets it to the seed data.
 
 ---
 
@@ -125,6 +123,17 @@ npm run dev
 # Merchant Dashboard: http://localhost:3000/dashboard
 # Guided Demo Control Panel: http://localhost:3000/demo
 ```
+
+## 🧪 Tests and Checks
+
+```bash
+npm test             # Vitest unit + API route tests
+npm run type-check   # TypeScript
+npm run lint         # ESLint, including the client/server import boundary
+npm run build        # Production build
+```
+
+Server-only modules (data store, agents, AI provider, Razorpay service, `src/server/*`) start with `import 'server-only'`, and an ESLint rule forbids importing them from pages and components. Browser code talks to the server only through the `/api` routes via `src/lib/api`.
 
 ---
 

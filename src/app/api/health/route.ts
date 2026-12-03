@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { store } from '@/lib/db/store';
 import { RazorpayService } from '@/lib/razorpay';
+import { isDemoEnabled } from '@/server/demo';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const settings = store.getSettings();
@@ -12,7 +15,7 @@ export async function GET() {
     version: '1.0.0',
     application: 'ANTARA — Autonomous AI Agentic Commerce Platform',
     mode: {
-      demo: process.env.DEMO_MODE === 'true',
+      demo: isDemoEnabled(),
       ai: process.env.AI_MODE || 'demo',
       razorpayLive: RazorpayService.getMode() === 'live',
       llmConnected: !!(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),

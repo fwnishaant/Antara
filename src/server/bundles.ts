@@ -1,3 +1,4 @@
+import 'server-only';
 import { store } from '@/lib/db/store';
 import { BUNDLE_DISCOUNT_PCT, buildBundle, priceCart } from '@/server/pricing';
 import type { Product } from '@/types';

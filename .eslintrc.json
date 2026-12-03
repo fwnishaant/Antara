@@ -1,3 +1,27 @@
 ﻿{
-  "extends": "next/core-web-vitals"
+  "extends": "next/core-web-vitals",
+  "overrides": [
+    {
+      "files": ["src/app/**/*.tsx", "src/components/**/*.ts", "src/components/**/*.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "@/lib/razorpay", "message": "Client code must use /api routes (src/lib/api)." },
+              { "name": "@/lib/razorpay/index", "message": "Client code must use /api routes (src/lib/api)." },
+              { "name": "@/lib/tools", "message": "Client code must use /api routes (src/lib/api)." },
+              { "name": "@/lib/demo/scenario", "message": "Client code must use /api routes (src/lib/api)." }
+            ],
+            "patterns": [
+              {
+                "group": ["@/lib/db", "@/lib/db/*", "@/lib/agents/*", "@/lib/ai/*", "@/lib/tools/*", "@/server", "@/server/*"],
+                "message": "Client code must use /api routes (src/lib/api)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

@@ -1,3 +1,4 @@
+import 'server-only';
 import { store } from '@/lib/db/store';
 import { Product, Customer, Order, CartItem, AgentAction } from '@/types';
 import { ProductsRepository } from '@/lib/db/products';
