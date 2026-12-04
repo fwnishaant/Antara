@@ -39,6 +39,18 @@ Rather than relying on a single monolithic prompt, ANTARA implements a decoupled
    - **Purpose**: Continuously audits merchant conversion metrics, attributes incremental AI revenue, and generates automated growth campaigns based on stored database metrics.
    - **Tools**: `calculateExpectedRevenue()`, `logAgentAction()`.
 
+### How the agents use Gemini (and when they don't)
+
+Every agent decision goes through one server-side function, `runDecision()` in `src/server/ai/decision.ts`:
+
+1. If AI is off (no `GEMINI_API_KEY`, or the Settings switch is off) or the per-minute budget is spent, the agent's **built-in rules** answer.
+2. Otherwise Gemini (`gemini-3.5-flash`) is called with a **JSON schema** that only allows server-supplied options: enum values and candidate product ids. It has an 8 s timeout (3 s inside the payment-failure webhook) and one retry on 429/5xx.
+3. The answer is validated with **zod**. Anything outside the contract, such as an unknown product id, a made-up incentive or an extra field, is rejected and the rules answer instead.
+4. Every call is logged (prompt, model output, latency, reason for any fallback), and every decision carries `source: 'llm' | 'rules'`. The UI shows it as a **Gemini** / **Rules** badge, and the Explainability drawer shows the exact prompt and output.
+
+**What the model may decide:** which category a chat message belongs to, which products to suggest (from candidates the server picked), which allowed incentive to offer, and the explanation text.
+**What it never decides:** prices, discounts, totals, payment links, order status or attributed revenue. Those are always computed by server code, so a prompt-injection message cannot change them.
+
 ---
 
 ## 🏗 System Architecture Diagram (Mermaid)
@@ -97,11 +109,12 @@ To use real services, copy `.env.example` to `.env.local` and fill in what you h
 | Variable | Purpose |
 |---|---|
 | `DEMO_MODE` | Demo tools (`/demo`, `/api/demo/*`, payment simulator) are on unless this is exactly `false` (production builds included). They are always off while real Razorpay keys are configured. With `DEMO_MODE=false` and no Razorpay keys, checkout answers 503. |
-| `GEMINI_API_KEY` / `OPENAI_API_KEY` | Live LLM responses. Also switch *Dashboard → Settings → AI Agent Execution Mode* to LIVE. |
+| `GEMINI_API_KEY` | Live Gemini decisions (free key from aistudio.google.com). AI runs only when this is set **and** the AI switch is on. |
+| `GEMINI_MODEL` / `GEMINI_MAX_CALLS_PER_MINUTE` | Model id (default `gemini-3.5-flash`) and a per-minute call cap (default 20) that protects the free tier. |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay **test** keys. Real Razorpay is used only when the key id starts with `rzp_test_`/`rzp_live_` and a secret is set. The browser gets the key id from the create-order API, so there is no `NEXT_PUBLIC_` Razorpay variable. |
 | `RAZORPAY_WEBHOOK_SECRET` | Must match the webhook secret in the Razorpay dashboard. With live keys and no secret, all webhooks are rejected. |
-| `AI_MODE` | Informational only (shown by `/api/health`). |
-| Supabase variables | Not used yet — persistence arrives in Phase 2. |
+| `AI_MODE` | Starting value of the AI switch: `live` = on at startup. Change it any time in *Dashboard → Settings*. |
+| Supabase variables | Not used yet — persistence arrives in Phase 3. |
 
 **Razorpay webhook setup** (only with real keys): in the Razorpay dashboard → *Settings → Webhooks*, add `<your public app URL>/api/webhooks/razorpay` with the events `payment.captured`, `payment.failed` and `payment_link.paid`. For local testing, expose port 3000 with a tunnel such as ngrok.
 
