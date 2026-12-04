@@ -1,7 +1,15 @@
 import 'server-only';
-import { AIProvider } from '@/lib/ai/provider';
+import { z } from 'zod';
 import { CommerceTools } from '@/lib/tools';
 import { store } from '@/lib/db/store';
+import { metaOf, runDecision } from '@/server/ai/decision';
+import type { DecisionMeta } from '@/server/ai/types';
+
+/** The only incentives the store actually offers. The model must pick one of these verbatim. */
+export const RECOVERY_INCENTIVES = [
+  'Free Express Shipping + Priority Dispatch (Valid 15 Mins)',
+  'No incentive — reminder only',
+] as const;
 
 export interface RecoveryAgentOutput {
   customerId: string;
@@ -20,16 +28,40 @@ export interface RecoveryAgentOutput {
   reasoning: string;
 }
 
+export type RecoveryAgentResult = RecoveryAgentOutput & { actionId: string; decision: DecisionMeta };
+
+const recoverySchema = z
+  .object({
+    reasoning: z.string().min(1).max(300),
+    recommendedAction: z.string().min(1).max(120),
+    incentiveOffer: z.enum(RECOVERY_INCENTIVES),
+    confidence: z.number().min(0).max(1),
+  })
+  .strict();
+
+const recoveryJsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    reasoning: { type: 'string', maxLength: 300, description: 'why this recovery approach, one or two sentences' },
+    recommendedAction: { type: 'string', maxLength: 120 },
+    incentiveOffer: { type: 'string', enum: [...RECOVERY_INCENTIVES] },
+    confidence: { type: 'number', minimum: 0, maximum: 1 },
+  },
+  required: ['reasoning', 'recommendedAction', 'incentiveOffer', 'confidence'],
+};
+
 export class RecoveryAgent {
   public static async analyzeRecoveryOpportunity(
     customerId: string,
     cartValue: number,
     failureReason = 'Payment gateway timeout / bank auth failure',
-    opts: { orderId?: string } = {}
-  ): Promise<RecoveryAgentOutput & { actionId: string }> {
+    opts: { orderId?: string; timeoutMs?: number; maxAttempts?: number } = {}
+  ): Promise<RecoveryAgentResult> {
     const customer = store.getCustomerById(customerId);
 
-    // Call tool to create recovery payment link (tied to the order so the payment can be matched back)
+    // The link is created first, by a tool, never from model output (an LLM could invent ids or URLs),
+    // so a slow or failing model can never block recovery.
     const referenceId = opts.orderId ?? `recovery_${Date.now().toString(36)}`;
     const linkTool = await CommerceTools.createPaymentLink({
       customerId,
@@ -40,74 +72,80 @@ export class RecoveryAgent {
     });
     const linkData = linkTool.data;
 
-    const result = await AIProvider.generateStructured<RecoveryAgentOutput>({
-      systemPrompt: 'You are the ANTARA Revenue Recovery Agent. Analyze checkout payment failures and high-intent cart abandonments to deploy instant Razorpay Payment Link recovery workflows.',
-      prompt: `Analyze payment failure for "${customer?.name || 'Customer'}". Cart: ₹${cartValue}. Reason: "${failureReason}".`,
-      fallbackGenerator: () => {
-        const intentScore = customer ? customer.intentScore : 88;
-        const recoveryProb = intentScore > 80 ? 0.78 : 0.55;
+    const intentScore = customer ? customer.intentScore : 88;
+    const recoveryProbability = intentScore > 80 ? 0.78 : 0.55;
 
-        return {
-          customerId: customerId || 'cust_demo',
-          customerName: customer?.name || 'Valued Shopper',
-          cartValue,
-          failureReason,
-          intentScore,
-          recoveryProbability: recoveryProb,
-          recommendedAction: 'Generate Razorpay Payment Link + Free 15-Minute Priority Shipping',
-          paymentLinkId: linkData.paymentLinkId,
-          paymentUrl: linkData.paymentUrl,
-          incentiveOffer: 'Free Express Shipping + Priority Dispatch (Valid 15 Mins)',
-          expectedRecoveryValue: cartValue,
-          status: 'pending',
-          confidence: 0.91,
-          reasoning: `Customer exhibits strong purchase intent (${intentScore}%). Cart failed at gateway stage. Sending instant Razorpay recovery link converts 78% of similar abandoned sessions.`,
-        };
-      },
+    const result = await runDecision({
+      task: 'recovery',
+      systemPrompt:
+        'You are the ANTARA Revenue Recovery Agent for an Indian online store. A payment failed and a payment link ' +
+        'has already been created. Explain the recovery approach and pick one incentive from the allowed list. ' +
+        'Answer only with JSON that matches the response schema.',
+      prompt: [
+        `Customer: ${customer ? `${customer.name}, intent score ${intentScore}` : 'guest checkout'}`,
+        `Cart value: ₹${cartValue}`,
+        `Failure reason from the gateway: ${failureReason.slice(0, 200)}`,
+        `Allowed incentives: ${RECOVERY_INCENTIVES.join(' | ')}`,
+      ].join('\n'),
+      schema: recoverySchema,
+      jsonSchema: recoveryJsonSchema,
+      timeoutMs: opts.timeoutMs,
+      maxAttempts: opts.maxAttempts,
+      fallback: () => ({
+        reasoning: `Customer shows purchase intent (${intentScore}%) and the cart failed at the payment stage. A fresh payment link lets them finish in one tap.`,
+        recommendedAction: 'Send a Razorpay Payment Link with priority dispatch',
+        incentiveOffer: RECOVERY_INCENTIVES[0],
+        confidence: 0.91,
+      }),
     });
+    const words = result.data;
+    const decision = metaOf(result);
 
-    // The link comes from the tool call, never from model output (an LLM could invent ids or URLs).
     const output: RecoveryAgentOutput = {
-      ...result.data,
       customerId,
+      customerName: customer?.name || 'Valued Shopper',
       cartValue,
+      failureReason,
+      intentScore,
+      recoveryProbability,
+      recommendedAction: words.recommendedAction,
       paymentLinkId: linkData.paymentLinkId,
       paymentUrl: linkData.paymentUrl,
+      incentiveOffer: words.incentiveOffer,
+      expectedRecoveryValue: cartValue,
+      status: 'pending',
+      confidence: words.confidence,
+      reasoning: words.reasoning,
     };
 
-    // Log Action
     const logged = await CommerceTools.logAgentAction({
       agentId: 'recovery-agent',
       agentName: 'Revenue Recovery Agent',
       customerId,
       customerName: customer?.name || 'Shopper',
       title: `Generated Recovery Payment Link (₹${cartValue.toLocaleString('en-IN')})`,
-      description: result.data.reasoning,
+      description: output.reasoning,
       reason: failureReason,
-      confidence: Math.round(result.data.confidence * 100),
+      confidence: Math.round(output.confidence * 100),
       actionType: 'recovery_link',
       expectedRevenue: cartValue,
       attributedRevenue: 0,
       status: 'executed',
+      decision,
       metadata: {
         paymentLinkId: linkData.paymentLinkId,
         paymentUrl: linkData.paymentUrl,
         orderId: opts.orderId,
         cartValue,
-        incentive: result.data.incentiveOffer,
-        signals: ['Payment Failed', `Intent Score: ${result.data.intentScore}%`, `Recovery Prob: ${Math.round(result.data.recoveryProbability * 100)}%`],
+        incentive: output.incentiveOffer,
+        signals: ['Payment Failed', `Intent Score: ${intentScore}%`, `Recovery Prob: ${Math.round(recoveryProbability * 100)}%`],
       },
     });
 
-    // Update customer record
     if (customer) {
-      store.updateCustomer(customerId, {
-        hasFailedPayment: true,
-        failedPaymentAmount: cartValue,
-      });
+      store.updateCustomer(customerId, { hasFailedPayment: true, failedPaymentAmount: cartValue });
     }
 
-    // Record Event
     store.recordEvent({
       type: 'AI_RECOVERY_TRIGGERED',
       customerId,
@@ -122,6 +160,6 @@ export class RecoveryAgent {
       },
     });
 
-    return { ...output, actionId: logged.data.id };
+    return { ...output, actionId: logged.data.id, decision };
   }
 }

@@ -223,8 +223,11 @@ export async function handlePaymentFailed(input: {
       metadata: { orderId: order.id, razorpayPaymentId: input.razorpayPaymentId, amount: order.totalAmount, reason },
     });
 
+    // Short AI budget: Razorpay retries webhooks that answer slowly, and the link must not wait on Gemini.
     const agent = await RecoveryAgent.analyzeRecoveryOpportunity(order.customerId, order.totalAmount, reason, {
       orderId: order.id,
+      timeoutMs: 3000,
+      maxAttempts: 1,
     });
 
     // The shopper may have retried and paid while the agent was working: never leave a
