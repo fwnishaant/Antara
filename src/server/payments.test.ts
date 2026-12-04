@@ -8,6 +8,7 @@ import {
   handlePaymentLinkPaid,
 } from '@/server/payments';
 import { HttpError } from '@/server/http';
+import { enableLiveAi, stubGeminiHang } from '@/server/ai/test-helpers';
 
 const shopper = { name: 'Asha Verma', email: 'asha@example.com', phone: '9876543210' };
 
@@ -192,6 +193,21 @@ describe('handlePaymentFailed', () => {
     expect(failedEvent.customerId).toBe(res.order.customerId);
     expect(failedEvent.customerId).not.toBe('cust_1088');
     expect(paymentsFor(razorpayOrderId).filter((p) => p.status === 'failed')).toHaveLength(1);
+  });
+
+  it('creates the recovery link even when Gemini hangs, within 3.5 s', async () => {
+    enableLiveAi();
+    stubGeminiHang();
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    const started = Date.now();
+    const res = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_hang' });
+    expect(Date.now() - started).toBeLessThan(3500);
+    expect(res.order.status).toBe('failed');
+    expect(res.recovery.paymentLinkId).toMatch(/^plink_demo_/);
+    expect(store.getOrderById(orderId)!.paymentLinkId).toBe(res.recovery.paymentLinkId);
+    const action = store.getActions().find((a) => a.agentId === 'recovery-agent' && a.metadata.orderId === orderId);
+    expect(action?.decision?.fallbackReason).toBe('timeout');
+    vi.unstubAllGlobals();
   });
 
   it('returns the existing link on redelivery, including concurrent calls', async () => {
