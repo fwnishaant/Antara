@@ -60,13 +60,18 @@ Razorpay must reach your server, so `localhost` won't work. Do this after deploy
 
 1. Go to **https://aistudio.google.com** and sign in with a Google account.
 2. Click **Get API key → Create API key** (create it in a new or existing Google Cloud project when asked).
-3. Copy the key (starts with `AIza…`).
+3. Copy the key (older keys start with `AIza…`, newer ones with `AQ.…`). Keep it private: paste it only into `.env.local`, never into chat, screenshots or code.
 4. In `.env.local`:
    ```env
-   GEMINI_API_KEY=AIza...
+   GEMINI_API_KEY=<your key>
    AI_MODE=live
    ```
-5. Restart. The free tier has per-minute and per-day request limits; ANTARA falls back to its rule-based engine if a limit is hit, and the UI shows which source answered.
+5. Restart `npm run dev`. `AI_MODE=live` turns the AI switch on at startup; you can flip it any time in **Dashboard → Settings → AI Agent Execution Mode** (switching on without a key is refused).
+6. Check: `GET /api/health` shows `"ai": "live"`, and new agent actions show a **Gemini** badge.
+
+The model defaults to `gemini-3.5-flash` (`GEMINI_MODEL` overrides it). The key is sent in the `x-goog-api-key` header, never in a URL. The free tier has per-minute and per-day limits; ANTARA also caps itself at `GEMINI_MAX_CALLS_PER_MINUTE` (default 20). Whenever Gemini is off, slow, over the limit or returns an answer that fails validation, the agents answer with their built-in rules and the UI labels that answer **Rules**.
+
+Optional live check (makes one real Gemini call): `GEMINI_LIVE_TEST=1 npx vitest run src/server/ai/live.test.ts`.
 
 ## 4. Supabase — database + auth (≈5 min)
 
