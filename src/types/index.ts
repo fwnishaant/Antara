@@ -1,3 +1,7 @@
+import type { DecisionMeta } from '@/server/ai/types';
+
+export type { DecisionMeta, DecisionSource, FallbackReason, AiCallLog } from '@/server/ai/types';
+
 export type Currency = 'INR';
 
 export interface Product {
@@ -98,6 +102,8 @@ export interface AgentAction {
   expectedRevenue: number;
   attributedRevenue: number;
   status: 'pending' | 'executed' | 'accepted' | 'declined' | 'failed';
+  /** Whether Gemini or the built-in rules made this decision. Absent on seed data. */
+  decision?: DecisionMeta;
   metadata: {
     productIds?: string[];
     discountAmount?: number;

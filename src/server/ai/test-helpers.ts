@@ -1,4 +1,16 @@
 import { vi } from 'vitest';
+import { store } from '@/lib/db/store';
+import { resetBudget } from '@/server/ai/budget';
+
+/** Fresh store with AI switched on and a fake key. Pair with stubGemini(). */
+export function enableLiveAi() {
+  vi.stubEnv('GEMINI_API_KEY', 'test-key');
+  vi.stubEnv('GEMINI_MODEL', '');
+  vi.stubEnv('GEMINI_MAX_CALLS_PER_MINUTE', '1000');
+  store.resetDemoData();
+  store.updateSettings({ aiMode: 'live' });
+  resetBudget();
+}
 
 /** A Gemini `generateContent` success body whose single candidate text is `text`. */
 export function geminiBody(text: string, finishReason = 'STOP') {
