@@ -1,5 +1,16 @@
 import React from 'react';
-import type { DecisionSource } from '@/types';
+import type { DecisionSource, FallbackReason } from '@/types';
+
+/** Why the rules answered instead of Gemini, in plain words. */
+export const FALLBACK_REASON_TEXT: Record<FallbackReason, string> = {
+  ai_off: 'AI switched off',
+  no_key: 'no Gemini key',
+  budget_exceeded: 'free-tier budget reached',
+  timeout: 'Gemini timed out',
+  http_error: 'Gemini unavailable',
+  network_error: 'network error',
+  invalid_output: 'model answer failed validation',
+};
 
 /** Small tag saying whether Gemini or the built-in rules made an AI decision. */
 export function SourceBadge({ source, className = '' }: { source: DecisionSource | undefined; className?: string }) {

@@ -4,6 +4,8 @@ import { POST as chat } from '@/app/api/ai/chat/route';
 import { POST as recommend } from '@/app/api/ai/recommend/route';
 import { POST as analyzeIntent } from '@/app/api/ai/analyze-intent/route';
 import { POST as growthAction } from '@/app/api/ai/growth-action/route';
+import { GET as getAiLog } from '@/app/api/ai/logs/[id]/route';
+import { enableLiveAi, jsonResponse } from '@/server/ai/test-helpers';
 
 const post = (body: unknown) =>
   new Request('http://localhost/api/ai/x', {
@@ -65,5 +67,40 @@ describe('AI routes use { data } / { error }', () => {
     const res = await growthAction(post({ lines: [{ productId: 'prod_1', quantity: 0 }] }) as any);
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe('VALIDATION_FAILED');
+  });
+});
+
+describe('GET /api/ai/logs/[id]', () => {
+  const get = (id: string) => getAiLog(new Request(`http://localhost/api/ai/logs/${id}`), { params: { id } });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('returns a logged AI call by id', async () => {
+    const intent = await (await analyzeIntent(post({ searchQuery: 'running shoes' }) as any)).json();
+    const res = await get(intent.data.decision.aiLogId);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.data).toMatchObject({ id: intent.data.decision.aiLogId, task: 'intent', source: 'rules' });
+    expect(body.data.prompt).toContain('<shopper_message>running shoes</shopper_message>');
+  });
+
+  it('404s for unknown ids', async () => {
+    const res = await get('ailog_nope');
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe('NOT_FOUND');
+  });
+
+  it('log entries never contain the API key', async () => {
+    enableLiveAi();
+    vi.stubEnv('GEMINI_API_KEY', 'test-key-123');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ error: { message: 'API key test-key-123 not valid' } }, 400))
+    );
+    const intent = await (await analyzeIntent(post({ searchQuery: 'running shoes' }) as any)).json();
+    expect(intent.data.decision.fallbackReason).toBe('http_error');
+    const res = await get(intent.data.decision.aiLogId);
+    expect(JSON.stringify(await res.json())).not.toContain('test-key-123');
+    expect(JSON.stringify(store.getAiLogs())).not.toContain('test-key-123');
   });
 });

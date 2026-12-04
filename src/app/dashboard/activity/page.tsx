@@ -7,6 +7,7 @@ import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
 import { AgentAction, CommerceEvent } from '@/types';
 import { ExplainabilityDrawer } from '@/components/common/ExplainabilityDrawer';
+import { SourceBadge } from '@/components/common/SourceBadge';
 
 export default function ActivityDashboardPage() {
   const { data, error } = useApi<{ actions: AgentAction[]; events: CommerceEvent[] }>('/api/agents/activity');
@@ -60,6 +61,7 @@ export default function ActivityDashboardPage() {
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600">
                       {act.agentName}
                     </span>
+                    <SourceBadge source={act.decision?.source} />
                   </div>
                   <p className="text-xs text-zinc-500 mt-1">
                     Customer: <strong>{act.customerName}</strong> • {act.reason}
@@ -68,9 +70,13 @@ export default function ActivityDashboardPage() {
               </div>
 
               <div className="text-right shrink-0">
-                <span className="text-sm font-black text-emerald-600 block">
-                  +{formatINR(act.attributedRevenue || act.expectedRevenue)}
-                </span>
+                {act.attributedRevenue > 0 ? (
+                  <span className="text-sm font-black text-emerald-600 block">+{formatINR(act.attributedRevenue)}</span>
+                ) : (
+                  <span className="text-xs font-semibold text-zinc-500 block" title="Expected, not yet earned">
+                    exp. {formatINR(act.expectedRevenue)}
+                  </span>
+                )}
                 <span className="text-[10px] text-zinc-400 font-mono block mt-0.5">
                   {formatDate(act.timestamp)}
                 </span>
