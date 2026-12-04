@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ShoppingBag, Trash2, ArrowRight, Sparkles } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
-import { Product } from '@/types';
+import { Product, type DecisionSource } from '@/types';
+import { SourceBadge } from '@/components/common/SourceBadge';
 import { Navbar } from '@/components/layout/Navbar';
 import { ProductImage } from '@/components/common/ProductImage';
 import { useApi } from '@/lib/api/hooks';
@@ -23,6 +24,7 @@ interface GrowthIntervention {
   action: string;
   expectedAdditionalRevenue: number;
   reasoning: string;
+  decision: { source: DecisionSource };
 }
 
 const MAX_QTY = 10;
@@ -86,13 +88,8 @@ export default function CartPage() {
   useEffect(() => {
     if (!hasLines) return;
     const current = loadCart().map(({ productId, quantity }) => ({ productId, quantity }));
-    fetch('/api/ai/growth-action', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lines: current }),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body) => body?.growthAction && setGrowthIntervention(body.growthAction))
+    apiSend<GrowthIntervention>('/api/ai/growth-action', 'POST', { lines: current })
+      .then(setGrowthIntervention)
       .catch(() => {});
   }, [hasLines]);
 
@@ -220,12 +217,15 @@ export default function CartPage() {
               )}
 
               {/* Dynamic Growth Intervention Card */}
-              {growthIntervention && growthIntervention.action === 'recommend_bundle' && (
+              {growthIntervention &&
+                (growthIntervention.action === 'recommend_bundle' || growthIntervention.action === 'suggest_upsell') &&
+                growthIntervention.expectedAdditionalRevenue > 0 && (
                 <div className="p-5 rounded-2xl bg-teal-500/10 border border-teal-500/30 text-teal-950 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-teal-700 flex items-center gap-1.5 font-mono">
                       <Sparkles className="w-4 h-4" />
                       Revenue Growth Agent Bundle Recommendation
+                      <SourceBadge source={growthIntervention.decision.source} />
                     </span>
                     <span className="text-xs font-extrabold text-teal-700">
                       +{formatINR(growthIntervention.expectedAdditionalRevenue)} AOV Lift

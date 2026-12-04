@@ -15,9 +15,20 @@ import {
   ShieldCheck,
   BrainCircuit,
 } from 'lucide-react';
-import { Product } from '@/types';
+import { Product, type DecisionSource } from '@/types';
 import { formatINR } from '@/lib/utils';
+import { apiSend } from '@/lib/api/client';
 import { ProductImage } from '@/components/common/ProductImage';
+
+/** The `data` of POST /api/ai/chat. */
+interface ChatReply {
+  textResponse: string;
+  selectedAgentName: string;
+  detectedCategory: string;
+  decision: { source: DecisionSource };
+  executionSteps: NonNullable<ChatMessage['executionSteps']>;
+  dataPayload?: ChatMessage['payload'];
+}
 
 interface ChatMessage {
   id: string;
@@ -25,7 +36,8 @@ interface ChatMessage {
   text: string;
   agentName?: string;
   category?: string;
-  aiMode?: 'live' | 'demo';
+  /** Whether Gemini or the keyword rules routed this answer. */
+  source?: DecisionSource;
   executionSteps?: Array<{ title: string; detail: string; status: string }>;
   payload?: {
     products?: Product[];
@@ -59,7 +71,6 @@ export const AiShoppingAssistant: React.FC = () => {
       sender: 'ai',
       text: 'Hello! I am ANTARA, your Autonomous AI Commerce Assistant. Ask me anything — e.g. "I need headphones under ₹5,000" or "A customer abandoned a ₹2,000 purchase, what should I do?"',
       agentName: 'Agent Orchestrator',
-      aiMode: 'demo',
     },
   ]);
 
@@ -73,16 +84,7 @@ export const AiShoppingAssistant: React.FC = () => {
     setIsProcessing(true);
 
     try {
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: userText }),
-      });
-
-      if (!res.ok) throw new Error('Failed to reach agent orchestrator');
-
-      const data = await res.json();
-      const orch = data.orchestration;
+      const orch = await apiSend<ChatReply>('/api/ai/chat', 'POST', { query: userText.slice(0, 500) });
 
       setMessages((prev) => [
         ...prev,
@@ -92,20 +94,19 @@ export const AiShoppingAssistant: React.FC = () => {
           text: orch.textResponse,
           agentName: orch.selectedAgentName,
           category: orch.detectedCategory,
-          aiMode: orch.aiMode,
+          source: orch.decision.source,
           executionSteps: orch.executionSteps,
           payload: orch.dataPayload,
         },
       ]);
-    } catch (err) {
+    } catch {
       setMessages((prev) => [
         ...prev,
         {
           id: `ai_err_${Date.now()}`,
           sender: 'ai',
-          text: 'The ANTARA agent pipeline processed your request and generated optimal commerce recommendations.',
-          agentName: 'ANTARA Core Engine',
-          aiMode: 'demo',
+          text: 'The assistant is unavailable right now — please try again.',
+          agentName: 'ANTARA Assistant',
         },
       ]);
     } finally {
@@ -170,9 +171,9 @@ export const AiShoppingAssistant: React.FC = () => {
                         <span className="font-bold text-teal-600 dark:text-teal-400 font-mono">
                           ● {msg.agentName || 'ANTARA Agent'}
                         </span>
-                        {msg.aiMode && (
+                        {msg.source && (
                           <span className="font-mono px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
-                            {msg.aiMode === 'live' ? 'LIVE AI' : 'DEMO ENGINE'}
+                            {msg.source === 'llm' ? 'LIVE AI · Gemini' : 'RULES'}
                           </span>
                         )}
                       </div>
@@ -237,9 +238,11 @@ export const AiShoppingAssistant: React.FC = () => {
                             <ShieldCheck className="w-4 h-4 text-amber-600" />
                             Razorpay Payment Link Strategy
                           </span>
-                          <span className="font-mono text-amber-700">
-                            {Math.round(msg.payload.recoveryStrategy.recoveryProbability * 100)}% Recovery Prob
-                          </span>
+                          {msg.payload.recoveryStrategy.recoveryProbability > 0 && (
+                            <span className="font-mono text-amber-700">
+                              {Math.round(msg.payload.recoveryStrategy.recoveryProbability * 100)}% Recovery Prob
+                            </span>
+                          )}
                         </div>
 
                         <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">

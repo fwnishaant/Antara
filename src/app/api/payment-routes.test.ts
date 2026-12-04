@@ -256,13 +256,14 @@ describe('POST /api/ai/recovery (preview)', () => {
     vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
     const res = await recoveryPreview(post({ customerId: 'cust_1042', cartValue: 1000 }) as any);
     expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('RECOVERY_PREVIEW_DISABLED');
   });
 
   it('returns a preview in demo mode', async () => {
     const res = await recoveryPreview(post({ customerId: store.getCustomers()[0].id, cartValue: 1000 }) as any);
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(body.recovery.paymentLinkId).toMatch(/^plink_demo_/);
+    expect(body.data.paymentLinkId).toMatch(/^plink_demo_/);
+    expect(body.data.decision.source).toBe('rules');
   });
 });

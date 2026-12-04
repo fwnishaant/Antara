@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { RecoveryAgent } from '@/lib/agents/recoveryAgent';
 import { RazorpayService } from '@/lib/razorpay';
+import { HttpError, ok, parseJson, route } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,28 +16,10 @@ const PreviewSchema = z.object({
  * (src/server/payments.ts). This public endpoint would otherwise create real Razorpay
  * links for arbitrary amounts, so it is disabled when live keys are configured.
  */
-export async function POST(req: NextRequest) {
+export const POST = route(async (req: Request) => {
   if (RazorpayService.getMode() === 'live') {
-    return NextResponse.json({ error: 'Recovery preview is disabled in live payment mode' }, { status: 403 });
+    throw new HttpError(403, 'RECOVERY_PREVIEW_DISABLED', 'Recovery preview is disabled in live payment mode');
   }
-
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: 'Request body must be valid JSON' }, { status: 400 });
-  }
-  const parsed = PreviewSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'customerId and cartValue are required' }, { status: 400 });
-  }
-
-  try {
-    const { customerId, cartValue, failureReason } = parsed.data;
-    const recovery = await RecoveryAgent.analyzeRecoveryOpportunity(customerId, cartValue, failureReason);
-    return NextResponse.json({ success: true, recovery });
-  } catch (err) {
-    console.error('[api/ai/recovery] failed', err);
-    return NextResponse.json({ error: 'Recovery preview failed' }, { status: 500 });
-  }
-}
+  const { customerId, cartValue, failureReason } = await parseJson(req, PreviewSchema);
+  return ok(await RecoveryAgent.analyzeRecoveryOpportunity(customerId, cartValue, failureReason));
+});
