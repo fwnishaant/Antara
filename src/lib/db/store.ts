@@ -14,6 +14,7 @@ import {
   SystemSettings,
   AnalyticsSummary,
 } from '@/types';
+import type { AiCallLog } from '@/server/ai/types';
 
 import {
   SEEDED_PRODUCTS,
@@ -35,6 +36,8 @@ export function uniqueId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${crypto.randomBytes(4).toString('hex')}`;
 }
 
+const AI_LOG_LIMIT = 200;
+
 class AntaraStore {
   private products: Product[] = [...SEEDED_PRODUCTS];
   private customers: Customer[] = [...SEEDED_CUSTOMERS];
@@ -50,6 +53,9 @@ class AntaraStore {
   private analytics: AnalyticsSummary = { ...INITIAL_ANALYTICS };
 
   private processedWebhookEvents = new Set<string>();
+
+  // Newest first, capped so a busy server never grows it without bound.
+  private aiLogs: AiCallLog[] = [];
 
   private listeners: Array<() => void> = [];
 
@@ -343,6 +349,18 @@ class AntaraStore {
     return this.analytics;
   }
 
+  public logAiCall(entry: AiCallLog) {
+    this.aiLogs = [entry, ...(this.aiLogs ?? [])].slice(0, AI_LOG_LIMIT);
+  }
+
+  public getAiLog(id: string) {
+    return (this.aiLogs ?? []).find((l) => l.id === id);
+  }
+
+  public getAiLogs() {
+    return [...(this.aiLogs ?? [])];
+  }
+
   public resetDemoData() {
     this.products = [...SEEDED_PRODUCTS];
     this.customers = [...SEEDED_CUSTOMERS];
@@ -356,6 +374,7 @@ class AntaraStore {
     this.segments = [...SEEDED_SEGMENTS];
     this.settings = { ...INITIAL_SETTINGS };
     this.processedWebhookEvents = new Set<string>();
+    this.aiLogs = [];
     this.notify();
   }
 }
