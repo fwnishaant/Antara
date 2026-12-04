@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { store } from '@/lib/db/store';
-import { ok, parseJson, route } from '@/server/http';
+import { HttpError, ok, parseJson, route } from '@/server/http';
+import { hasGeminiKey } from '@/server/ai/mode';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,9 @@ export const GET = route(async () => ok(store.getSettings()));
 
 export const PATCH = route(async (req: Request) => {
   const updates = await parseJson(req, UpdateSettingsSchema);
+  if (updates.aiMode === 'live' && !hasGeminiKey()) {
+    throw new HttpError(409, 'AI_KEY_MISSING', 'Add GEMINI_API_KEY to .env.local and restart the server');
+  }
   store.updateSettings(updates);
   return ok(store.getSettings());
 });

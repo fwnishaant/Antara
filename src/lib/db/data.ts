@@ -962,6 +962,11 @@ export const INITIAL_SETTINGS: SystemSettings = {
   storeName: 'ANTARA Official Storefront',
 };
 
+/** Settings for a fresh store. Reads AI_MODE now (not at import) so env changes apply on reset. */
+export function initialSettings(): SystemSettings {
+  return { ...INITIAL_SETTINGS, aiMode: process.env.AI_MODE === 'live' ? 'live' : 'demo' };
+}
+
 export const INITIAL_ANALYTICS: AnalyticsSummary = {
   totalRevenue: 482450,
   aiAttributedRevenue: 87320,

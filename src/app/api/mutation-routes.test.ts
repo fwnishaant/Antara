@@ -39,6 +39,25 @@ describe('PATCH /api/settings', () => {
     expect(res.status).toBe(400);
   });
 
+  it('refuses to switch AI live without a key (409 AI_KEY_MISSING)', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const res = await patchSettings(send('PATCH', { aiMode: 'live' }));
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.error.code).toBe('AI_KEY_MISSING');
+    expect(body.error.message).toContain('GEMINI_API_KEY');
+    expect(store.getSettings().aiMode).toBe('demo');
+  });
+
+  it('switches AI live when a key is configured, and back off', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'k');
+    expect((await patchSettings(send('PATCH', { aiMode: 'live' }))).status).toBe(200);
+    expect(store.getSettings().aiMode).toBe('live');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    expect((await patchSettings(send('PATCH', { aiMode: 'demo' }))).status).toBe(200);
+    expect(store.getSettings().aiMode).toBe('demo');
+  });
+
   it('updates the autonomy level on the server', async () => {
     const res = await patchSettings(send('PATCH', { autonomyLevel: 3 }));
     expect(res.status).toBe(200);

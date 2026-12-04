@@ -29,7 +29,7 @@ export default function SettingsDashboardPage() {
   const handleToggleMode = () => {
     if (!settings) return;
     const newMode = settings.aiMode === 'demo' ? 'live' : 'demo';
-    void saveSettings({ aiMode: newMode }, `Switched to ${newMode.toUpperCase()} mode`);
+    void saveSettings({ aiMode: newMode }, newMode === 'live' ? 'Live AI switched on' : 'Switched to rules only');
   };
 
   const handleAutonomyChange = (level: 1 | 2 | 3) => {
@@ -76,7 +76,8 @@ export default function SettingsDashboardPage() {
               AI Agent Execution Mode
             </h3>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Switch between zero-config deterministic AI demo engine and live Gemini/OpenAI API mode
+              Live AI asks Gemini for each agent decision and falls back to the built-in rules if it is slow or
+              unavailable. Rules only never calls Gemini. Live AI needs GEMINI_API_KEY in .env.local.
             </p>
           </div>
 
@@ -90,7 +91,7 @@ export default function SettingsDashboardPage() {
             }`}
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Mode: {settings ? settings.aiMode.toUpperCase() : '…'}
+            {settings ? (settings.aiMode === 'live' ? 'Live AI (Gemini)' : 'Rules only') : '…'}
           </button>
         </div>
       </div>
