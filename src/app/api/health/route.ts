@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import { store } from '@/lib/db/store';
 import { RazorpayService } from '@/lib/razorpay';
 import { isDemoEnabled } from '@/server/env';
+import { getAiStatus, hasGeminiKey } from '@/server/ai/mode';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const settings = store.getSettings();
   const analytics = store.getAnalytics();
+  const ai = getAiStatus();
 
   return NextResponse.json({
     status: 'ok',
@@ -16,9 +17,11 @@ export async function GET() {
     application: 'ANTARA — Autonomous AI Agentic Commerce Platform',
     mode: {
       demo: isDemoEnabled(),
-      ai: process.env.AI_MODE || 'demo',
+      ai: ai.live ? 'live' : 'off',
+      aiReason: ai.reason,
+      aiModel: ai.model,
       razorpayLive: RazorpayService.getMode() === 'live',
-      llmConnected: !!(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
+      llmConnected: hasGeminiKey(),
       supabaseConnected: !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
     },
     store: {

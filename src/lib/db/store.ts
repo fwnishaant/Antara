@@ -27,7 +27,7 @@ import {
   SEEDED_CAMPAIGNS,
   SEEDED_OPPORTUNITIES,
   SEEDED_SEGMENTS,
-  INITIAL_SETTINGS,
+  initialSettings,
   INITIAL_ANALYTICS,
 } from './data';
 
@@ -49,7 +49,7 @@ class AntaraStore {
   private campaigns: Campaign[] = [...SEEDED_CAMPAIGNS];
   private opportunities: GrowthOpportunity[] = [...SEEDED_OPPORTUNITIES];
   private segments: CustomerSegment[] = [...SEEDED_SEGMENTS];
-  private settings: SystemSettings = { ...INITIAL_SETTINGS };
+  private settings: SystemSettings = initialSettings();
   private analytics: AnalyticsSummary = { ...INITIAL_ANALYTICS };
 
   private processedWebhookEvents = new Set<string>();
@@ -372,7 +372,7 @@ class AntaraStore {
     this.campaigns = [...SEEDED_CAMPAIGNS];
     this.opportunities = [...SEEDED_OPPORTUNITIES];
     this.segments = [...SEEDED_SEGMENTS];
-    this.settings = { ...INITIAL_SETTINGS };
+    this.settings = initialSettings();
     this.processedWebhookEvents = new Set<string>();
     this.aiLogs = [];
     this.notify();
