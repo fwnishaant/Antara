@@ -4,7 +4,7 @@ import { store, uniqueId } from '@/lib/db/store';
 import { callGemini, GeminiError } from '@/server/ai/gemini';
 import { takeBudget } from '@/server/ai/budget';
 import { getAiStatus } from '@/server/ai/mode';
-import type { AiTask, Decision, FallbackReason } from '@/server/ai/types';
+import type { AiTask, Decision, DecisionMeta, FallbackReason } from '@/server/ai/types';
 
 const RETRY_DELAY_MS = 400;
 const LOG_TEXT_LIMIT = 4000;
@@ -130,4 +130,9 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
     latencyMs,
     attempts,
   };
+}
+
+/** The part of a decision that is stored on agent actions and shown in the UI. */
+export function metaOf(d: DecisionMeta): DecisionMeta {
+  return { source: d.source, model: d.model, fallbackReason: d.fallbackReason, aiLogId: d.aiLogId };
 }
