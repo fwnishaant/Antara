@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { GrowthAgent } from '@/lib/agents/growthAgent';
 import { store } from '@/lib/db/store';
+import { HttpError, ok, parseJson, route } from '@/server/http';
 import type { CartItem } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -14,28 +14,14 @@ const GrowthRequestSchema = z.object({
     .max(20),
 });
 
-export async function POST(req: NextRequest) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: 'Request body must be valid JSON' }, { status: 400 });
-  }
-  const parsed = GrowthRequestSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: 'lines must be a list of { productId, quantity }' }, { status: 400 });
+export const POST = route(async (req: Request) => {
+  const { customerId, lines } = await parseJson(req, GrowthRequestSchema);
 
-  const cartItems: CartItem[] = [];
-  for (const line of parsed.data.lines) {
+  const cartItems: CartItem[] = lines.map((line) => {
     const product = store.getProductById(line.productId);
-    if (!product) return NextResponse.json({ error: `Unknown product ${line.productId}` }, { status: 400 });
-    cartItems.push({ product, quantity: line.quantity });
-  }
+    if (!product) throw new HttpError(400, 'UNKNOWN_PRODUCT', `Unknown product ${line.productId}`);
+    return { product, quantity: line.quantity };
+  });
 
-  try {
-    const growthOutput = await GrowthAgent.evaluateGrowthIntervention(parsed.data.customerId ?? 'guest', cartItems);
-    return NextResponse.json({ success: true, growthAction: growthOutput });
-  } catch (err) {
-    console.error('[api/ai/growth-action] failed', err);
-    return NextResponse.json({ error: 'Growth analysis failed' }, { status: 500 });
-  }
-}
+  return ok(await GrowthAgent.evaluateGrowthIntervention(customerId ?? 'guest', cartItems));
+});

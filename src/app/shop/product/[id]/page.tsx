@@ -9,7 +9,8 @@ import { trackEvent } from '@/lib/api/track';
 import { addLines, loadCart, writeCart, type CartLine } from '@/lib/cart';
 import { getSessionId } from '@/lib/session';
 import { formatINR } from '@/lib/utils';
-import { Product } from '@/types';
+import { Product, type DecisionSource } from '@/types';
+import { SourceBadge } from '@/components/common/SourceBadge';
 import { Navbar } from '@/components/layout/Navbar';
 
 import { ProductImage } from '@/components/common/ProductImage';
@@ -32,7 +33,7 @@ export default function ProductDetailPage() {
   });
   const [bundle, setBundle] = useState<BundleOffer | null>(null);
   const [isAdded, setIsAdded] = useState(false);
-  const [aiReason, setAiReason] = useState('');
+  const [aiReason, setAiReason] = useState<{ text: string; source: DecisionSource } | null>(null);
 
   // Once per product: record the view, ask the Intent Agent, and get the Growth Agent's bundle.
   const loadedId = product?.id;
@@ -41,18 +42,16 @@ export default function ProductDetailPage() {
     if (!loadedId || !loadedName) return;
     let cancelled = false;
     setBundle(null);
-    setAiReason('');
+    setAiReason(null);
 
     trackEvent('PRODUCT_VIEWED', { productId: loadedId });
 
-    fetch('/api/ai/analyze-intent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ searchQuery: loadedName, viewedProductIds: [loadedId] }),
+    apiSend<{ summary: string; decision: { source: DecisionSource } }>('/api/ai/analyze-intent', 'POST', {
+      searchQuery: loadedName,
+      viewedProductIds: [loadedId],
     })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body) => {
-        if (!cancelled && body?.intent?.summary) setAiReason(body.intent.summary);
+      .then((intent) => {
+        if (!cancelled && intent.summary) setAiReason({ text: intent.summary, source: intent.decision.source });
       })
       .catch(() => {});
 
@@ -188,8 +187,9 @@ export default function ProductDetailPage() {
                 <span className="font-bold uppercase text-[10px] tracking-wider text-teal-700 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   AI Intent Agent Rationale
+                  <SourceBadge source={aiReason.source} className="ml-1" />
                 </span>
-                <p className="leading-relaxed font-medium">{aiReason}</p>
+                <p className="leading-relaxed font-medium">{aiReason.text}</p>
               </div>
             )}
 

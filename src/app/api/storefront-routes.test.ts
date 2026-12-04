@@ -50,13 +50,14 @@ describe('POST /api/ai/growth-action', () => {
     const res = await growthAction(post({ lines: [{ productId: 'prod_1', quantity: 1 }] }) as any);
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(body.growthAction.action).toBeTruthy();
+    expect(body.data.action).toBeTruthy();
+    expect(body.data.decision.source).toBe('rules');
   });
 
   it('rejects unknown products', async () => {
     const res = await growthAction(post({ lines: [{ productId: 'nope', quantity: 1 }] }) as any);
     expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe('UNKNOWN_PRODUCT');
   });
 
   it('does not attribute the request to a hardcoded customer', async () => {
@@ -72,7 +73,7 @@ describe('POST /api/ai/analyze-intent', () => {
     const before = store.getActions().length;
     const res = await analyzeIntent(post({ searchQuery: 'running shoes', viewedProductIds: ['prod_1'] }) as any);
     expect(res.status).toBe(200);
-    expect((await res.json()).intent.summary).toBeTruthy();
+    expect((await res.json()).data.summary).toBeTruthy();
     const newActions = store.getActions().slice(0, store.getActions().length - before);
     expect(newActions.every((a) => a.customerId !== 'cust_1042')).toBe(true);
   });

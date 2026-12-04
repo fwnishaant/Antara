@@ -1,18 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { AgentOrchestrator } from '@/lib/agents/orchestrator';
+import { ok, parseJson, route } from '@/server/http';
 
-export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
-    const { query, customerId, cartItems } = body;
+export const dynamic = 'force-dynamic';
 
-    if (!query || typeof query !== 'string') {
-      return NextResponse.json({ error: 'Query parameter is required' }, { status: 400 });
-    }
+const ChatRequestSchema = z.object({
+  query: z.string().trim().min(1).max(500),
+  customerId: z.string().min(1).max(64).optional(),
+});
 
-    const result = await AgentOrchestrator.orchestrate(query, customerId, cartItems);
-    return NextResponse.json({ success: true, orchestration: result });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Orchestration failed' }, { status: 500 });
-  }
-}
+export const POST = route(async (req: Request) => {
+  const { query, customerId } = await parseJson(req, ChatRequestSchema);
+  return ok(await AgentOrchestrator.orchestrate(query, customerId ?? 'guest'));
+});

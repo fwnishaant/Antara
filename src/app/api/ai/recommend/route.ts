@@ -1,19 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { RecommendationAgent } from '@/lib/agents/recommendationAgent';
+import { ok, parseJson, route } from '@/server/http';
 
-export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
-    const { customerId, targetCategory, currentProductId } = body;
+export const dynamic = 'force-dynamic';
 
-    const recommendations = await RecommendationAgent.getRecommendations(
-      customerId || 'cust_1042',
-      targetCategory,
-      currentProductId
-    );
+const RecommendRequestSchema = z.object({
+  customerId: z.string().min(1).max(64).optional(),
+  targetCategory: z.string().min(1).max(64).optional(),
+  currentProductId: z.string().min(1).max(64).optional(),
+});
 
-    return NextResponse.json({ success: true, recommendations });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
-}
+export const POST = route(async (req: Request) => {
+  const { customerId, targetCategory, currentProductId } = await parseJson(req, RecommendRequestSchema);
+  return ok(await RecommendationAgent.getRecommendations(customerId ?? 'guest', targetCategory, currentProductId));
+});
