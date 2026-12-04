@@ -1,12 +1,67 @@
 import 'server-only';
-import { AIProvider } from '@/lib/ai/provider';
+import { z } from 'zod';
 import { RecommendationAgent } from '@/lib/agents/recommendationAgent';
 import { GrowthAgent } from '@/lib/agents/growthAgent';
 import { RecoveryAgent } from '@/lib/agents/recoveryAgent';
 import { AnalystAgent } from '@/lib/agents/analystAgent';
 import { ProductsRepository } from '@/lib/db/products';
 import { CommerceAnalyticsRepository } from '@/lib/db/analytics';
+import { RazorpayService } from '@/lib/razorpay';
+import { store } from '@/lib/db/store';
+import { metaOf, runDecision } from '@/server/ai/decision';
+import { enumValues, shopperMessage, UNTRUSTED_INPUT_RULE } from '@/server/ai/prompt';
+import type { DecisionMeta, DecisionSource } from '@/server/ai/types';
 import { Product } from '@/types';
+
+/** The categories the chat router can send a message to (each has a branch below). */
+const ROUTABLE_CATEGORIES = [
+  'GENERAL_CONVERSATION',
+  'CLARIFICATION_REQUIRED',
+  'PRICE_COMPARISON',
+  'MOST_EXPENSIVE_PRODUCT',
+  'CHEAPEST_PRODUCT',
+  'PRODUCT_SEARCH',
+  'BUDGET_FILTER',
+  'PAYMENT_RECOVERY',
+  'MERCHANT_ANALYTICS',
+  'CART_GROWTH',
+  'PRODUCT_RECOMMENDATION',
+] as const;
+type RoutableCategory = (typeof ROUTABLE_CATEGORIES)[number];
+
+interface RouterAnswer {
+  category: RoutableCategory;
+  budgetRupees: number | null;
+  productCategory: string | null;
+}
+
+const sourceLabel = (source: DecisionSource) => (source === 'llm' ? 'Gemini' : 'rules');
+
+function routerContract(catalogCategories: string[]) {
+  const schema = z
+    .object({
+      category: z.enum(ROUTABLE_CATEGORIES),
+      budgetRupees: z.number().int().min(1).max(10_000_000).nullable(),
+      productCategory: z.enum(enumValues(catalogCategories)).nullable(),
+    })
+    .strict();
+  const jsonSchema = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      category: { type: 'string', enum: [...ROUTABLE_CATEGORIES] },
+      budgetRupees: {
+        type: ['integer', 'null'],
+        minimum: 1,
+        maximum: 10_000_000,
+        description: 'budget or amount in rupees mentioned in the message (e.g. "3k" = 3000), else null',
+      },
+      productCategory: { type: ['string', 'null'], enum: [...catalogCategories, null], description: 'catalog category the message is about, else null' },
+    },
+    required: ['category', 'budgetRupees', 'productCategory'],
+  };
+  return { schema, jsonSchema };
+}
 
 export type BusinessIntentCategory =
   | 'PRODUCT_DISCOVERY'
@@ -45,7 +100,8 @@ export interface OrchestrationResult {
   reasoning: string;
   executionSteps: ExecutionStep[];
   textResponse: string;
-  aiMode: 'live' | 'demo';
+  /** How the message was routed: by Gemini, or by the keyword rules. */
+  decision: DecisionMeta;
   dataPayload?: {
     products?: Product[];
     recoveryStrategy?: {
@@ -71,11 +127,10 @@ export interface OrchestrationResult {
 export class AgentOrchestrator {
   public static async orchestrate(
     query: string,
-    customerId = 'cust_1042',
+    customerId = 'guest',
     contextCartItems: any[] = []
   ): Promise<OrchestrationResult> {
     const qLower = query.toLowerCase().trim();
-    const aiMode = AIProvider.getMode();
 
     // Helper: Normalize Budget / Currency (e.g. 5k -> 5000, Rs 5000 -> 5000)
     const extractAmount = (text: string): number | null => {
@@ -261,7 +316,43 @@ export class AgentOrchestrator {
       return 'PRODUCT_RECOMMENDATION';
     };
 
-    const category: BusinessIntentCategory = detectCategory();
+    // Gemini classifies the message and pulls out its details; the keyword rules above are the fallback.
+    // The router can only pick a category and two details, so injected text cannot reach prices or orders.
+    const catalogCategories = Array.from(new Set(store.getProducts().map((p) => p.category)));
+    const { schema: routerSchema, jsonSchema: routerJsonSchema } = routerContract(catalogCategories);
+    const routed = await runDecision<RouterAnswer>({
+      task: 'chat_router',
+      systemPrompt:
+        'You are the ANTARA chat router for an Indian online store. Classify the message into one category: ' +
+        'GENERAL_CONVERSATION (greetings, what can you do), CLARIFICATION_REQUIRED (too vague to act on), ' +
+        'PRICE_COMPARISON, MOST_EXPENSIVE_PRODUCT, CHEAPEST_PRODUCT, PRODUCT_SEARCH (list/find specific items), ' +
+        'BUDGET_FILTER (products under an amount), PAYMENT_RECOVERY (failed payment, abandoned checkout), ' +
+        'MERCHANT_ANALYTICS (revenue, sales, conversion), CART_GROWTH (upsell, bundles, raising order value), ' +
+        `PRODUCT_RECOMMENDATION (anything else about buying). ${UNTRUSTED_INPUT_RULE}`,
+      prompt: [
+        `Message: ${shopperMessage(query, 500)}`,
+        // Example products per category, so "running shoes" maps to this store's Fitness, not a generic guess.
+        `Catalog categories with examples: ${catalogCategories
+          .map((c) => `${c} (${store.getProducts().filter((p) => p.category === c).slice(0, 3).map((p) => p.name).join(', ')})`)
+          .join('; ')}`,
+      ].join('\n'),
+      schema: routerSchema,
+      jsonSchema: routerJsonSchema,
+      timeoutMs: 6000,
+      maxAttempts: 2,
+      fallback: () => {
+        const keywordCategory = detectCategory();
+        const routable = (ROUTABLE_CATEGORIES as readonly string[]).includes(keywordCategory)
+          ? (keywordCategory as RoutableCategory)
+          : 'PRODUCT_RECOMMENDATION';
+        return { category: routable, budgetRupees: extractAmount(qLower), productCategory: null };
+      },
+    });
+    const decision = metaOf(routed);
+    // Widened on purpose: the branches below also accept legacy alias categories.
+    const category = routed.data.category as BusinessIntentCategory;
+    const routerBudget = routed.data.budgetRupees;
+    const routerCategory = routed.data.productCategory ?? undefined;
 
     // ROUTING BRANCHES
 
@@ -290,7 +381,7 @@ export class AgentOrchestrator {
 • Auditing merchant sales & conversion analytics
 
 Tell me what you are shopping for, your approximate budget, or what you'd like to do!`,
-        aiMode,
+        decision,
         dataPayload: {
           products: [],
         },
@@ -313,7 +404,7 @@ Tell me what you are shopping for, your approximate budget, or what you'd like t
         reasoning: 'Query was ambiguous. Solicit category or budget parameters from user.',
         executionSteps: steps,
         textResponse: 'I can help — what are you looking for? You can give me a product category (Electronics, Fitness, Fashion, Accessories, Home), a budget (e.g. under ₹5,000), or a specific goal (e.g. recover payment, increase AOV).',
-        aiMode,
+        decision,
         dataPayload: {
           products: [],
         },
@@ -348,7 +439,7 @@ Tell me what you are shopping for, your approximate budget, or what you'd like t
         textResponse: `Comparing ${prodA.name} (₹${prodA.price.toLocaleString('en-IN')}) vs ${prodB.name} (₹${prodB.price.toLocaleString('en-IN')}):
 
 ${cheaper.name} is ₹${diff.toLocaleString('en-IN')} less expensive.`,
-        aiMode,
+        decision,
         dataPayload: {
           products: [prodA, prodB],
         },
@@ -357,8 +448,10 @@ ${cheaper.name} is ₹${diff.toLocaleString('en-IN')} less expensive.`,
 
     // BRANCH 4: MOST_EXPENSIVE_PRODUCT
     if (category === 'MOST_EXPENSIVE_PRODUCT') {
-      let categoryFilter: string | undefined = undefined;
-      if (qLower.includes('headphone') || qLower.includes('audio')) categoryFilter = 'Electronics';
+      let categoryFilter: string | undefined = routerCategory;
+      if (categoryFilter) {
+        // chosen by the router
+      } else if (qLower.includes('headphone') || qLower.includes('audio')) categoryFilter = 'Electronics';
       else if (qLower.includes('shoe') || qLower.includes('fitness')) categoryFilter = 'Fitness';
       else if (qLower.includes('chair') || qLower.includes('home')) categoryFilter = 'Home';
 
@@ -383,7 +476,7 @@ ${cheaper.name} is ₹${diff.toLocaleString('en-IN')} less expensive.`,
         textResponse: `The most expensive item currently available in the ANTARA catalog is:
 
 ${mostExpensiveProduct.name} — ₹${mostExpensiveProduct.price.toLocaleString('en-IN')}`,
-        aiMode,
+        decision,
         dataPayload: {
           products: [mostExpensiveProduct],
         },
@@ -392,8 +485,10 @@ ${mostExpensiveProduct.name} — ₹${mostExpensiveProduct.price.toLocaleString(
 
     // BRANCH 5: CHEAPEST_PRODUCT
     if (category === 'CHEAPEST_PRODUCT') {
-      let categoryFilter: string | undefined = undefined;
-      if (qLower.includes('headphone') || qLower.includes('speaker') || qLower.includes('audio') || qLower.includes('electronics')) {
+      let categoryFilter: string | undefined = routerCategory;
+      if (categoryFilter) {
+        // chosen by the router
+      } else if (qLower.includes('headphone') || qLower.includes('speaker') || qLower.includes('audio') || qLower.includes('electronics')) {
         categoryFilter = 'Electronics';
       } else if (qLower.includes('shoe') || qLower.includes('mat') || qLower.includes('fitness') || qLower.includes('run')) {
         categoryFilter = 'Fitness';
@@ -424,7 +519,7 @@ ${mostExpensiveProduct.name} — ₹${mostExpensiveProduct.price.toLocaleString(
         textResponse: `The cheapest item currently available ${categoryFilter ? `in ${categoryFilter}` : 'in the catalog'} is:
 
 ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`,
-        aiMode,
+        decision,
         dataPayload: {
           products: [cheapestProduct],
         },
@@ -457,7 +552,7 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
         reasoning: `Queried database for "${searchTerm}" and returned ${results.length} matching products.`,
         executionSteps: steps,
         textResponse: `Found ${results.length} matching item(s) in the ANTARA database catalog for "${searchTerm}":`,
-        aiMode,
+        decision,
         dataPayload: {
           products: results,
         },
@@ -466,15 +561,23 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
 
     // BRANCH 7: BUDGET_FILTER / BUDGET_SEARCH
     if (category === 'BUDGET_FILTER' || category === 'BUDGET_SEARCH') {
-      const budgetLimit = extractAmount(qLower) || 5000;
+      const budgetLimit = routerBudget ?? extractAmount(qLower) ?? 5000;
 
       const steps: ExecutionStep[] = [
         { title: 'Intent Classification', detail: 'Identified as BUDGET_FILTER', status: 'completed' },
-        { title: 'Database Tool', detail: `Executing getProductsByPriceRange(0, ${budgetLimit})`, status: 'completed' },
+        {
+          title: 'Database Tool',
+          detail: `Executing getProductsByPriceRange(0, ${budgetLimit}${routerCategory ? `, ${routerCategory}` : ''})`,
+          status: 'completed',
+        },
         { title: 'Catalog Ranking', detail: 'Sorting items by relevance & user rating', status: 'completed' },
       ];
 
-      const budgetMatches = await ProductsRepository.searchProducts({ maxPrice: budgetLimit, sortBy: 'rating' });
+      const budgetMatches = await ProductsRepository.searchProducts({
+        maxPrice: budgetLimit,
+        category: routerCategory,
+        sortBy: 'rating',
+      });
 
       if (budgetMatches.length === 0) {
         return {
@@ -486,7 +589,7 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
           reasoning: `No database items found under ₹${budgetLimit.toLocaleString('en-IN')}.`,
           executionSteps: steps,
           textResponse: `There are currently no products in the ANTARA catalog below ₹${budgetLimit.toLocaleString('en-IN')}. Try searching with a higher budget limit.`,
-          aiMode,
+          decision,
           dataPayload: {
             products: [],
           },
@@ -504,7 +607,7 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
         reasoning: `Found ${budgetMatches.length} database products within budget limit of ₹${budgetLimit.toLocaleString('en-IN')}.`,
         executionSteps: steps,
         textResponse: `I found ${budgetMatches.length} product${budgetMatches.length > 1 ? 's' : ''} in the database under ₹${budgetLimit.toLocaleString('en-IN')}:`,
-        aiMode,
+        decision,
         dataPayload: {
           products: results,
         },
@@ -513,20 +616,42 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
 
     // BRANCH 8: PAYMENT_RECOVERY / CART_ABANDONMENT
     if (category === 'PAYMENT_RECOVERY' || category === 'CART_ABANDONMENT') {
-      const extractedAmount = extractAmount(qLower) || 2000;
+      const extractedAmount = routerBudget ?? extractAmount(qLower) ?? 2000;
 
-      const steps: ExecutionStep[] = [
-        { title: 'Intent Classification', detail: 'Identified as PAYMENT_RECOVERY', status: 'completed' },
-        { title: 'Agent Selection', detail: 'Selected Revenue Recovery Agent', status: 'completed' },
-        { title: 'Cart Signal Analysis', detail: `Evaluating ₹${extractedAmount.toLocaleString('en-IN')} checkout dropoff signal`, status: 'completed' },
-        { title: 'Razorpay Strategy', detail: 'Prepared Payment Link & 15-min priority dispatch incentive', status: 'completed' },
-      ];
+      // A public chat must never create real Razorpay links for arbitrary amounts (same rule as /api/ai/recovery).
+      if (RazorpayService.getMode() === 'live') {
+        return {
+          query,
+          detectedCategory: 'PAYMENT_RECOVERY',
+          selectedAgentId: 'recovery-agent',
+          selectedAgentName: 'Revenue Recovery Agent',
+          confidence: 0.9,
+          reasoning: 'Recovery links are only created for real failed orders when live payments are on.',
+          executionSteps: [
+            { title: 'Intent Classification', detail: 'Identified as PAYMENT_RECOVERY', status: 'completed' },
+            { title: 'Recovery Policy', detail: 'Live payments: links are created only for real failed orders', status: 'completed' },
+          ],
+          textResponse:
+            'When a payment fails at checkout, the Revenue Recovery Agent automatically sends that shopper a Razorpay Payment Link for the exact order. No link is created from chat.',
+          decision,
+          dataPayload: {
+            recoveryStrategy: { cartValue: extractedAmount, recoveryProbability: 0, paymentUrl: '', incentiveOffer: 'Applied per order' },
+          },
+        };
+      }
 
       const recoveryOutput = await RecoveryAgent.analyzeRecoveryOpportunity(
         customerId,
         extractedAmount,
         'Abandoned payment / gateway timeout signal'
       );
+
+      const steps: ExecutionStep[] = [
+        { title: 'Intent Classification', detail: 'Identified as PAYMENT_RECOVERY', status: 'completed' },
+        { title: 'Agent Selection', detail: `Selected Revenue Recovery Agent (${sourceLabel(recoveryOutput.decision.source)})`, status: 'completed' },
+        { title: 'Cart Signal Analysis', detail: `Evaluating ₹${extractedAmount.toLocaleString('en-IN')} checkout dropoff signal`, status: 'completed' },
+        { title: 'Razorpay Strategy', detail: `Prepared Payment Link: ${recoveryOutput.incentiveOffer}`, status: 'completed' },
+      ];
 
       return {
         query,
@@ -537,7 +662,7 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
         reasoning: `Detected payment failure / checkout abandonment for ₹${extractedAmount.toLocaleString('en-IN')}. Invoked Revenue Recovery Agent to deploy instant Razorpay Payment Link workflow.`,
         executionSteps: steps,
         textResponse: `This looks like a high-intent abandoned checkout. The Revenue Recovery Agent recommends sending an instant Razorpay Payment Link with the 15-minute priority dispatch incentive.`,
-        aiMode,
+        decision,
         dataPayload: {
           recoveryStrategy: {
             cartValue: extractedAmount,
@@ -551,13 +676,12 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
 
     // BRANCH 9: MERCHANT_ANALYTICS / REVENUE_ANALYSIS
     if (category === 'MERCHANT_ANALYTICS' || category === 'REVENUE_ANALYSIS') {
+      const insights = await AnalystAgent.analyzeMerchantPerformance();
       const steps: ExecutionStep[] = [
         { title: 'Intent Classification', detail: 'Identified as MERCHANT_ANALYTICS', status: 'completed' },
-        { title: 'Agent Selection', detail: 'Selected Autonomous Growth Analyst', status: 'completed' },
+        { title: 'Agent Selection', detail: `Selected Autonomous Growth Analyst (${sourceLabel(insights.decision.source)})`, status: 'completed' },
         { title: 'Database Metric Audit', detail: 'Aggregating revenue logs & AI attribution metrics', status: 'completed' },
       ];
-
-      const insights = await AnalystAgent.analyzeMerchantPerformance();
 
       return {
         query,
@@ -567,8 +691,8 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
         confidence: 0.96,
         reasoning: 'Aggregated actual database sales metrics and AI revenue attribution contribution.',
         executionSteps: steps,
-        textResponse: `${insights.dataDrivenExplanation} Current total revenue is ₹${insights.totalAiAttributedRevenue.toLocaleString('en-IN')} attributed directly to AI agents (${insights.aiContributionPercentage}% contribution).`,
-        aiMode,
+        textResponse: `${insights.dataDrivenExplanation} AI agents are credited with ₹${insights.totalAiAttributedRevenue.toLocaleString('en-IN')} (${insights.aiContributionPercentage}% of revenue).`,
+        decision,
         dataPayload: {
           analyticsInsights: {
             totalAiAttributedRevenue: insights.totalAiAttributedRevenue,
@@ -582,13 +706,12 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
 
     // BRANCH 10: CART_GROWTH / UPSELL / CROSS_SELL
     if (category === 'CART_GROWTH' || category === 'UPSELL' || category === 'CROSS_SELL') {
+      const growthOutput = await GrowthAgent.evaluateGrowthIntervention(customerId, contextCartItems);
       const steps: ExecutionStep[] = [
         { title: 'Intent Classification', detail: 'Identified as CART_GROWTH', status: 'completed' },
-        { title: 'Agent Selection', detail: 'Selected Revenue Growth Agent', status: 'completed' },
+        { title: 'Agent Selection', detail: `Selected Revenue Growth Agent (${sourceLabel(growthOutput.decision.source)})`, status: 'completed' },
         { title: 'Basket Lift Evaluation', detail: 'Calculating upsell probability & complementary bundle synergies', status: 'completed' },
       ];
-
-      const growthOutput = await GrowthAgent.evaluateGrowthIntervention(customerId, contextCartItems);
 
       return {
         query,
@@ -599,7 +722,7 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
         reasoning: 'Analyzed merchant AOV metrics and customer category affinities to suggest high-conversion dynamic bundles.',
         executionSteps: steps,
         textResponse: `To increase revenue and lift Average Order Value, the Revenue Growth Agent recommends bundling complementary care accessories and fast-charging gear. Expected incremental lift: +₹${growthOutput.expectedAdditionalRevenue.toLocaleString('en-IN')} per order.`,
-        aiMode,
+        decision,
         dataPayload: {
           growthIntervention: {
             actionTitle: growthOutput.actionTitle,
@@ -611,13 +734,12 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
     }
 
     // BRANCH 11: DEFAULT PRODUCT_RECOMMENDATION
+    const recOutput = await RecommendationAgent.getRecommendations(customerId, routerCategory);
     const steps: ExecutionStep[] = [
       { title: 'Intent Classification', detail: 'Identified as PRODUCT_RECOMMENDATION', status: 'completed' },
-      { title: 'Agent Selection', detail: 'Selected Commerce Recommendation Agent', status: 'completed' },
+      { title: 'Agent Selection', detail: `Selected Commerce Recommendation Agent (${sourceLabel(recOutput.decision.source)})`, status: 'completed' },
       { title: 'Catalog Search & Ranking', detail: 'Filtering products matching query specifications', status: 'completed' },
     ];
-
-    const recOutput = await RecommendationAgent.getRecommendations(customerId, undefined);
     const recProducts = recOutput.recommendedProducts.map((r) => r.product);
 
     return {
@@ -629,7 +751,7 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
       reasoning: `Found ${recProducts.length} high-relevance catalog choices matching query "${query}".`,
       executionSteps: steps,
       textResponse: `Based on your request ("${query}"), here are top recommended items selected by the Commerce Recommendation Agent:`,
-      aiMode,
+      decision,
       dataPayload: {
         products: recProducts,
       },
