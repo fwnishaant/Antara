@@ -1,9 +1,81 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { X, Sparkles, HelpCircle, CheckCircle2, TrendingUp, ShieldAlert, ArrowUpRight } from 'lucide-react';
-import { AgentAction } from '@/types';
+import { AgentAction, type AiCallLog, type DecisionMeta } from '@/types';
 import { formatINR, formatDate } from '@/lib/utils';
+import { apiGet } from '@/lib/api/client';
+import { FALLBACK_REASON_TEXT, SourceBadge } from '@/components/common/SourceBadge';
+
+/** Where the decision came from, plus the exact prompt and model output (loaded when opened). */
+function DecisionPanel({ decision }: { decision: DecisionMeta | undefined }) {
+  const [log, setLog] = useState<AiCallLog | null>(null);
+  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
+
+  if (!decision) {
+    return (
+      <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
+        Decision source: <strong>Seed data</strong> (sample action shipped with the demo, not made by an agent).
+      </div>
+    );
+  }
+
+  const loadLog = () => {
+    if (log || state === 'loading' || !decision.aiLogId) return;
+    setState('loading');
+    apiGet<AiCallLog>(`/api/ai/logs/${encodeURIComponent(decision.aiLogId)}`)
+      .then((entry) => {
+        setLog(entry);
+        setState('idle');
+      })
+      .catch(() => setState('error'));
+  };
+
+  return (
+    <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-semibold text-zinc-700 dark:text-zinc-300">Decision source</span>
+        <span className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+          <SourceBadge source={decision.source} />
+          {decision.source === 'llm'
+            ? decision.model
+            : decision.fallbackReason
+              ? FALLBACK_REASON_TEXT[decision.fallbackReason]
+              : 'not needed'}
+        </span>
+      </div>
+      {log && (
+        <div className="text-[11px] text-zinc-500 font-mono">
+          {log.latencyMs} ms · {log.attempts} model call{log.attempts === 1 ? '' : 's'}
+          {log.error ? ` · ${log.error}` : ''}
+        </div>
+      )}
+      {decision.aiLogId && (
+        <details onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && loadLog()}>
+          <summary className="cursor-pointer font-semibold text-teal-700 dark:text-teal-400">Prompt &amp; model output</summary>
+          {state === 'loading' && <p className="mt-2 text-zinc-500">Loading…</p>}
+          {state === 'error' && <p className="mt-2 text-red-600">Log not available (logs reset when the server restarts).</p>}
+          {log && (
+            <div className="mt-2 space-y-2">
+              {[
+                ['System prompt', log.systemPrompt],
+                ['Prompt', log.prompt],
+                ['Model output', log.rawOutput ?? '(no model call: rules answered)'],
+              ].map(([label, text]) => (
+                <div key={label}>
+                  <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">{label}</span>
+                  <pre className="mt-1 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 text-[11px] whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
+                    {text}
+                  </pre>
+                </div>
+              ))}
+            </div>
+          )}
+        </details>
+      )}
+    </div>
+  );
+}
 
 interface ExplainabilityDrawerProps {
   action: AgentAction | null;
@@ -60,6 +132,8 @@ export const ExplainabilityDrawer: React.FC<ExplainabilityDrawerProps> = ({
                 </p>
               </div>
 
+              <DecisionPanel key={action.id} decision={action.decision} />
+
               {/* Rationale & Signals */}
               <div className="space-y-3">
                 <h5 className="text-xs font-bold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider flex items-center gap-1.5">
@@ -90,7 +164,7 @@ export const ExplainabilityDrawer: React.FC<ExplainabilityDrawerProps> = ({
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
                   <span className="text-[10px] text-zinc-500 font-medium uppercase tracking-wider block">
-                    Agent Confidence
+                    Agent Confidence{action.decision?.source === 'llm' ? ' (model-reported)' : ''}
                   </span>
                   <span className="text-lg font-black text-teal-600 dark:text-teal-400 mt-0.5 block">
                     {action.confidence}%
@@ -118,7 +192,7 @@ export const ExplainabilityDrawer: React.FC<ExplainabilityDrawerProps> = ({
                 <div className="flex items-center justify-between pt-2 border-t border-emerald-500/20 text-xs">
                   <span className="text-zinc-600 dark:text-zinc-400">Attributed Incremental Revenue:</span>
                   <span className="font-extrabold text-emerald-700 dark:text-emerald-400">
-                    {formatINR(action.attributedRevenue || action.expectedRevenue)}
+                    {formatINR(action.attributedRevenue)}
                   </span>
                 </div>
               </div>
