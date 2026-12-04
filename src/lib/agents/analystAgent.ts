@@ -1,6 +1,9 @@
 import 'server-only';
-import { AIProvider } from '@/lib/ai/provider';
+import { z } from 'zod';
 import { store } from '@/lib/db/store';
+import { metaOf, runDecision } from '@/server/ai/decision';
+import { getAiStatus } from '@/server/ai/mode';
+import type { DecisionMeta } from '@/server/ai/types';
 
 export interface AnalystInsightOutput {
   conversionChangeText: string;
@@ -14,46 +17,122 @@ export interface AnalystInsightOutput {
   confidence: number;
 }
 
+export type AnalystInsightResult = AnalystInsightOutput & { decision: DecisionMeta };
+
+const CACHE_MS = 5 * 60_000;
+const cache = globalThis as unknown as { __antaraAnalyst?: { key: string; at: number; value: AnalystInsightResult } };
+
+export function resetAnalystCache(): void {
+  cache.__antaraAnalyst = undefined;
+}
+
+/** Only the wording is the model's: every number and ranking below is computed from the store. */
+const analystSchema = z
+  .object({
+    recommendedMerchantActions: z.array(z.string().min(1).max(160)).min(1).max(3),
+    dataDrivenExplanation: z.string().min(1).max(500),
+    conversionChangeText: z.string().min(1).max(160),
+    confidence: z.number().min(0).max(1),
+  })
+  .strict();
+
+const analystJsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    recommendedMerchantActions: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 3,
+      items: { type: 'string', maxLength: 160 },
+      description: 'concrete next steps for the merchant, grounded in the numbers given',
+    },
+    dataDrivenExplanation: { type: 'string', maxLength: 500, description: 'what the numbers say, citing them' },
+    conversionChangeText: { type: 'string', maxLength: 160 },
+    confidence: { type: 'number', minimum: 0, maximum: 1 },
+  },
+  required: ['recommendedMerchantActions', 'dataDrivenExplanation', 'conversionChangeText', 'confidence'],
+};
+
+function computeFacts() {
+  const analytics = store.getAnalytics();
+  const paid = store.getOrders().filter((o) => o.status === 'completed' || o.status === 'recovered');
+
+  const units = new Map<string, { name: string; units: number }>();
+  for (const order of paid) {
+    for (const item of order.items) {
+      const entry = units.get(item.product.id) ?? { name: item.product.name, units: 0 };
+      entry.units += item.quantity;
+      units.set(item.product.id, entry);
+    }
+  }
+  const topProducts = Array.from(units.values())
+    .sort((a, b) => b.units - a.units)
+    .slice(0, 3);
+
+  const topOffers = store
+    .getActions()
+    .filter((a) => a.attributedRevenue > 0)
+    .sort((a, b) => b.attributedRevenue - a.attributedRevenue)
+    .slice(0, 3);
+
+  const segments = store
+    .getSegments()
+    .slice()
+    .sort((a, b) => b.totalRevenue - a.totalRevenue)
+    .slice(0, 2)
+    .map((s) => s.name);
+
+  return { analytics, paidOrders: paid.length, topProducts, topOffers, segments };
+}
+
 export class AnalystAgent {
-  public static async analyzeMerchantPerformance(): Promise<AnalystInsightOutput> {
-    const analytics = store.getAnalytics();
-    const orders = store.getOrders();
-    const actions = store.getActions();
-    const products = store.getProducts();
+  /** Cached for 5 minutes, or until orders, revenue or the AI switch change. */
+  public static async analyzeMerchantPerformance(): Promise<AnalystInsightResult> {
+    const facts = computeFacts();
+    const { analytics } = facts;
+    const key = `${store.getOrders().length}:${analytics.totalRevenue}:${getAiStatus().live}`;
+    const hit = cache.__antaraAnalyst;
+    if (hit && hit.key === key && Date.now() - hit.at < CACHE_MS) return hit.value;
 
-    // Data aggregation
-    const aiOrders = orders.filter((o) => o.isAiAttributed);
+    const computed = {
+      topPerformingProducts: facts.topProducts.map((p) => p.name),
+      topPerformingOffers: facts.topOffers.map((a) => a.title),
+      totalAiAttributedRevenue: analytics.aiAttributedRevenue,
+      aiContributionPercentage: analytics.aiRevenueContributionPercentage,
+      highestIntentSegments: facts.segments,
+    };
 
-    const topProductNames = products
-      .slice(0, 3)
-      .map((p) => p.name);
-
-    const result = await AIProvider.generateStructured<AnalystInsightOutput>({
-      systemPrompt: 'You are the ANTARA Autonomous Growth Analyst. Analyze actual database revenue metrics, order histories, and agent action logs to generate precise data-driven merchant insights.',
-      prompt: `Total Revenue: ₹${analytics.totalRevenue}. AI Attributed: ₹${analytics.aiAttributedRevenue} (${analytics.aiRevenueContributionPercentage}%). AI Orders: ${aiOrders.length}. Total Actions Logged: ${actions.length}`,
-      fallbackGenerator: () => {
-        return {
-          conversionChangeText: `Current checkout conversion rate is ${analytics.conversionRate}% across ${analytics.totalOrders} total orders.`,
-          topPerformingProducts: topProductNames,
-          topPerformingOffers: [
-            'Dynamic 15% Audio & Accessory Bundle',
-            'Razorpay Payment Link 15-Min Priority Shipping Recovery',
-            'Fitness Runner Performance Socks Addon',
-          ],
-          totalAiAttributedRevenue: analytics.aiAttributedRevenue,
-          aiContributionPercentage: analytics.aiRevenueContributionPercentage,
-          highestIntentSegments: ['High Intent (Intent Score > 80)', 'Cart Abandoners > ₹2,000'],
-          recommendedMerchantActions: [
-            'Approve high-autonomy execution for Electronics Bundle Growth campaign (+₹45,000 potential)',
-            'Expand Razorpay Payment Link auto-recovery timeout to 20 minutes for checkout dropoffs',
-            'Add complementary cable sleeves to smart lamp & workstation catalog items',
-          ],
-          dataDrivenExplanation: `Audit of ${orders.length} logged orders reveals that ${analytics.aiRevenueContributionPercentage}% of total revenue (₹${analytics.aiAttributedRevenue.toLocaleString('en-IN')}) was directly generated by AI interventions. Electronics & Audio bundles accounted for the highest incremental basket lift (+₹1,298 avg AOV), while Razorpay Payment Link recovery successfully rescued ₹${analytics.recoveredRevenue.toLocaleString('en-IN')} in lost checkouts.`,
-          confidence: 0.96,
-        };
-      },
+    const result = await runDecision({
+      task: 'analyst',
+      systemPrompt:
+        'You are the ANTARA Growth Analyst for an Indian online store. Explain the store metrics below to the ' +
+        'merchant and suggest up to 3 concrete next steps. Use only the numbers given; do not invent figures. ' +
+        'Answer only with JSON that matches the response schema.',
+      prompt: [
+        `Total revenue: ₹${analytics.totalRevenue} across ${analytics.totalOrders} orders (${facts.paidOrders} paid).`,
+        `Average order value: ₹${analytics.averageOrderValue}. Conversion rate: ${analytics.conversionRate}%.`,
+        `AI-attributed revenue: ₹${analytics.aiAttributedRevenue} (${analytics.aiRevenueContributionPercentage}% of revenue).`,
+        `Recovered revenue from failed payments: ₹${analytics.recoveredRevenue}.`,
+        `Top products by units sold: ${facts.topProducts.map((p) => `${p.name} (${p.units})`).join(', ') || 'none yet'}.`,
+        `Top AI actions by attributed revenue: ${facts.topOffers.map((a) => `${a.title} (₹${a.attributedRevenue})`).join(', ') || 'none yet'}.`,
+        `Highest-revenue customer segments: ${facts.segments.join(', ') || 'none'}.`,
+      ].join('\n'),
+      schema: analystSchema,
+      jsonSchema: analystJsonSchema,
+      fallback: () => ({
+        conversionChangeText: `Current checkout conversion rate is ${analytics.conversionRate}% across ${analytics.totalOrders} total orders.`,
+        recommendedMerchantActions: [
+          facts.topProducts[0] ? `Keep ${facts.topProducts[0].name} in stock: it is the best seller.` : 'Drive first sales with a launch bundle.',
+          'Keep payment-link recovery on for failed checkouts.',
+        ],
+        dataDrivenExplanation: `${analytics.aiRevenueContributionPercentage}% of revenue (₹${analytics.aiAttributedRevenue.toLocaleString('en-IN')}) came from AI-influenced orders, and ₹${analytics.recoveredRevenue.toLocaleString('en-IN')} was recovered from failed payments.`,
+        confidence: 0.9,
+      }),
     });
 
-    return result.data;
+    const value: AnalystInsightResult = { ...result.data, ...computed, decision: metaOf(result) };
+    cache.__antaraAnalyst = { key, at: Date.now(), value };
+    return value;
   }
 }
