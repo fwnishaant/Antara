@@ -1,5 +1,6 @@
 import 'server-only';
 import { MemoryRepo } from '@/server/repo/memory';
+import { SupabaseRepo } from '@/server/repo/supabase';
 import type { Repo } from '@/server/repo/types';
 
 export type { Repo } from '@/server/repo/types';
@@ -12,8 +13,7 @@ export function supabaseConfigured(env: NodeJS.ProcessEnv = process.env): boolea
 /** Memory when forced (tests: ANTARA_STORAGE=memory) or when Supabase keys are missing. */
 export function createRepo(env: NodeJS.ProcessEnv = process.env): Repo {
   if (env.ANTARA_STORAGE === 'memory' || !supabaseConfigured(env)) return new MemoryRepo();
-  // Wired in Task 5 (SupabaseRepo).
-  return new MemoryRepo();
+  return new SupabaseRepo(env.NEXT_PUBLIC_SUPABASE_URL as string, env.SUPABASE_SERVICE_ROLE_KEY as string);
 }
 
 // One repo per server process. Cached on globalThis so Next.js dev hot-reload and every

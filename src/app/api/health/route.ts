@@ -22,7 +22,8 @@ export async function GET() {
       aiModel: ai.model,
       razorpayLive: RazorpayService.getMode() === 'live',
       llmConnected: hasGeminiKey(),
-      supabaseConnected: !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
+      supabaseConnected: repo.kind === 'supabase',
+      storage: repo.kind,
     },
     store: {
       products: (await repo.getProducts()).length,

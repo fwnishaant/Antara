@@ -10,7 +10,8 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' src/lib/seed.ts"
+    "seed": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' src/lib/seed.ts",
+    "db:seed": "node --env-file=.env.local scripts/seed.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
