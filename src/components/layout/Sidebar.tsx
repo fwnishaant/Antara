@@ -32,11 +32,34 @@ const NAV_ITEMS = [
   { name: 'Settings', href: '/dashboard/settings', icon: Settings },
 ];
 
+const isActiveFor = (href: string, pathname: string | null) =>
+  href === '/dashboard' ? pathname === '/dashboard' || pathname === '/dashboard/overview' : !!pathname?.startsWith(href);
+
+/** The same dashboard links as a scrollable row, for screens too narrow for the sidebar. */
+export const DashboardMobileNav: React.FC = () => {
+  const pathname = usePathname();
+  return (
+    <nav className="md:hidden flex gap-1.5 overflow-x-auto px-4 py-2 border-b border-zinc-200/80 bg-white font-sans">
+      {NAV_ITEMS.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold ${
+            isActiveFor(item.href, pathname) ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'
+          }`}
+        >
+          {item.name}
+        </Link>
+      ))}
+    </nav>
+  );
+};
+
 export const Sidebar: React.FC = () => {
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200/80 dark:border-zinc-800 flex flex-col justify-between h-[calc(100vh-41px)] sticky top-[41px] font-sans shrink-0">
+    <aside className="hidden md:flex w-60 bg-white dark:bg-zinc-950 border-r border-zinc-200/80 dark:border-zinc-800 flex-col justify-between h-screen sticky top-0 font-sans shrink-0">
       <div className="p-5 overflow-y-auto">
         {/* Brand Header & Back Link */}
         <div className="mb-6 pb-4 border-b border-zinc-100 dark:border-zinc-800 space-y-3">
@@ -57,10 +80,7 @@ export const Sidebar: React.FC = () => {
           </span>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const isActive =
-              item.href === '/dashboard'
-                ? pathname === '/dashboard' || pathname === '/dashboard/overview'
-                : pathname?.startsWith(item.href);
+            const isActive = isActiveFor(item.href, pathname);
 
             return (
               <Link
