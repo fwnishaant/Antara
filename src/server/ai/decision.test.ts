@@ -78,6 +78,25 @@ describe('runDecision', () => {
     expect(Date.now() - started).toBeLessThan(1000);
   });
 
+  it('stops at deadlineAt even when the per-call timeout is longer', async () => {
+    const fetchMock = stubGeminiHang();
+    const started = Date.now();
+    const d = await runDecision({ ...opts, timeoutMs: 8000, maxAttempts: 2, deadlineAt: started + 800 });
+    expect(d.source).toBe('rules');
+    expect(d.fallbackReason).toBe('timeout');
+    expect(Date.now() - started).toBeLessThan(1500);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the call when no time is left before deadlineAt', async () => {
+    const fetchMock = stubGemini({ n: 1 });
+    const d = await runDecision({ ...opts, deadlineAt: Date.now() + 100 });
+    expect(d.source).toBe('rules');
+    expect(d.fallbackReason).toBe('timeout');
+    expect(d.attempts).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('rejects output that fails the schema', async () => {
     const fetchMock = stubGemini({ n: 'x' });
     const d = await runDecision(opts);

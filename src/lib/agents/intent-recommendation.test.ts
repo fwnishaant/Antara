@@ -71,6 +71,14 @@ describe('RecommendationAgent', () => {
     expect(res.decision.fallbackReason).toBe('invalid_output');
   });
 
+  it('does not call Gemini when no product is in stock', async () => {
+    for (const p of store.getProducts()) store.updateProduct(p.id, { inventory: 0 });
+    const fetchMock = stubGemini({});
+    const res = await RecommendationAgent.getRecommendations('guest', 'Fitness');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(res.decision).toEqual({ source: 'rules', model: null, fallbackReason: null, aiLogId: '' });
+  });
+
   it('stores the decision on the logged action', async () => {
     stubGemini({ picks: [{ productId: companionId(), reason: 'r', matchTag: 'Best Overall' }], explanation: 'e', confidence: 0.5 });
     const res = await RecommendationAgent.getRecommendations('guest', undefined, primaryId);

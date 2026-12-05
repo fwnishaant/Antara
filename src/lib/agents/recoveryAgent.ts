@@ -56,7 +56,7 @@ export class RecoveryAgent {
     customerId: string,
     cartValue: number,
     failureReason = 'Payment gateway timeout / bank auth failure',
-    opts: { orderId?: string; timeoutMs?: number; maxAttempts?: number } = {}
+    opts: { orderId?: string; timeoutMs?: number; maxAttempts?: number; deadlineAt?: number } = {}
   ): Promise<RecoveryAgentResult> {
     const customer = store.getCustomerById(customerId);
 
@@ -91,6 +91,7 @@ export class RecoveryAgent {
       jsonSchema: recoveryJsonSchema,
       timeoutMs: opts.timeoutMs,
       maxAttempts: opts.maxAttempts,
+      deadlineAt: opts.deadlineAt,
       fallback: () => ({
         reasoning: `Customer shows purchase intent (${intentScore}%) and the cart failed at the payment stage. A fresh payment link lets them finish in one tap.`,
         recommendedAction: 'Send a Razorpay Payment Link with priority dispatch',

@@ -88,7 +88,7 @@ function computeFacts() {
 
 export class AnalystAgent {
   /** Cached for 5 minutes, or until orders, revenue or the AI switch change. */
-  public static async analyzeMerchantPerformance(): Promise<AnalystInsightResult> {
+  public static async analyzeMerchantPerformance(opts: { deadlineAt?: number } = {}): Promise<AnalystInsightResult> {
     const facts = computeFacts();
     const { analytics } = facts;
     const key = `${store.getOrders().length}:${analytics.totalRevenue}:${getAiStatus().live}`;
@@ -129,10 +129,13 @@ export class AnalystAgent {
         dataDrivenExplanation: `${analytics.aiRevenueContributionPercentage}% of revenue (₹${analytics.aiAttributedRevenue.toLocaleString('en-IN')}) came from AI-influenced orders, and ₹${analytics.recoveredRevenue.toLocaleString('en-IN')} was recovered from failed payments.`,
         confidence: 0.9,
       }),
+      deadlineAt: opts.deadlineAt,
     });
 
     const value: AnalystInsightResult = { ...result.data, ...computed, decision: metaOf(result) };
-    cache.__antaraAnalyst = { key, at: Date.now(), value };
+    // A rules answer caused by a passing problem (timeout, outage, busy minute) is not kept for 5 minutes.
+    const transient = ['timeout', 'http_error', 'network_error', 'budget_exceeded'].includes(result.fallbackReason ?? '');
+    if (!transient) cache.__antaraAnalyst = { key, at: Date.now(), value };
     return value;
   }
 }

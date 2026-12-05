@@ -31,6 +31,15 @@ export type GrowthAgentResult = GrowthAgentOutput & { decision: DecisionMeta };
 /** Server formula: each companion at the bundle discount. The model never supplies this number. */
 const bundledPrice = (p: Product) => Math.round((p.price * (100 - BUNDLE_DISCOUNT_PCT)) / 100);
 
+/** Dashboard headline from the action and the server-computed amount; never model text, which could invent figures. */
+function titleFor(action: GrowthAction, extra: number): string {
+  const lift = `(+₹${extra.toLocaleString('en-IN')} AOV)`;
+  if (action === 'recommend_bundle') return `Recommend Bundle ${lift}`;
+  if (action === 'suggest_upsell') return `Suggest Upsell ${lift}`;
+  if (action === 'nudge_checkout') return 'Nudge Checkout';
+  return 'No Action';
+}
+
 /** In-stock products not already in the cart: complements of cart items first, then same category. */
 function candidatesFor(cartItems: CartItem[]): Product[] {
   const inCart = new Set(cartItems.map((i) => i.product.id));
@@ -50,7 +59,6 @@ function growthContract(candidateIds: string[]) {
       action: z.enum(MODEL_ACTIONS),
       companionIds: z.array(z.enum(enumValues(candidateIds))).max(2).refine(unique, 'duplicate product ids'),
       reasoning: z.string().min(1).max(300),
-      actionTitle: z.string().min(1).max(80),
       confidence: z.number().min(0).max(1),
     })
     .strict();
@@ -67,16 +75,19 @@ function growthContract(candidateIds: string[]) {
         description: 'products to suggest alongside the cart; empty unless action is recommend_bundle or suggest_upsell',
       },
       reasoning: { type: 'string', maxLength: 300, description: 'why, in one or two sentences' },
-      actionTitle: { type: 'string', maxLength: 80, description: 'short headline for the merchant dashboard' },
       confidence: { type: 'number', minimum: 0, maximum: 1 },
     },
-    required: ['action', 'companionIds', 'reasoning', 'actionTitle', 'confidence'],
+    required: ['action', 'companionIds', 'reasoning', 'confidence'],
   };
   return { schema, jsonSchema };
 }
 
 export class GrowthAgent {
-  public static async evaluateGrowthIntervention(customerId: string, cartItems: CartItem[]): Promise<GrowthAgentResult> {
+  public static async evaluateGrowthIntervention(
+    customerId: string,
+    cartItems: CartItem[],
+    opts: { deadlineAt?: number } = {}
+  ): Promise<GrowthAgentResult> {
     const customer = store.getCustomerById(customerId);
     const cartCalc = await CommerceTools.calculateCartValue(cartItems);
     const cartTotal = cartCalc.data.total;
@@ -84,7 +95,7 @@ export class GrowthAgent {
     const { baseProbability, upsellProbability } = probEval.data;
 
     // Every number in the output is computed here, from the products that were chosen.
-    const build = (action: GrowthAction, companions: Product[], reasoning: string, actionTitle: string, confidence: number): GrowthAgentOutput => {
+    const build = (action: GrowthAction, companions: Product[], reasoning: string, confidence: number): GrowthAgentOutput => {
       const suggests = action === 'recommend_bundle' || action === 'suggest_upsell';
       const recommendedProducts = suggests ? companions : [];
       const expectedAdditionalRevenue = recommendedProducts.reduce((sum, p) => sum + bundledPrice(p), 0);
@@ -97,7 +108,7 @@ export class GrowthAgent {
         expectedAdditionalRevenue,
         reasoning,
         confidence,
-        actionTitle,
+        actionTitle: cartItems.length === 0 ? 'Cart Empty' : titleFor(action, expectedAdditionalRevenue),
       };
     };
 
@@ -106,21 +117,20 @@ export class GrowthAgent {
     const { schema, jsonSchema } = growthContract(candidates.map((p) => p.id));
 
     const rules = (): GrowthAgentOutput => {
-      if (cartItems.length === 0) return build('no_action', [], 'Cart is empty. No growth intervention required.', 'Cart Empty', 0.95);
+      if (cartItems.length === 0) return build('no_action', [], 'Cart is empty. No growth intervention required.', 0.95);
       const companions = candidates.slice(0, 2);
-      if (companions.length === 0) return build('nudge_checkout', [], 'No in-stock companions for this cart.', 'Nudge checkout', 0.6);
-      const extra = companions.reduce((sum, p) => sum + bundledPrice(p), 0);
+      if (companions.length === 0) return build('nudge_checkout', [], 'No in-stock companions for this cart.', 0.6);
       return build(
         'recommend_bundle',
         companions,
         `Purchase intent is ${Math.round(baseProbability * 100)}%. Complementary accessories make a natural bundle.`,
-        `Recommend Bundle (+₹${extra.toLocaleString('en-IN')} AOV)`,
         0.87
       );
     };
 
+    // No decision is needed for an empty cart, and none is possible without candidates (an empty enum is not a valid schema).
     const result =
-      cartItems.length === 0
+      cartItems.length === 0 || candidates.length === 0
         ? null
         : await runDecision<GrowthAgentOutput>({
             task: 'growth',
@@ -132,13 +142,14 @@ export class GrowthAgent {
               `Cart (₹${cartTotal}): ${cartItems.map((i) => `${i.quantity} × ${i.product.name} (${i.product.category}, ₹${i.product.price})`).join('; ')}`,
               `Purchase probability: ${Math.round(baseProbability * 100)}%. Upsell probability: ${Math.round(upsellProbability * 100)}%.`,
               'Candidates (id | name | category | price):',
-              ...(candidates.length > 0 ? candidates.map((p) => `${p.id} | ${p.name} | ${p.category} | ₹${p.price}`) : ['none']),
+              ...candidates.map((p) => `${p.id} | ${p.name} | ${p.category} | ₹${p.price}`),
             ].join('\n'),
             schema: schema.transform((a) =>
-              build(a.action, a.companionIds.map((id) => byId.get(id)!), a.reasoning, a.actionTitle, a.confidence)
+              build(a.action, a.companionIds.map((id) => byId.get(id)!), a.reasoning, a.confidence)
             ),
             jsonSchema,
             fallback: rules,
+            deadlineAt: opts.deadlineAt,
           });
 
     const data = result ? result.data : rules();

@@ -8,6 +8,7 @@ import { ProductsRepository } from '@/lib/db/products';
 import { CommerceAnalyticsRepository } from '@/lib/db/analytics';
 import { RazorpayService } from '@/lib/razorpay';
 import { store } from '@/lib/db/store';
+import { BUNDLE_DISCOUNT_PCT } from '@/server/pricing';
 import { metaOf, runDecision } from '@/server/ai/decision';
 import { enumValues, shopperMessage, UNTRUSTED_INPUT_RULE } from '@/server/ai/prompt';
 import type { DecisionMeta, DecisionSource } from '@/server/ai/types';
@@ -124,12 +125,21 @@ export interface OrchestrationResult {
   };
 }
 
+/**
+ * Time limit for one chat message, shared by the router and the agent it picks. Without it a hanging
+ * Gemini could hold the shopper for each call's timeout and retry in turn (about 29 s); with it the
+ * rules answer arrives within about 10 s.
+ */
+export const CHAT_DEADLINE_MS = 10_000;
+
 export class AgentOrchestrator {
   public static async orchestrate(
     query: string,
     customerId = 'guest',
-    contextCartItems: any[] = []
+    contextCartItems: any[] = [],
+    opts: { deadlineMs?: number } = {}
   ): Promise<OrchestrationResult> {
+    const deadlineAt = Date.now() + (opts.deadlineMs ?? CHAT_DEADLINE_MS);
     const qLower = query.toLowerCase().trim();
 
     // Helper: Normalize Budget / Currency (e.g. 5k -> 5000, Rs 5000 -> 5000)
@@ -340,6 +350,7 @@ export class AgentOrchestrator {
       jsonSchema: routerJsonSchema,
       timeoutMs: 6000,
       maxAttempts: 2,
+      deadlineAt,
       fallback: () => {
         const keywordCategory = detectCategory();
         const routable = (ROUTABLE_CATEGORIES as readonly string[]).includes(keywordCategory)
@@ -643,7 +654,8 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
       const recoveryOutput = await RecoveryAgent.analyzeRecoveryOpportunity(
         customerId,
         extractedAmount,
-        'Abandoned payment / gateway timeout signal'
+        'Abandoned payment / gateway timeout signal',
+        { deadlineAt }
       );
 
       const steps: ExecutionStep[] = [
@@ -676,7 +688,7 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
 
     // BRANCH 9: MERCHANT_ANALYTICS / REVENUE_ANALYSIS
     if (category === 'MERCHANT_ANALYTICS' || category === 'REVENUE_ANALYSIS') {
-      const insights = await AnalystAgent.analyzeMerchantPerformance();
+      const insights = await AnalystAgent.analyzeMerchantPerformance({ deadlineAt });
       const steps: ExecutionStep[] = [
         { title: 'Intent Classification', detail: 'Identified as MERCHANT_ANALYTICS', status: 'completed' },
         { title: 'Agent Selection', detail: `Selected Autonomous Growth Analyst (${sourceLabel(insights.decision.source)})`, status: 'completed' },
@@ -706,7 +718,13 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
 
     // BRANCH 10: CART_GROWTH / UPSELL / CROSS_SELL
     if (category === 'CART_GROWTH' || category === 'UPSELL' || category === 'CROSS_SELL') {
-      const growthOutput = await GrowthAgent.evaluateGrowthIntervention(customerId, contextCartItems);
+      const growthOutput = await GrowthAgent.evaluateGrowthIntervention(customerId, contextCartItems, { deadlineAt });
+      const companions = growthOutput.recommendedProducts;
+      // Chat has no cart (the server does not trust client cart prices), so an empty answer says how to get one.
+      const growthText =
+        companions.length > 0
+          ? `The Revenue Growth Agent suggests adding ${companions.map((p) => p.name).join(' and ')} at the ${BUNDLE_DISCOUNT_PCT}% bundle price: +₹${growthOutput.expectedAdditionalRevenue.toLocaleString('en-IN')} on this order.`
+          : 'Add products to your cart and the Revenue Growth Agent will suggest matching in-stock items at the bundle price on the cart page.';
       const steps: ExecutionStep[] = [
         { title: 'Intent Classification', detail: 'Identified as CART_GROWTH', status: 'completed' },
         { title: 'Agent Selection', detail: `Selected Revenue Growth Agent (${sourceLabel(growthOutput.decision.source)})`, status: 'completed' },
@@ -721,7 +739,7 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
         confidence: 0.89,
         reasoning: 'Analyzed merchant AOV metrics and customer category affinities to suggest high-conversion dynamic bundles.',
         executionSteps: steps,
-        textResponse: `To increase revenue and lift Average Order Value, the Revenue Growth Agent recommends bundling complementary care accessories and fast-charging gear. Expected incremental lift: +₹${growthOutput.expectedAdditionalRevenue.toLocaleString('en-IN')} per order.`,
+        textResponse: growthText,
         decision,
         dataPayload: {
           growthIntervention: {
@@ -734,7 +752,7 @@ ${cheapestProduct.name} — ₹${cheapestProduct.price.toLocaleString('en-IN')}`
     }
 
     // BRANCH 11: DEFAULT PRODUCT_RECOMMENDATION
-    const recOutput = await RecommendationAgent.getRecommendations(customerId, routerCategory);
+    const recOutput = await RecommendationAgent.getRecommendations(customerId, routerCategory, undefined, { deadlineAt });
     const steps: ExecutionStep[] = [
       { title: 'Intent Classification', detail: 'Identified as PRODUCT_RECOMMENDATION', status: 'completed' },
       { title: 'Agent Selection', detail: `Selected Commerce Recommendation Agent (${sourceLabel(recOutput.decision.source)})`, status: 'completed' },

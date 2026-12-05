@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { store } from '@/lib/db/store';
 import { AgentOrchestrator } from '@/lib/agents/orchestrator';
 import { RazorpayService } from '@/lib/razorpay';
-import { enableLiveAi, stubGemini } from '@/server/ai/test-helpers';
+import { enableLiveAi, stubGemini, stubGeminiHang } from '@/server/ai/test-helpers';
+import { AnalystAgent, resetAnalystCache } from '@/lib/agents/analystAgent';
 
 beforeEach(() => enableLiveAi());
 afterEach(() => {
@@ -77,5 +78,33 @@ describe('AgentOrchestrator', () => {
     await AgentOrchestrator.orchestrate('recommend a gift');
     const action = store.getActions().find((a) => a.agentId === 'recommendation-agent');
     expect(action?.customerId).toBe('guest');
+  });
+
+  it('a hanging Gemini cannot hold a chat message past the chat deadline', async () => {
+    stubGeminiHang();
+    for (const q of ['recommend a gift', 'what is my revenue', 'how can I increase my cart value']) {
+      const started = Date.now();
+      const res = await AgentOrchestrator.orchestrate(q, 'guest', [], { deadlineMs: 600 });
+      expect(Date.now() - started).toBeLessThan(1500);
+      expect(res.decision).toMatchObject({ source: 'rules', fallbackReason: 'timeout' });
+    }
+  });
+
+  it('an analyst answer cut short by the chat deadline is not cached', async () => {
+    resetAnalystCache();
+    stubGeminiHang();
+    await AgentOrchestrator.orchestrate('what is my revenue', 'guest', [], { deadlineMs: 600 });
+    stubGemini({ conversionChangeText: 'Steady.', recommendedMerchantActions: ['Restock.'], dataDrivenExplanation: 'Fine.', confidence: 0.8 });
+    const insights = await AnalystAgent.analyzeMerchantPerformance();
+    expect(insights.decision.source).toBe('llm');
+  });
+
+  it('chat cart-growth answer never shows a +₹0 lift for the empty chat cart', async () => {
+    stubGemini(route('CART_GROWTH'));
+    const res = await AgentOrchestrator.orchestrate('how can I increase my cart value');
+    expect(res.detectedCategory).toBe('CART_GROWTH');
+    expect(res.textResponse).not.toMatch(/₹0/);
+    expect(res.textResponse).not.toMatch(/care accessories|fast-charging/);
+    expect(res.textResponse).toMatch(/cart/i);
   });
 });

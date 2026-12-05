@@ -7,6 +7,8 @@ import { getAiStatus } from '@/server/ai/mode';
 import type { AiTask, Decision, DecisionMeta, FallbackReason } from '@/server/ai/types';
 
 const RETRY_DELAY_MS = 400;
+/** Below this much time before a deadline, a Gemini call is not worth starting. */
+const MIN_CALL_MS = 500;
 const LOG_TEXT_LIMIT = 4000;
 
 export interface DecisionRequest<T> {
@@ -21,6 +23,8 @@ export interface DecisionRequest<T> {
   fallback: () => T;
   timeoutMs?: number;
   maxAttempts?: number;
+  /** Epoch ms by which the whole decision must be done (for example, one chat message's time limit). */
+  deadlineAt?: number;
 }
 
 const clip = (text: string) => (text.length > LOG_TEXT_LIMIT ? `${text.slice(0, LOG_TEXT_LIMIT)}…` : text);
@@ -48,9 +52,13 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
   let error: string | null = null;
   let fallbackReason: FallbackReason | null = null;
   let modelAnswer: { value: T } | null = null;
+  const timeLeft = () => (req.deadlineAt === undefined ? Infinity : req.deadlineAt - Date.now());
 
   if (!status.live) {
     fallbackReason = status.reason === 'no_key' ? 'no_key' : 'ai_off';
+  } else if (timeLeft() < MIN_CALL_MS) {
+    fallbackReason = 'timeout';
+    error = 'No time left before the request deadline';
   } else if (!takeBudget()) {
     fallbackReason = 'budget_exceeded';
   } else {
@@ -61,7 +69,7 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
           systemPrompt: req.systemPrompt,
           prompt: req.prompt,
           jsonSchema: req.jsonSchema,
-          timeoutMs: req.timeoutMs ?? 8000,
+          timeoutMs: Math.min(req.timeoutMs ?? 8000, timeLeft()),
         });
         rawOutput = res.text;
         const parsed = req.schema.safeParse(parseJson(res.text));
@@ -77,6 +85,10 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
         const gErr = err instanceof GeminiError ? err : new GeminiError('network_error', null, 'Unexpected error calling Gemini');
         error = gErr.message;
         if (gErr.retryable && attempts < maxAttempts) {
+          if (timeLeft() - RETRY_DELAY_MS < MIN_CALL_MS) {
+            fallbackReason = gErr.kind;
+            break;
+          }
           await sleep(RETRY_DELAY_MS);
           continue;
         }

@@ -127,15 +127,21 @@ export class RecommendationAgent {
   public static async getRecommendations(
     customerId: string,
     targetCategory?: string,
-    currentProductId?: string
+    currentProductId?: string,
+    opts: { deadlineAt?: number } = {}
   ): Promise<RecommendationResult> {
     const customer = store.getCustomerById(customerId);
     const primaryProduct = currentProductId ? store.getProductById(currentProductId) : undefined;
     const candidates = candidatesFor(primaryProduct, targetCategory);
     const byId = new Map(candidates.map((p) => [p.id, p]));
     const { schema, jsonSchema } = recommendationContract(candidates.map((p) => p.id));
+    const fallback = () => recommendByRules(primaryProduct, targetCategory);
 
-    const result = await runDecision<RecommendationOutput>({
+    // Nothing in stock to choose from: no model call (an empty enum is not a valid schema), so no log entry either.
+    const result: { data: RecommendationOutput } & DecisionMeta =
+      candidates.length === 0
+        ? { data: fallback(), source: 'rules', model: null, fallbackReason: null, aiLogId: '' }
+        : await runDecision<RecommendationOutput>({
       task: 'recommendation',
       systemPrompt:
         'You are the ANTARA Commerce Recommendation Agent for an Indian online store. Choose 1 to 3 products from the ' +
@@ -160,7 +166,8 @@ export class RecommendationAgent {
         confidence: answer.confidence,
       })),
       jsonSchema,
-      fallback: () => recommendByRules(primaryProduct, targetCategory),
+      fallback,
+      deadlineAt: opts.deadlineAt,
     });
     const { data } = result;
     const decision = metaOf(result);
