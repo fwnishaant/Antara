@@ -1,6 +1,7 @@
 import { repo } from '@/server/repo';
 import { ok, route } from '@/server/http';
+import { withRole } from '@/server/auth';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = route(async () => ok(await repo.getPayments()));
+export const GET = route(withRole('viewer', async () => ok(await repo.getPayments())));
