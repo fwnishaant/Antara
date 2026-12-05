@@ -20,11 +20,18 @@ export interface AnalystInsightOutput {
 export type AnalystInsightResult = AnalystInsightOutput & { decision: DecisionMeta };
 
 const CACHE_MS = 5 * 60_000;
-const cache = globalThis as unknown as { __antaraAnalyst?: { key: string; at: number; value: AnalystInsightResult } };
+const cache = globalThis as unknown as {
+  __antaraAnalyst?: { key: string; at: number; value: AnalystInsightResult };
+  /** The insight being computed right now, shared by callers that arrive meanwhile (one Gemini call). */
+  __antaraAnalystPending?: { key: string; promise: Promise<AnalystInsightResult> };
+};
 
 export function resetAnalystCache(): void {
   cache.__antaraAnalyst = undefined;
+  cache.__antaraAnalystPending = undefined;
 }
+
+type Facts = Awaited<ReturnType<typeof computeFacts>>;
 
 /** Only the wording is the model's: every number and ranking below is computed from the store. */
 const analystSchema = z
@@ -93,6 +100,19 @@ export class AnalystAgent {
     const hit = cache.__antaraAnalyst;
     if (hit && hit.key === key && Date.now() - hit.at < CACHE_MS) return hit.value;
 
+    const pending = cache.__antaraAnalystPending;
+    if (pending && pending.key === key) return pending.promise;
+    const promise = AnalystAgent.compute(facts, key, opts);
+    cache.__antaraAnalystPending = { key, promise };
+    try {
+      return await promise;
+    } finally {
+      if (cache.__antaraAnalystPending?.promise === promise) cache.__antaraAnalystPending = undefined;
+    }
+  }
+
+  private static async compute(facts: Facts, key: string, opts: { deadlineAt?: number }): Promise<AnalystInsightResult> {
+    const { analytics } = facts;
     const computed = {
       topPerformingProducts: facts.topProducts.map((p) => p.name),
       topPerformingOffers: facts.topOffers.map((a) => a.title),

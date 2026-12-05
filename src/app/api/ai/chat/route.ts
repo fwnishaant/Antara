@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AgentOrchestrator } from '@/lib/agents/orchestrator';
 import { ok, parseJson, route } from '@/server/http';
+import { enforceRateLimit } from '@/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +12,7 @@ const ChatRequestSchema = z.object({
 });
 
 export const POST = route(async (req: Request) => {
+  await enforceRateLimit(req, 'ai');
   const { query } = await parseJson(req, ChatRequestSchema);
   return ok(await AgentOrchestrator.orchestrate(query));
 });

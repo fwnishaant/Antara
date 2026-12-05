@@ -1,10 +1,11 @@
 import 'server-only';
+import { repo } from '@/server/repo';
 
-const WINDOW_MS = 60_000;
 const DEFAULT_LIMIT = 20;
+const WINDOW_SECONDS = 60;
 
-// Kept on globalThis so every route bundle in the process shares one budget.
-const g = globalThis as unknown as { __antaraAiCalls?: number[] };
+// Bumped by resetBudget() so tests can start from a fresh budget without touching other counters.
+const g = globalThis as unknown as { __antaraBudgetGeneration?: number };
 
 function limit(): number {
   const n = Number(process.env.GEMINI_MAX_CALLS_PER_MINUTE);
@@ -12,20 +13,16 @@ function limit(): number {
 }
 
 /**
- * Reserves one Gemini call in a sliding one-minute window. Returns false when the
- * free-tier budget is spent, so the caller answers with rules instead of calling Gemini.
+ * Reserves one Gemini request in the current one-minute window. The counter is in the database,
+ * so the free-tier budget is shared by every server instance. Returns false when it is spent, and
+ * the caller answers with rules instead of calling Gemini.
  */
-export function takeBudget(now = Date.now()): boolean {
-  const recent = (g.__antaraAiCalls ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= limit()) {
-    g.__antaraAiCalls = recent;
-    return false;
-  }
-  recent.push(now);
-  g.__antaraAiCalls = recent;
-  return true;
+export async function takeBudget(): Promise<boolean> {
+  const key = `gemini:global:${g.__antaraBudgetGeneration ?? 0}`;
+  return (await repo.takeToken(key, limit(), WINDOW_SECONDS)).ok;
 }
 
+/** Test helper: starts a fresh budget window. */
 export function resetBudget(): void {
-  g.__antaraAiCalls = [];
+  g.__antaraBudgetGeneration = (g.__antaraBudgetGeneration ?? 0) + 1;
 }

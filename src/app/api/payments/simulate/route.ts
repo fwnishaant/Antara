@@ -5,6 +5,7 @@ import { RazorpayService } from '@/lib/razorpay';
 import { assertSimulatorAvailable } from '@/server/demo';
 import { HttpError, ok, parseJson, route } from '@/server/http';
 import { handlePaymentFailed, handlePaymentLinkPaid } from '@/server/payments';
+import { enforceRateLimit } from '@/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,7 @@ const SimulateSchema = z.discriminatedUnion('outcome', [
 const demoPaymentId = () => `pay_demo_${crypto.randomBytes(7).toString('hex')}`;
 
 export const POST = route(async (req: Request) => {
+  await enforceRateLimit(req, 'checkout');
   const input = await parseJson(req, SimulateSchema);
   assertSimulatorAvailable();
 

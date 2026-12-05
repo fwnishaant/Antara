@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { RazorpayService } from '@/lib/razorpay';
 import { HttpError, ok, parseJson, route } from '@/server/http';
 import { finalizeCapturedPayment } from '@/server/payments';
+import { enforceRateLimit } from '@/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,7 @@ const VerifySchema = z.object({
 });
 
 export const POST = route(async (req: Request) => {
+  await enforceRateLimit(req, 'checkout');
   const input = await parseJson(req, VerifySchema);
 
   if (!RazorpayService.verifySignature(input.razorpay_order_id, input.razorpay_payment_id, input.razorpay_signature)) {

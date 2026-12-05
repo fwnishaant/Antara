@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ok, parseJson, route } from '@/server/http';
 import { proposeBundle } from '@/server/bundles';
+import { enforceRateLimit } from '@/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,7 @@ const BundleRequestSchema = z
   .strict();
 
 export const POST = route(async (req: Request) => {
+  await enforceRateLimit(req, 'public');
   const input = await parseJson(req, BundleRequestSchema);
   return ok(await proposeBundle(input));
 });

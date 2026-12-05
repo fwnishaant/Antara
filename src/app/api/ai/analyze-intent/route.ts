@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { IntentAgent } from '@/lib/agents/intentAgent';
 import { ok, parseJson, route } from '@/server/http';
+import { enforceRateLimit } from '@/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +12,7 @@ const IntentRequestSchema = z.object({
 });
 
 export const POST = route(async (req: Request) => {
+  await enforceRateLimit(req, 'ai');
   const { customerId, searchQuery, viewedProductIds } = await parseJson(req, IntentRequestSchema);
   return ok(await IntentAgent.analyzeIntent(customerId ?? 'guest', searchQuery, viewedProductIds ?? []));
 });

@@ -60,7 +60,7 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
   } else if (timeLeft() < MIN_CALL_MS) {
     fallbackReason = 'timeout';
     error = 'No time left before the request deadline';
-  } else if (!takeBudget()) {
+  } else if (!(await takeBudget())) {
     fallbackReason = 'budget_exceeded';
   } else {
     while (attempts < maxAttempts) {
@@ -88,6 +88,12 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
         if (gErr.retryable && attempts < maxAttempts) {
           if (timeLeft() - RETRY_DELAY_MS < MIN_CALL_MS) {
             fallbackReason = gErr.kind;
+            break;
+          }
+          // Every request to Gemini counts against the free-tier budget, retries included.
+          if (!(await takeBudget())) {
+            fallbackReason = 'budget_exceeded';
+            error = `${error}; retry skipped: Gemini call budget spent`;
             break;
           }
           await sleep(RETRY_DELAY_MS);
