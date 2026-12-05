@@ -18,7 +18,6 @@ const growthAnswer = (overrides: Record<string, unknown> = {}) => ({
   action: 'recommend_bundle',
   companionIds: [companionOf('prod_1')],
   reasoning: 'These go together.',
-  actionTitle: 'Bundle the essentials',
   confidence: 0.7,
   ...overrides,
 });
@@ -50,6 +49,29 @@ describe('GrowthAgent', () => {
     stubGemini(growthAnswer({ companionIds: [companion] }));
     const res = await GrowthAgent.evaluateGrowthIntervention('guest', cartOf('prod_1', companion));
     expect(res.decision.fallbackReason).toBe('invalid_output');
+  });
+
+  it('builds the action title on the server, never from model text', async () => {
+    stubGemini(growthAnswer({ action: 'suggest_upsell' }));
+    const res = await GrowthAgent.evaluateGrowthIntervention('guest', cartOf('prod_1'));
+    expect(res.decision.source).toBe('llm');
+    expect(res.actionTitle).toBe(`Suggest Upsell (+₹${res.expectedAdditionalRevenue.toLocaleString('en-IN')} AOV)`);
+  });
+
+  it('rejects a model answer that writes its own title', async () => {
+    stubGemini(growthAnswer({ actionTitle: 'Bundle (+₹99,999 AOV)' }));
+    const res = await GrowthAgent.evaluateGrowthIntervention('guest', cartOf('prod_1'));
+    expect(res.decision.fallbackReason).toBe('invalid_output');
+    expect(res.actionTitle).not.toContain('99,999');
+  });
+
+  it('does not call Gemini when no companion is in stock', async () => {
+    for (const p of store.getProducts()) if (p.id !== 'prod_1') store.updateProduct(p.id, { inventory: 0 });
+    const fetchMock = stubGemini(growthAnswer());
+    const res = await GrowthAgent.evaluateGrowthIntervention('guest', cartOf('prod_1'));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(res.action).toBe('nudge_checkout');
+    expect(res.decision).toEqual({ source: 'rules', model: null, fallbackReason: null, aiLogId: '' });
   });
 
   it('suggests nothing for a non-bundle action', async () => {

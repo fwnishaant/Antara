@@ -26,6 +26,17 @@ describe('AI routes use { data } / { error }', () => {
     expect(body.data.decision.source).toBe('rules');
   });
 
+  it('chat ignores a client customerId, so callers cannot act on another customer', async () => {
+    const victim = store.getCustomers()[0];
+    const before = { ...store.getCustomerById(victim.id)! };
+    const victimActions = () => store.getActions().filter((a) => a.customerId === victim.id).length;
+    const actionsBefore = victimActions();
+    const res = await chat(post({ query: 'my payment failed for 9999', customerId: victim.id }) as any);
+    expect(res.status).toBe(200);
+    expect(store.getCustomerById(victim.id)).toEqual(before);
+    expect(victimActions()).toBe(actionsBefore);
+  });
+
   it('chat returns 400 VALIDATION_FAILED for a missing query', async () => {
     const res = await chat(post({}) as any);
     expect(res.status).toBe(400);
