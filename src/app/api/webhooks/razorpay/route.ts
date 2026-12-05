@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { z } from 'zod';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { RazorpayService } from '@/lib/razorpay';
 import { HttpError, ok, route } from '@/server/http';
 import { finalizeCapturedPayment, handlePaymentFailed, handlePaymentLinkPaid } from '@/server/payments';
@@ -35,7 +35,7 @@ async function handleEvent(event: z.infer<typeof WebhookSchema>) {
   switch (event.event) {
     case 'payment.captured':
       if (!payment?.order_id) return malformed();
-      finalizeCapturedPayment({
+      await finalizeCapturedPayment({
         razorpayOrderId: payment.order_id,
         razorpayPaymentId: payment.id,
         method: payment.method ?? undefined,
@@ -55,7 +55,7 @@ async function handleEvent(event: z.infer<typeof WebhookSchema>) {
     case 'payment_link.paid': {
       const link = event.payload.payment_link?.entity;
       if (!link || !payment) return malformed();
-      handlePaymentLinkPaid({ paymentLinkId: link.id, razorpayPaymentId: payment.id });
+      await handlePaymentLinkPaid({ paymentLinkId: link.id, razorpayPaymentId: payment.id });
       return { handled: event.event };
     }
 
@@ -87,7 +87,7 @@ export const POST = route(async (req: Request) => {
 
   const eventId =
     req.headers.get('x-razorpay-event-id') ?? `sha256_${crypto.createHash('sha256').update(rawBody).digest('hex')}`;
-  if (store.hasProcessedWebhookEvent(eventId)) return ok({ duplicate: true });
+  if (await repo.hasProcessedWebhookEvent(eventId)) return ok({ duplicate: true });
 
   let result: Record<string, unknown>;
   try {
@@ -98,6 +98,6 @@ export const POST = route(async (req: Request) => {
     else throw err; // real failure: not marked processed, so Razorpay's retry can succeed later
   }
 
-  store.markWebhookEventProcessed(eventId);
+  await repo.markWebhookEventProcessed(eventId);
   return ok(result);
 });

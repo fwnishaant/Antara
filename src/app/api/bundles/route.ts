@@ -14,5 +14,5 @@ const BundleRequestSchema = z
 
 export const POST = route(async (req: Request) => {
   const input = await parseJson(req, BundleRequestSchema);
-  return ok(proposeBundle(input));
+  return ok(await proposeBundle(input));
 });

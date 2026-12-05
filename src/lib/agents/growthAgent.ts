@@ -1,7 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { CommerceTools } from '@/lib/tools';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { metaOf, runDecision } from '@/server/ai/decision';
 import { enumValues, unique } from '@/server/ai/prompt';
 import { BUNDLE_DISCOUNT_PCT } from '@/server/pricing';
@@ -41,13 +41,12 @@ function titleFor(action: GrowthAction, extra: number): string {
 }
 
 /** In-stock products not already in the cart: complements of cart items first, then same category. */
-function candidatesFor(cartItems: CartItem[]): Product[] {
+function candidatesFor(cartItems: CartItem[], products: Product[]): Product[] {
   const inCart = new Set(cartItems.map((i) => i.product.id));
   const complements = new Set(cartItems.flatMap((i) => i.product.complementaryProductIds));
   const categories = new Set(cartItems.map((i) => i.product.category));
   const rank = (p: Product) => (complements.has(p.id) ? 0 : categories.has(p.category) ? 1 : 2);
-  return store
-    .getProducts()
+  return products
     .filter((p) => p.inventory > 0 && !inCart.has(p.id) && rank(p) < 2)
     .sort((a, b) => rank(a) - rank(b))
     .slice(0, MAX_CANDIDATES);
@@ -88,7 +87,7 @@ export class GrowthAgent {
     cartItems: CartItem[],
     opts: { deadlineAt?: number } = {}
   ): Promise<GrowthAgentResult> {
-    const customer = store.getCustomerById(customerId);
+    const customer = await repo.getCustomerById(customerId);
     const cartCalc = await CommerceTools.calculateCartValue(cartItems);
     const cartTotal = cartCalc.data.total;
     const probEval = await CommerceTools.calculateConversionProbability(customerId, cartTotal);
@@ -112,7 +111,7 @@ export class GrowthAgent {
       };
     };
 
-    const candidates = candidatesFor(cartItems);
+    const candidates = candidatesFor(cartItems, await repo.getProducts());
     const byId = new Map(candidates.map((p) => [p.id, p]));
     const { schema, jsonSchema } = growthContract(candidates.map((p) => p.id));
 

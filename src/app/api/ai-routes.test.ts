@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { POST as chat } from '@/app/api/ai/chat/route';
 import { POST as recommend } from '@/app/api/ai/recommend/route';
 import { POST as analyzeIntent } from '@/app/api/ai/analyze-intent/route';
 import { POST as growthAction } from '@/app/api/ai/growth-action/route';
 import { GET as getAiLog } from '@/app/api/ai/logs/[id]/route';
-import { enableLiveAi, jsonResponse } from '@/server/ai/test-helpers';
+import { aiLogs, enableLiveAi, jsonResponse } from '@/server/ai/test-helpers';
 
 const post = (body: unknown) =>
   new Request('http://localhost/api/ai/x', {
@@ -14,7 +14,9 @@ const post = (body: unknown) =>
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 
-beforeEach(() => store.resetDemoData());
+beforeEach(async () => {
+  await repo.resetDemoData();
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe('AI routes use { data } / { error }', () => {
@@ -27,14 +29,14 @@ describe('AI routes use { data } / { error }', () => {
   });
 
   it('chat ignores a client customerId, so callers cannot act on another customer', async () => {
-    const victim = store.getCustomers()[0];
-    const before = { ...store.getCustomerById(victim.id)! };
-    const victimActions = () => store.getActions().filter((a) => a.customerId === victim.id).length;
-    const actionsBefore = victimActions();
+    const victim = (await repo.getCustomers())[0];
+    const before = { ...(await repo.getCustomerById(victim.id))! };
+    const victimActions = async () => (await repo.getActions()).filter((a) => a.customerId === victim.id).length;
+    const actionsBefore = await victimActions();
     const res = await chat(post({ query: 'my payment failed for 9999', customerId: victim.id }) as any);
     expect(res.status).toBe(200);
-    expect(store.getCustomerById(victim.id)).toEqual(before);
-    expect(victimActions()).toBe(actionsBefore);
+    expect(await repo.getCustomerById(victim.id)).toEqual(before);
+    expect(await victimActions()).toBe(actionsBefore);
   });
 
   it('chat returns 400 VALIDATION_FAILED for a missing query', async () => {
@@ -59,7 +61,7 @@ describe('AI routes use { data } / { error }', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.recommendedProducts.length).toBeGreaterThan(0);
-    expect(store.getActions()[0].customerId).toBe('guest');
+    expect((await repo.getActions())[0].customerId).toBe('guest');
   });
 
   it('recommend returns 400 for an over-long id', async () => {
@@ -102,7 +104,7 @@ describe('GET /api/ai/logs/[id]', () => {
   });
 
   it('log entries never contain the API key', async () => {
-    enableLiveAi();
+    await enableLiveAi();
     vi.stubEnv('GEMINI_API_KEY', 'test-key-123');
     vi.stubGlobal(
       'fetch',
@@ -112,6 +114,6 @@ describe('GET /api/ai/logs/[id]', () => {
     expect(intent.data.decision.fallbackReason).toBe('http_error');
     const res = await get(intent.data.decision.aiLogId);
     expect(JSON.stringify(await res.json())).not.toContain('test-key-123');
-    expect(JSON.stringify(store.getAiLogs())).not.toContain('test-key-123');
+    expect(JSON.stringify(aiLogs())).not.toContain('test-key-123');
   });
 });

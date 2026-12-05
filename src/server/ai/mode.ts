@@ -1,5 +1,5 @@
 import 'server-only';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash';
 
@@ -21,9 +21,9 @@ export interface AiStatus {
  * The single AI-mode rule: AI is live only when a Gemini key is configured AND the
  * merchant has switched AI on in Settings. Health, chat, agents and the dashboard all use this.
  */
-export function getAiStatus(): AiStatus {
+export async function getAiStatus(): Promise<AiStatus> {
   const model = geminiModel();
   if (!hasGeminiKey()) return { live: false, reason: 'no_key', model };
-  if (store.getSettings().aiMode !== 'live') return { live: false, reason: 'switched_off', model };
+  if ((await repo.getSettings()).aiMode !== 'live') return { live: false, reason: 'switched_off', model };
   return { live: true, reason: 'live', model };
 }

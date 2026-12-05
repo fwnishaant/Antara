@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { ok, parseJson, route } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +35,7 @@ const ClientEventSchema = z
 
 export const POST = route(async (req: Request) => {
   const input = await parseJson(req, ClientEventSchema);
-  const event = store.recordEvent({
+  const event = await repo.recordEvent({
     type: input.type,
     sessionId: input.sessionId,
     customerId: input.customerId ?? 'guest',

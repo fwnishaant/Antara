@@ -7,7 +7,7 @@ import { AnalystAgent } from '@/lib/agents/analystAgent';
 import { ProductsRepository } from '@/lib/db/products';
 import { CommerceAnalyticsRepository } from '@/lib/db/analytics';
 import { RazorpayService } from '@/lib/razorpay';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { BUNDLE_DISCOUNT_PCT } from '@/server/pricing';
 import { metaOf, runDecision } from '@/server/ai/decision';
 import { enumValues, shopperMessage, UNTRUSTED_INPUT_RULE } from '@/server/ai/prompt';
@@ -328,7 +328,8 @@ export class AgentOrchestrator {
 
     // Gemini classifies the message and pulls out its details; the keyword rules above are the fallback.
     // The router can only pick a category and two details, so injected text cannot reach prices or orders.
-    const catalogCategories = Array.from(new Set(store.getProducts().map((p) => p.category)));
+    const catalog = await repo.getProducts();
+    const catalogCategories = Array.from(new Set(catalog.map((p) => p.category)));
     const { schema: routerSchema, jsonSchema: routerJsonSchema } = routerContract(catalogCategories);
     const routed = await runDecision<RouterAnswer>({
       task: 'chat_router',
@@ -343,7 +344,7 @@ export class AgentOrchestrator {
         `Message: ${shopperMessage(query, 500)}`,
         // Example products per category, so "running shoes" maps to this store's Fitness, not a generic guess.
         `Catalog categories with examples: ${catalogCategories
-          .map((c) => `${c} (${store.getProducts().filter((p) => p.category === c).slice(0, 3).map((p) => p.name).join(', ')})`)
+          .map((c) => `${c} (${catalog.filter((p) => p.category === c).slice(0, 3).map((p) => p.name).join(', ')})`)
           .join('; ')}`,
       ].join('\n'),
       schema: routerSchema,

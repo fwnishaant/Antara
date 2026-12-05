@@ -1,7 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { CommerceTools } from '@/lib/tools';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { metaOf, runDecision } from '@/server/ai/decision';
 import type { DecisionMeta } from '@/server/ai/types';
 
@@ -58,7 +58,7 @@ export class RecoveryAgent {
     failureReason = 'Payment gateway timeout / bank auth failure',
     opts: { orderId?: string; timeoutMs?: number; maxAttempts?: number; deadlineAt?: number } = {}
   ): Promise<RecoveryAgentResult> {
-    const customer = store.getCustomerById(customerId);
+    const customer = await repo.getCustomerById(customerId);
 
     // The link is created first, by a tool, never from model output (an LLM could invent ids or URLs),
     // so a slow or failing model can never block recovery.
@@ -144,10 +144,10 @@ export class RecoveryAgent {
     });
 
     if (customer) {
-      store.updateCustomer(customerId, { hasFailedPayment: true, failedPaymentAmount: cartValue });
+      await repo.updateCustomer(customerId, { hasFailedPayment: true, failedPaymentAmount: cartValue });
     }
 
-    store.recordEvent({
+    await repo.recordEvent({
       type: 'AI_RECOVERY_TRIGGERED',
       customerId,
       customerName: customer?.name || 'Shopper',

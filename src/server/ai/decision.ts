@@ -1,6 +1,7 @@
 import 'server-only';
 import type { z } from 'zod';
-import { store, uniqueId } from '@/lib/db/store';
+import { repo } from '@/server/repo';
+import { uniqueId } from '@/server/repo/ids';
 import { callGemini, GeminiError } from '@/server/ai/gemini';
 import { takeBudget } from '@/server/ai/budget';
 import { getAiStatus } from '@/server/ai/mode';
@@ -44,7 +45,7 @@ function parseJson(text: string): unknown {
  */
 export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<T>> {
   const started = Date.now();
-  const status = getAiStatus();
+  const status = await getAiStatus();
   const maxAttempts = Math.max(1, req.maxAttempts ?? 2);
 
   let attempts = 0;
@@ -102,7 +103,7 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
   const model = attempts > 0 ? status.model : null;
   const id = uniqueId('ailog');
   const log = (latencyMs: number) =>
-    store.logAiCall({
+    repo.logAiCall({
       id,
       aiLogId: id,
       timestamp: new Date().toISOString(),
@@ -126,13 +127,13 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
       data = req.fallback();
     } catch (err) {
       error = `${error ? `${error}; ` : ''}rules fallback failed`;
-      log(Date.now() - started);
+      await log(Date.now() - started);
       throw err;
     }
   }
 
   const latencyMs = Date.now() - started;
-  log(latencyMs);
+  await log(latencyMs);
   return {
     data,
     source,

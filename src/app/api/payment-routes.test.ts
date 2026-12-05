@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { POST as createOrder } from '@/app/api/payments/create-order/route';
 import { POST as verify } from '@/app/api/payments/verify/route';
 import { POST as simulate } from '@/app/api/payments/simulate/route';
@@ -35,14 +35,14 @@ async function newCheckout() {
   return (await json(res)).data as { orderId: string; razorpayOrderId: string; amountPaise: number };
 }
 
-const paymentsFor = (rzpOrderId: string) => store.getPayments().filter((p) => p.razorpayOrderId === rzpOrderId);
+const paymentsFor = async (rzpOrderId: string) => (await repo.getPayments()).filter((p) => p.razorpayOrderId === rzpOrderId);
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv('RAZORPAY_KEY_ID', '');
   vi.stubEnv('RAZORPAY_KEY_SECRET', '');
   vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', '');
   vi.stubEnv('DEMO_MODE', '');
-  store.resetDemoData();
+  await repo.resetDemoData();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -55,7 +55,7 @@ describe('POST /api/payments/create-order', () => {
       post({ lines: [{ productId: 'prod_1', quantity: 1, price: 1 }], customer: shopper, amount: 1 })
     );
     const data = (await json(res)).data;
-    expect(data.amountPaise).toBe(store.getProductById('prod_1')!.price * 100);
+    expect(data.amountPaise).toBe((await repo.getProductById('prod_1'))!.price * 100);
   });
 
   it('rejects an invalid customer or empty cart', async () => {
@@ -105,20 +105,20 @@ describe('POST /api/payments/verify', () => {
     });
     const res = await webhook(webhookRequest(body, { eventId: 'evt_cap_1' }));
     expect(res.status).toBe(200);
-    expect(paymentsFor(razorpayOrderId)).toHaveLength(1);
+    expect(await paymentsFor(razorpayOrderId)).toHaveLength(1);
   });
 });
 
 describe('POST /api/payments/simulate', () => {
   it('is forbidden when live keys are configured', async () => {
     const { razorpayOrderId } = await newCheckout();
-    const ordersBefore = store.getOrders().length;
+    const ordersBefore = (await repo.getOrders()).length;
     vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
     vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
     const res = await simulate(post({ outcome: 'success', razorpayOrderId }));
     expect(res.status).toBe(403);
     expect((await json(res)).error!.code).toBe('SIMULATOR_DISABLED');
-    expect(store.getOrders().length).toBe(ordersBefore);
+    expect((await repo.getOrders()).length).toBe(ordersBefore);
   });
 
   it('is forbidden when demo mode is disabled', async () => {
@@ -161,7 +161,7 @@ describe('POST /api/webhooks/razorpay', () => {
     const res = await webhook(webhookRequest(capturedBody(razorpayOrderId), { signature: 'a'.repeat(64) }));
     expect(res.status).toBe(400);
     expect((await json(res)).error!.code).toBe('INVALID_SIGNATURE');
-    expect(store.getOrderByRazorpayOrderId(razorpayOrderId)!.status).toBe('pending');
+    expect((await repo.getOrderByRazorpayOrderId(razorpayOrderId))!.status).toBe('pending');
   });
 
   it('rejects a missing signature', async () => {
@@ -181,12 +181,12 @@ describe('POST /api/webhooks/razorpay', () => {
 
     const first = await webhook(webhookRequest(body, { eventId: 'evt_1' }));
     expect(first.status).toBe(200);
-    expect(store.getOrderByRazorpayOrderId(razorpayOrderId)!.status).toBe('completed');
+    expect((await repo.getOrderByRazorpayOrderId(razorpayOrderId))!.status).toBe('completed');
 
     const replay = await webhook(webhookRequest(body, { eventId: 'evt_1' }));
     expect(replay.status).toBe(200);
     expect((await json(replay)).data).toEqual({ duplicate: true });
-    expect(paymentsFor(razorpayOrderId)).toHaveLength(1);
+    expect(await paymentsFor(razorpayOrderId)).toHaveLength(1);
   });
 
   it('dedupes by body hash when no event id header is present', async () => {
@@ -208,7 +208,7 @@ describe('POST /api/webhooks/razorpay', () => {
       },
     });
     expect((await webhook(webhookRequest(failedBody, { eventId: 'evt_f' }))).status).toBe(200);
-    const linkId = store.getOrderById(orderId)!.paymentLinkId!;
+    const linkId = (await repo.getOrderById(orderId))!.paymentLinkId!;
     expect(linkId).toBeTruthy();
 
     const paidBody = JSON.stringify({
@@ -216,7 +216,7 @@ describe('POST /api/webhooks/razorpay', () => {
       payload: { payment_link: { entity: { id: linkId } }, payment: { entity: { id: 'pay_link_1' } } },
     });
     expect((await webhook(webhookRequest(paidBody, { eventId: 'evt_p' }))).status).toBe(200);
-    expect(store.getOrderById(orderId)!.status).toBe('recovered');
+    expect((await repo.getOrderById(orderId))!.status).toBe('recovered');
   });
 
   it('acknowledges events for unknown orders without retry loops', async () => {
@@ -235,7 +235,7 @@ describe('POST /api/webhooks/razorpay', () => {
     const res = await webhook(webhookRequest(lateFail, { eventId: 'evt_late' }));
     expect(res.status).toBe(200);
     expect((await json(res)).data).toEqual({ ignored: 'already_paid' });
-    expect(store.getOrderByRazorpayOrderId(razorpayOrderId)!.status).toBe('completed');
+    expect((await repo.getOrderByRazorpayOrderId(razorpayOrderId))!.status).toBe('completed');
   });
 
   it('acknowledges unrelated event types', async () => {
@@ -260,7 +260,7 @@ describe('POST /api/ai/recovery (preview)', () => {
   });
 
   it('returns a preview in demo mode', async () => {
-    const res = await recoveryPreview(post({ customerId: store.getCustomers()[0].id, cartValue: 1000 }) as any);
+    const res = await recoveryPreview(post({ customerId: (await repo.getCustomers())[0].id, cartValue: 1000 }) as any);
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.paymentLinkId).toMatch(/^plink_demo_/);

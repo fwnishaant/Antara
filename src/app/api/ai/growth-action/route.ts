@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { GrowthAgent } from '@/lib/agents/growthAgent';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { HttpError, ok, parseJson, route } from '@/server/http';
 import type { CartItem } from '@/types';
 
@@ -17,8 +17,9 @@ const GrowthRequestSchema = z.object({
 export const POST = route(async (req: Request) => {
   const { customerId, lines } = await parseJson(req, GrowthRequestSchema);
 
+  const catalog = new Map((await repo.getProducts()).map((p) => [p.id, p]));
   const cartItems: CartItem[] = lines.map((line) => {
-    const product = store.getProductById(line.productId);
+    const product = catalog.get(line.productId);
     if (!product) throw new HttpError(400, 'UNKNOWN_PRODUCT', `Unknown product ${line.productId}`);
     return { product, quantity: line.quantity };
   });
