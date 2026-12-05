@@ -305,7 +305,7 @@ begin
   truncate public.products, public.customers, public.events, public.agents, public.agent_actions, public.orders,
            public.payments, public.campaigns, public.opportunities, public.segments, public.ai_call_logs,
            public.settings, public.processed_webhook_events, public.rate_limits;
-  -- No RESTART IDENTITY: it needs ownership of the seq sequences, which service_role does not have.
+  -- Sequences are not reset here: that needs ownership of the seq sequences, which service_role lacks.
   -- seq only has to keep increasing, so newest-first order is unaffected.
 
   for pair in select * from (values
