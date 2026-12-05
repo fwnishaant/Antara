@@ -127,6 +127,7 @@ export async function finalizeCapturedPayment(input: {
   razorpayOrderId: string;
   razorpayPaymentId: string;
   method?: string;
+  webhookEventId?: string;
 }): Promise<{ order: Order; alreadyProcessed: boolean }> {
   const existing = await repo.getOrderByRazorpayOrderId(input.razorpayOrderId);
   if (!existing) throw orderNotFound();
@@ -142,6 +143,7 @@ export async function finalizeCapturedPayment(input: {
     orderId: existing.id,
     fromStatuses: ['pending', 'processing', 'failed'],
     orderPatch,
+    webhookEventId: input.webhookEventId,
     ...paidOrderEffects(
       paid,
       {
@@ -171,25 +173,31 @@ export async function finalizeCapturedPayment(input: {
   return { order: result.order, alreadyProcessed: false };
 }
 
-// Guards against two simultaneous failure notifications creating two recovery links.
-const recoveriesInFlight = new Map<string, Promise<{ order: Order; recovery: RecoveryInfo }>>();
+/** A recovery claim older than this is treated as abandoned (its server crashed) and may be taken over. */
+export const RECOVERY_STALE_MS = 120_000;
 
+/**
+ * A failed payment, in two steps:
+ *  1. one atomic write: the order is marked failed and the failed payment and event are recorded
+ *     (with the webhook event id, so a retried webhook never records them twice);
+ *  2. the recovery link: claimed in the database first, so across all servers exactly one caller
+ *     creates it. A crash between the steps is healed by the next retry once the claim is stale.
+ */
 export async function handlePaymentFailed(input: {
   razorpayOrderId: string;
   razorpayPaymentId: string;
   errorCode?: string;
   errorDescription?: string;
+  webhookEventId?: string;
 }): Promise<{ order: Order; recovery: RecoveryInfo }> {
   const existing = await repo.getOrderByRazorpayOrderId(input.razorpayOrderId);
   if (!existing) throw orderNotFound();
   if (isPaid(existing)) throw new HttpError(409, 'ALREADY_PAID', 'This order has already been paid');
   if (existing.recovery) return { order: existing, recovery: existing.recovery };
 
-  const inFlight = recoveriesInFlight.get(existing.id);
-  if (inFlight) return inFlight;
-
-  const work = (async () => {
-    const reason = input.errorDescription ?? 'Payment failed at the bank or gateway';
+  const reason = input.errorDescription ?? 'Payment failed at the bank or gateway';
+  // Step 1 runs once per failure: skipped when an interrupted recovery is being resumed.
+  if (existing.recoveryStatus !== 'pending') {
     const failed = await repo.applyPaymentTransition({
       orderId: existing.id,
       fromStatuses: ['pending', 'processing', 'failed'],
@@ -216,9 +224,20 @@ export async function handlePaymentFailed(input: {
           metadata: { orderId: existing.id, razorpayPaymentId: input.razorpayPaymentId, amount: existing.totalAmount, reason },
         },
       ],
+      webhookEventId: input.webhookEventId,
     });
-    if (!failed.applied) throw new HttpError(409, 'ALREADY_PAID', 'This order has already been paid');
-    const order = failed.order;
+    if (!failed.applied && !failed.duplicate) throw new HttpError(409, 'ALREADY_PAID', 'This order has already been paid');
+    if (failed.order.recovery) return { order: failed.order, recovery: failed.order.recovery };
+  }
+
+  // Step 2: only the server holding the claim creates the link.
+  if (!(await repo.claimRecovery(existing.id, RECOVERY_STALE_MS))) {
+    const current = await repo.getOrderById(existing.id);
+    if (current?.recovery) return { order: current, recovery: current.recovery };
+    throw new HttpError(409, 'RECOVERY_IN_PROGRESS', 'Another server is creating the recovery link for this order');
+  }
+  try {
+    const order = (await repo.getOrderById(existing.id))!;
 
     // Short AI budget: Razorpay retries webhooks that answer slowly, and the link must not wait on Gemini.
     const agent = await RecoveryAgent.analyzeRecoveryOpportunity(order.customerId, order.totalAmount, reason, {
@@ -247,21 +266,20 @@ export async function handlePaymentFailed(input: {
       recovery,
       // The recovery action, not the original bundle, is what will earn this order if the link is paid.
       recoveryActionId: agent.actionId,
+      recoveryStatus: 'done',
     });
     return { order: updated, recovery };
-  })();
-
-  recoveriesInFlight.set(existing.id, work);
-  try {
-    return await work;
-  } finally {
-    recoveriesInFlight.delete(existing.id);
+  } catch (err) {
+    // Release the claim so the next webhook retry can try again straight away.
+    await repo.updateOrder(existing.id, { recoveryStatus: undefined, recoveryClaimedAt: undefined }).catch(() => undefined);
+    throw err;
   }
 }
 
 export async function handlePaymentLinkPaid(input: {
   paymentLinkId: string;
   razorpayPaymentId: string;
+  webhookEventId?: string;
 }): Promise<{ order: Order; alreadyProcessed: boolean }> {
   const existing = await repo.getOrderByPaymentLinkId(input.paymentLinkId);
   if (!existing) throw orderNotFound();
@@ -282,6 +300,7 @@ export async function handlePaymentLinkPaid(input: {
     orderId: existing.id,
     fromStatuses: ['failed', 'pending', 'processing'],
     orderPatch,
+    webhookEventId: input.webhookEventId,
     ...paidOrderEffects(
       paid,
       {

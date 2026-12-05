@@ -197,6 +197,24 @@ describe('POST /api/webhooks/razorpay', () => {
     expect((await json(replay)).data).toEqual({ duplicate: true });
   });
 
+  it('answers 503 while another server is creating the recovery link, and a later retry finishes it', async () => {
+    const { orderId, razorpayOrderId } = await newCheckout();
+    await repo.updateOrder(orderId, { status: 'failed', recoveryStatus: 'pending', recoveryClaimedAt: new Date().toISOString() });
+    const failedBody = JSON.stringify({
+      event: 'payment.failed',
+      payload: { payment: { entity: { id: 'pay_busy', order_id: razorpayOrderId } } },
+    });
+    const busy = await webhook(webhookRequest(failedBody, { eventId: 'evt_busy' }));
+    expect(busy.status).toBe(503);
+    expect((await json(busy)).error?.code).toBe('RETRY_LATER');
+
+    // The other server crashed: its claim goes stale, and Razorpay's retry of the same event completes the work.
+    await repo.updateOrder(orderId, { recoveryClaimedAt: new Date(Date.now() - 10 * 60_000).toISOString() });
+    const retry = await webhook(webhookRequest(failedBody, { eventId: 'evt_busy' }));
+    expect(retry.status).toBe(200);
+    expect((await repo.getOrderById(orderId))!.recoveryStatus).toBe('done');
+  });
+
   it('handles payment.failed then payment_link.paid', async () => {
     const { orderId, razorpayOrderId } = await newCheckout();
     const failedBody = JSON.stringify({
