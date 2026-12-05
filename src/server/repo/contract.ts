@@ -1,0 +1,301 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { HttpError } from '@/server/http';
+import { initialSettings } from '@/lib/db/data';
+import type { AiCallLog, Order } from '@/types';
+import type { NewOrder, PaymentTransition, Repo } from '@/server/repo/types';
+
+/*
+ * The behaviour every Repo must have. Runs against MemoryRepo in every test run and against
+ * SupabaseRepo when SUPABASE_CONTRACT_TEST=1, so both implementations are proven to agree.
+ */
+
+const orderNumber = (o: Order) => Number(o.orderNumber.split('-').pop());
+
+function newOrder(overrides: Partial<NewOrder> = {}): NewOrder {
+  return {
+    customerId: 'cust_contract',
+    customerName: 'Contract Shopper',
+    items: [],
+    totalAmount: 1000,
+    baseAmount: 1000,
+    aiInfluencedAmount: 0,
+    status: 'pending',
+    paymentMethod: 'Razorpay UPI',
+    isAiAttributed: false,
+    razorpayOrderId: `order_contract_${Math.random().toString(36).slice(2, 10)}`,
+    ...overrides,
+  };
+}
+
+function aiLog(id: string): AiCallLog {
+  return {
+    id,
+    aiLogId: id,
+    timestamp: new Date().toISOString(),
+    task: 'intent',
+    source: 'rules',
+    model: null,
+    fallbackReason: 'ai_off',
+    latencyMs: 1,
+    attempts: 0,
+    systemPrompt: 's',
+    prompt: 'p',
+    rawOutput: null,
+    error: null,
+  };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): void {
+  describe(`Repo contract: ${name}`, () => {
+    let r: Repo;
+
+    beforeEach(async () => {
+      r = await makeRepo();
+      await r.resetDemoData();
+    });
+
+    /** A pending order holding one unit of an in-stock product, plus a transition that pays it. */
+    async function payableOrder(eventId?: string): Promise<{ order: Order; t: PaymentTransition; productId: string; stock: number }> {
+      const product = (await r.getProducts()).find((p) => p.inventory > 2)!;
+      const customer = (await r.getCustomers())[0];
+      const order = await r.createOrder(
+        newOrder({ customerId: customer.id, items: [{ product, quantity: 1 }], totalAmount: product.price, baseAmount: product.price })
+      );
+      const t: PaymentTransition = {
+        orderId: order.id,
+        fromStatuses: ['pending'],
+        orderPatch: { status: 'completed', razorpayPaymentId: 'pay_contract' },
+        payment: {
+          razorpayPaymentId: 'pay_contract',
+          razorpayOrderId: order.razorpayOrderId!,
+          orderId: order.id,
+          customerName: order.customerName,
+          amount: order.totalAmount,
+          status: 'captured',
+          method: 'upi',
+        },
+        inventory: [{ productId: product.id, quantity: 1 }],
+        events: [{ type: 'PAYMENT_CAPTURED', customerId: customer.id, sessionId: 'sess_contract', metadata: { orderId: order.id } }],
+        customerCredit: { customerId: customer.id, amount: order.totalAmount, aiAmount: 0 },
+        webhookEventId: eventId,
+      };
+      return { order, t, productId: product.id, stock: product.inventory };
+    }
+
+    it('createOrder numbers increase and lists are newest first', async () => {
+      const first = await r.createOrder(newOrder());
+      const second = await r.createOrder(newOrder());
+      expect(orderNumber(second)).toBeGreaterThan(orderNumber(first));
+      expect(first.orderNumber).toMatch(/^ANT-2026-\d+$/);
+      expect(first.createdAt).toBeTruthy();
+      expect((await r.getOrders())[0].id).toBe(second.id);
+      expect((await r.getOrderByRazorpayOrderId(first.razorpayOrderId!))?.id).toBe(first.id);
+    });
+
+    it('updateOrder merges and 404s on unknown id', async () => {
+      const order = await r.createOrder(newOrder({ paymentLinkId: 'plink_contract' }));
+      const updated = await r.updateOrder(order.id, { status: 'failed' });
+      expect(updated).toMatchObject({ status: 'failed', totalAmount: 1000, customerName: 'Contract Shopper' });
+      expect((await r.getOrderByPaymentLinkId('plink_contract'))?.status).toBe('failed');
+      await expect(r.updateOrder('ord_missing', { status: 'failed' })).rejects.toMatchObject({
+        constructor: HttpError,
+        code: 'ORDER_NOT_FOUND',
+      });
+    });
+
+    it("logAction bumps the agent's decisions", async () => {
+      const agent = (await r.getAgents())[0];
+      const action = await r.logAction({
+        agentId: agent.id,
+        agentName: agent.name,
+        customerId: 'guest',
+        customerName: 'Shopper',
+        title: 't',
+        description: 'd',
+        reason: 'r',
+        confidence: 80,
+        actionType: 'cross_sell',
+        expectedRevenue: 10,
+        attributedRevenue: 0,
+        status: 'executed',
+        metadata: {},
+      });
+      expect((await r.getActions())[0].id).toBe(action.id);
+      const after = (await r.getAgents()).find((a) => a.id === agent.id)!;
+      expect(after.totalDecisions).toBe(agent.totalDecisions + 1);
+    });
+
+    it('creditAction adds, never overwrites', async () => {
+      const action = (await r.getActions())[0];
+      const agentBefore = (await r.getAgents()).find((a) => a.id === action.agentId)!;
+      await r.creditAction(action.id, 100);
+      await r.creditAction(action.id, 50);
+      const after = (await r.getActionById(action.id))!;
+      expect(after.attributedRevenue).toBe(action.attributedRevenue + 150);
+      expect(after.status).toBe('accepted');
+      const agentAfter = (await r.getAgents()).find((a) => a.id === action.agentId)!;
+      expect(agentAfter.attributedRevenue).toBe(agentBefore.attributedRevenue + 150);
+    });
+
+    it('applyPaymentTransition applies once per webhook event', async () => {
+      const { t, productId, stock } = await payableOrder('evt_contract_once');
+      const paymentsBefore = (await r.getPayments()).length;
+      const first = await r.applyPaymentTransition(t);
+      const second = await r.applyPaymentTransition({ ...t, fromStatuses: ['pending', 'completed'] });
+      expect(first).toMatchObject({ applied: true, duplicate: false });
+      expect(first.order.status).toBe('completed');
+      expect(second).toMatchObject({ applied: false, duplicate: true });
+      expect((await r.getPayments()).length).toBe(paymentsBefore + 1);
+      expect((await r.getProductById(productId))!.inventory).toBe(stock - 1);
+      expect(await r.hasProcessedWebhookEvent('evt_contract_once')).toBe(true);
+    });
+
+    it('applyPaymentTransition refuses a wrong from-status and writes nothing', async () => {
+      const { order, t, productId, stock } = await payableOrder();
+      await r.updateOrder(order.id, { status: 'completed' });
+      const paymentsBefore = (await r.getPayments()).length;
+      const eventsBefore = (await r.getEvents()).map((e) => e.id);
+      const res = await r.applyPaymentTransition(t);
+      expect(res).toMatchObject({ applied: false, duplicate: false });
+      expect(res.order.status).toBe('completed');
+      expect((await r.getPayments()).length).toBe(paymentsBefore);
+      expect((await r.getEvents()).map((e) => e.id)).toEqual(eventsBefore);
+      expect((await r.getProductById(productId))!.inventory).toBe(stock);
+    });
+
+    it('two concurrent transitions for one order: one wins', async () => {
+      const { t } = await payableOrder();
+      const paymentsBefore = (await r.getPayments()).length;
+      const results = await Promise.all([
+        r.applyPaymentTransition({ ...t, webhookEventId: 'evt_race_a' }),
+        r.applyPaymentTransition({ ...t, webhookEventId: 'evt_race_b' }),
+      ]);
+      expect(results.filter((x) => x.applied)).toHaveLength(1);
+      expect((await r.getPayments()).length).toBe(paymentsBefore + 1);
+    });
+
+    it('inventory never goes below zero', async () => {
+      const { t, productId, stock } = await payableOrder();
+      await r.applyPaymentTransition({ ...t, inventory: [{ productId, quantity: stock + 5 }] });
+      expect((await r.getProductById(productId))!.inventory).toBe(0);
+    });
+
+    it('customerCredit updates lifetime metrics', async () => {
+      const { t } = await payableOrder();
+      const customerId = t.customerCredit!.customerId;
+      await r.updateCustomer(customerId, { hasFailedPayment: true, failedPaymentAmount: 500 });
+      const before = (await r.getCustomerById(customerId))!;
+      await r.applyPaymentTransition({ ...t, customerCredit: { customerId, amount: 1000, aiAmount: 200 } });
+      const after = (await r.getCustomerById(customerId))!;
+      expect(after.ordersCount).toBe(before.ordersCount + 1);
+      expect(after.lifetimeValue).toBe(before.lifetimeValue + 1000);
+      expect(after.aiAttributedRevenue).toBe(before.aiAttributedRevenue + 200);
+      expect(after.averageOrderValue).toBe(Math.round(after.lifetimeValue / after.ordersCount));
+      expect(after.hasFailedPayment).toBe(false);
+      expect(after.failedPaymentAmount).toBeUndefined();
+    });
+
+    it('customerFailure flags the customer', async () => {
+      const { t } = await payableOrder();
+      const customerId = t.customerCredit!.customerId;
+      await r.applyPaymentTransition({
+        ...t,
+        orderPatch: { status: 'failed' },
+        payment: { ...t.payment, status: 'failed' },
+        inventory: [],
+        customerCredit: undefined,
+        customerFailure: { customerId, amount: 777 },
+      });
+      expect(await r.getCustomerById(customerId)).toMatchObject({ hasFailedPayment: true, failedPaymentAmount: 777 });
+    });
+
+    it('actionCredit in a transition adds to the action', async () => {
+      const { t } = await payableOrder();
+      const action = (await r.getActions())[0];
+      await r.applyPaymentTransition({ ...t, actionCredit: { actionId: action.id, amount: 300 } });
+      expect((await r.getActionById(action.id))!.attributedRevenue).toBe(action.attributedRevenue + 300);
+    });
+
+    it('claimRecovery: one winner, stale claim can be re-taken', async () => {
+      const order = await r.createOrder(newOrder({ status: 'failed' }));
+      expect(await r.claimRecovery(order.id, 60_000)).toBe(true);
+      expect(await r.claimRecovery(order.id, 60_000)).toBe(false);
+      expect((await r.getOrderById(order.id))!.recoveryStatus).toBe('pending');
+      await sleep(5);
+      expect(await r.claimRecovery(order.id, 0)).toBe(true);
+      await r.updateOrder(order.id, { recoveryStatus: 'done' });
+      expect(await r.claimRecovery(order.id, 0)).toBe(false);
+    });
+
+    it('markWebhookEventProcessed is true only the first time', async () => {
+      expect(await r.hasProcessedWebhookEvent('evt_contract_mark')).toBe(false);
+      expect(await r.markWebhookEventProcessed('evt_contract_mark')).toBe(true);
+      expect(await r.markWebhookEventProcessed('evt_contract_mark')).toBe(false);
+      expect(await r.hasProcessedWebhookEvent('evt_contract_mark')).toBe(true);
+    });
+
+    it('takeToken allows limit per window', async () => {
+      expect((await r.takeToken('contract:a', 2, 60)).ok).toBe(true);
+      expect((await r.takeToken('contract:a', 2, 60)).ok).toBe(true);
+      const third = await r.takeToken('contract:a', 2, 60);
+      expect(third.ok).toBe(false);
+      expect(third.retryAfterSeconds).toBeGreaterThan(0);
+      expect((await r.takeToken('contract:b', 2, 60)).ok).toBe(true);
+    });
+
+    it('getAnalytics sums completed and recovered orders', async () => {
+      const before = await r.getAnalytics();
+      const { t } = await payableOrder();
+      await r.applyPaymentTransition(t);
+      const after = await r.getAnalytics();
+      expect(after.totalRevenue).toBe(before.totalRevenue + t.payment.amount);
+      expect(after.totalOrders).toBe((await r.getOrders()).length);
+      expect(after.totalCustomers).toBe((await r.getCustomers()).length);
+    });
+
+    it('logAiCall keeps the newest 500', async () => {
+      for (let i = 0; i < 501; i++) await r.logAiCall(aiLog(`ailog_contract_${i}`));
+      expect(await r.getAiLog('ailog_contract_0')).toBeUndefined();
+      expect((await r.getAiLog('ailog_contract_500'))?.task).toBe('intent');
+    }, 60_000);
+
+    it('resetDemoData restores seeds', async () => {
+      const product = (await r.getProducts())[0];
+      await r.deleteProduct(product.id);
+      await r.takeToken('contract:reset', 1, 60);
+      await r.markWebhookEventProcessed('evt_contract_reset');
+      await r.updateSettings({ merchantName: 'Changed' });
+      expect(await r.getProductById(product.id)).toBeUndefined();
+
+      await r.resetDemoData();
+      expect(await r.getProductById(product.id)).toBeTruthy();
+      expect((await r.takeToken('contract:reset', 1, 60)).ok).toBe(true);
+      expect(await r.hasProcessedWebhookEvent('evt_contract_reset')).toBe(false);
+      expect(await r.getSettings()).toEqual(initialSettings());
+    });
+
+    it('products, customers and campaigns: basic reads and writes', async () => {
+      const product = (await r.getProducts())[0];
+      await r.updateProduct(product.id, { inventory: 3 });
+      expect((await r.getProductById(product.id))!.inventory).toBe(3);
+      const customer = await r.addCustomer({ ...(await r.getCustomers())[0], email: 'New.Person@Example.com' });
+      expect((await r.findCustomerByEmail('new.person@example.com'))?.id).toBe(customer.id);
+      const campaign = (await r.getCampaigns())[0];
+      await r.updateCampaignStatus(campaign.id, 'paused');
+      expect((await r.getCampaigns()).find((c) => c.id === campaign.id)!.status).toBe('paused');
+      expect((await r.getOpportunities()).length).toBeGreaterThan(0);
+      expect((await r.getSegments()).length).toBeGreaterThan(0);
+    });
+
+    it('getActions and getEvents return at most 200', async () => {
+      for (let i = 0; i < 205; i++) {
+        await r.recordEvent({ type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 's', metadata: { i } });
+      }
+      expect((await r.getEvents()).length).toBeLessThanOrEqual(200);
+      expect((await r.getEvents())[0].metadata.i).toBe(204);
+      expect((await r.getActions()).length).toBeLessThanOrEqual(200);
+    }, 60_000);
+  });
+}

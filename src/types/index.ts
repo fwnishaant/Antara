@@ -154,6 +154,11 @@ export interface Order {
   };
   /** The Recovery Agent action credited if the recovery link is paid. */
   recoveryActionId?: string;
+  /** Recovery link creation: claimed by one server ('pending') or finished ('done'). */
+  recoveryStatus?: 'pending' | 'done';
+  recoveryClaimedAt?: string;
+  /** Created by the payment simulator (demo tools), not by a real Razorpay checkout. */
+  simulated?: boolean;
   createdAt: string;
   isAiAttributed: boolean;
   aiActionId?: string;
@@ -173,6 +178,8 @@ export interface PaymentTransaction {
   errorDescription?: string;
   createdAt: string;
   isRecovery?: boolean;
+  /** Recorded by the payment simulator (demo tools). */
+  simulated?: boolean;
 }
 
 export interface Campaign {
