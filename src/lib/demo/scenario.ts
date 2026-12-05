@@ -95,13 +95,14 @@ export class DemoScenarioRunner {
     const checkout = await createCheckout({
       lines: [bundle.primary, ...bundle.companions].map((p) => ({ productId: p.id, quantity: 1, bundleActionId: bundle.actionId })),
       customer: DEMO_CUSTOMER,
+      simulated: true,
     });
     await this.emit(steps, { stepIndex: 5, totalSteps, title: 'Razorpay Order Created', agentName: 'Payment Service', description: `Server-priced Razorpay order ${checkout.razorpayOrderId} for ${formatINR(checkout.amountPaise / 100)}.`, delayMs }, opts);
 
     // 6. Signed payment, verified exactly like a real Razorpay callback
     const paymentId = demoPaymentId();
     const signature = RazorpayService.signForSimulation(checkout.razorpayOrderId, paymentId);
-    if (!RazorpayService.verifySignature(checkout.razorpayOrderId, paymentId, signature)) {
+    if (!RazorpayService.verifySignature(checkout.razorpayOrderId, paymentId, signature, { simulated: true })) {
       throw new Error('Demo payment signature failed verification');
     }
     const { order } = await finalizeCapturedPayment({ razorpayOrderId: checkout.razorpayOrderId, razorpayPaymentId: paymentId, method: 'upi' });
@@ -124,7 +125,7 @@ export class DemoScenarioRunner {
     const delayMs = opts.delayMs ?? 0;
     const product = await pickInStock('prod_5');
 
-    const checkout = await createCheckout({ lines: [{ productId: product.id, quantity: 1 }], customer: DEMO_CUSTOMER });
+    const checkout = await createCheckout({ lines: [{ productId: product.id, quantity: 1 }], customer: DEMO_CUSTOMER, simulated: true });
     const failed = await handlePaymentFailed({
       razorpayOrderId: checkout.razorpayOrderId,
       razorpayPaymentId: demoPaymentId(),

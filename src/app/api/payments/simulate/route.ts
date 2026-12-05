@@ -27,11 +27,16 @@ export const POST = route(async (req: Request) => {
   const input = await parseJson(req, SimulateSchema);
   assertSimulatorAvailable();
 
+  // The simulator only ever acts on orders it created; a real Razorpay (test) order is off limits.
+  const order =
+    input.outcome === 'link_paid'
+      ? await repo.getOrderByPaymentLinkId(input.paymentLinkId)
+      : await repo.getOrderByRazorpayOrderId(input.razorpayOrderId);
+  if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'No order matches this payment');
+  if (!order.simulated) throw new HttpError(403, 'NOT_SIMULATED', 'Only simulated orders can be paid with the simulator');
+
   switch (input.outcome) {
     case 'success': {
-      if (!await repo.getOrderByRazorpayOrderId(input.razorpayOrderId)) {
-        throw new HttpError(404, 'ORDER_NOT_FOUND', 'No order matches this payment');
-      }
       const paymentId = demoPaymentId();
       return ok({
         razorpay_order_id: input.razorpayOrderId,

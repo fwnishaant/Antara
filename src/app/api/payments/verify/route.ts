@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { RazorpayService } from '@/lib/razorpay';
+import { repo } from '@/server/repo';
 import { HttpError, ok, parseJson, route } from '@/server/http';
 import { finalizeCapturedPayment } from '@/server/payments';
 import { enforceRateLimit } from '@/server/rate-limit';
@@ -17,7 +18,10 @@ export const POST = route(async (req: Request) => {
   await enforceRateLimit(req, 'checkout');
   const input = await parseJson(req, VerifySchema);
 
-  if (!RazorpayService.verifySignature(input.razorpay_order_id, input.razorpay_payment_id, input.razorpay_signature)) {
+  const order = await repo.getOrderByRazorpayOrderId(input.razorpay_order_id);
+  // Simulated orders were signed by the simulator; real ones only by Razorpay with the real secret.
+  const simulated = order?.simulated === true;
+  if (!RazorpayService.verifySignature(input.razorpay_order_id, input.razorpay_payment_id, input.razorpay_signature, { simulated })) {
     throw new HttpError(400, 'INVALID_SIGNATURE', 'Payment signature is invalid');
   }
 

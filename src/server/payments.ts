@@ -40,6 +40,9 @@ export interface RecoveryInfo {
   intentScore: number;
 }
 
+/** The simulator's public key id (checkout UI shows it only for simulated orders). */
+const DEMO_PUBLIC_KEY_ID = 'rzp_test_antara_demo_key';
+
 const PAID_STATUSES: Order['status'][] = ['completed', 'recovered'];
 const isPaid = (order: Order) => PAID_STATUSES.includes(order.status);
 
@@ -57,13 +60,22 @@ function orderNotFound(): HttpError {
   return new HttpError(404, 'ORDER_NOT_FOUND', 'No order matches this payment');
 }
 
-export async function createCheckout(input: { lines: CartLineInput[]; customer: CheckoutCustomer }): Promise<CheckoutResult> {
+/**
+ * Prices the cart on the server and opens a Razorpay order. `simulated` (demo scenarios) uses the
+ * built-in simulator even when Razorpay test keys are set; without real keys every order is simulated.
+ */
+export async function createCheckout(input: {
+  lines: CartLineInput[];
+  customer: CheckoutCustomer;
+  simulated?: boolean;
+}): Promise<CheckoutResult> {
+  const simulated = input.simulated === true || RazorpayService.getMode() === 'demo';
   const priced = priceCart(input.lines, await loadPricingDeps(input.lines));
   const customer = await upsertCustomer(input.customer);
 
   // Razorpay first: if it is unavailable no orphan order is left behind.
   const receipt = `rcpt_${crypto.randomBytes(8).toString('hex')}`;
-  const rzpOrder = await RazorpayService.createOrder(priced.total, receipt, { customerId: customer.id, receipt });
+  const rzpOrder = await RazorpayService.createOrder(priced.total, receipt, { customerId: customer.id, receipt }, { simulated });
 
   const order = await repo.createOrder({
     customerId: customer.id,
@@ -75,6 +87,7 @@ export async function createCheckout(input: { lines: CartLineInput[]; customer: 
     status: 'pending',
     paymentMethod: 'Razorpay UPI',
     razorpayOrderId: rzpOrder.id,
+    simulated,
     isAiAttributed: priced.aiInfluencedAmount > 0,
     aiActionId: priced.aiActionId,
     attributionType: priced.aiInfluencedAmount > 0 ? 'bundle' : undefined,
@@ -93,7 +106,7 @@ export async function createCheckout(input: { lines: CartLineInput[]; customer: 
     razorpayOrderId: rzpOrder.id,
     amountPaise: rzpOrder.amount,
     currency: 'INR',
-    keyId: RazorpayService.getPublicKeyId(),
+    keyId: simulated ? DEMO_PUBLIC_KEY_ID : RazorpayService.getPublicKeyId(),
     mode: rzpOrder.mode,
     customer: input.customer,
   };
@@ -244,6 +257,7 @@ export async function handlePaymentFailed(input: {
       orderId: order.id,
       timeoutMs: 3000,
       maxAttempts: 1,
+      simulated: order.simulated,
     });
 
     // The shopper may have retried and paid while the agent was working: never leave a

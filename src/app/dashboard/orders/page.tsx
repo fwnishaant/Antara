@@ -63,6 +63,14 @@ export default function OrdersDashboardPage() {
                       AI Attributed ({ord.attributionType})
                     </span>
                   )}
+                  {ord.simulated && (
+                    <span
+                      className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200"
+                      title="Paid through the built-in payment simulator (demo scenario), not a real Razorpay checkout"
+                    >
+                      Simulated
+                    </span>
+                  )}
                 </div>
 
                 <div className="text-xs text-zinc-500 mt-1.5 flex flex-wrap items-center gap-3">

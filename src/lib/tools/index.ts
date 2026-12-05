@@ -218,6 +218,8 @@ export const CommerceTools = {
     description: string;
     referenceId: string;
     notes?: Record<string, string>;
+    /** Recovery for a simulator-created order: the link comes from the simulator too. */
+    simulated?: boolean;
   }): Promise<ToolResult<{ paymentLinkId: string; paymentUrl: string; mode: 'live' | 'demo' }>> => {
     const start = Date.now();
     const customer = await repo.getCustomerById(input.customerId);
@@ -231,6 +233,7 @@ export const CommerceTools = {
       description: input.description,
       referenceId: input.referenceId,
       notes: input.notes,
+      simulated: input.simulated,
     });
 
     return {

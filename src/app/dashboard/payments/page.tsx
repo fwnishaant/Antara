@@ -75,6 +75,14 @@ export default function PaymentsDashboardPage() {
                         Recovered Payment Link
                       </span>
                     )}
+                    {pay.simulated && (
+                    <span
+                      className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200"
+                      title="Recorded by the built-in payment simulator (demo scenario), not by Razorpay"
+                    >
+                      Simulated
+                    </span>
+                  )}
                   </div>
 
                   <p className="text-xs text-zinc-500 mt-1">

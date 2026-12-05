@@ -122,8 +122,9 @@ describe('.env.example', () => {
 });
 
 describe('simulator', () => {
-  it('is disabled in live mode', () => {
+  it('is disabled next to real-money (rzp_live_) keys', () => {
     liveEnv();
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_live_abc123');
     expect(() => RazorpayService.signForSimulation('o', 'p')).toThrow(
       expect.objectContaining({ status: 403, code: 'SIMULATOR_DISABLED' })
     );
