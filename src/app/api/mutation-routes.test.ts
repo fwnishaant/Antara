@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { PATCH as patchSettings } from '@/app/api/settings/route';
 import { POST as postEvent } from '@/app/api/events/route';
 import { POST as postProduct } from '@/app/api/products/route';
@@ -24,7 +24,9 @@ const validProduct = {
   tags: ['lamp'],
 };
 
-beforeEach(() => store.resetDemoData());
+beforeEach(async () => {
+  await repo.resetDemoData();
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe('PATCH /api/settings', () => {
@@ -46,23 +48,23 @@ describe('PATCH /api/settings', () => {
     const body = await res.json();
     expect(body.error.code).toBe('AI_KEY_MISSING');
     expect(body.error.message).toContain('GEMINI_API_KEY');
-    expect(store.getSettings().aiMode).toBe('demo');
+    expect((await repo.getSettings()).aiMode).toBe('demo');
   });
 
   it('switches AI live when a key is configured, and back off', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'k');
     expect((await patchSettings(send('PATCH', { aiMode: 'live' }))).status).toBe(200);
-    expect(store.getSettings().aiMode).toBe('live');
+    expect((await repo.getSettings()).aiMode).toBe('live');
     vi.stubEnv('GEMINI_API_KEY', '');
     expect((await patchSettings(send('PATCH', { aiMode: 'demo' }))).status).toBe(200);
-    expect(store.getSettings().aiMode).toBe('demo');
+    expect((await repo.getSettings()).aiMode).toBe('demo');
   });
 
   it('updates the autonomy level on the server', async () => {
     const res = await patchSettings(send('PATCH', { autonomyLevel: 3 }));
     expect(res.status).toBe(200);
     expect((await res.json()).data.autonomyLevel).toBe(3);
-    expect(store.getSettings().autonomyLevel).toBe(3);
+    expect((await repo.getSettings()).autonomyLevel).toBe(3);
   });
 });
 
@@ -78,7 +80,7 @@ describe('POST /api/events', () => {
     );
     expect(res.status).toBe(201);
     const { id } = (await res.json()).data;
-    const first = store.getEvents()[0];
+    const first = (await repo.getEvents())[0];
     expect(first.id).toBe(id);
     expect(first.type).toBe('PRODUCT_VIEWED');
     expect(first.customerId).toBe('guest');
@@ -97,7 +99,7 @@ describe('products mutations', () => {
     const product = (await res.json()).data;
     expect(product.id).toMatch(/^prod_/);
     expect(product.rating).toBe(0);
-    expect(store.getProductById(product.id)?.name).toBe('Test Lamp');
+    expect((await repo.getProductById(product.id))?.name).toBe('Test Lamp');
   });
 
   it('rejects a negative price', async () => {
@@ -108,7 +110,7 @@ describe('products mutations', () => {
   it('deletes a product and 404s for unknown ids', async () => {
     const ok = await deleteProduct(send('DELETE', undefined), { params: { id: 'prod_1' } });
     expect(ok.status).toBe(200);
-    expect(store.getProductById('prod_1')).toBeUndefined();
+    expect(await repo.getProductById('prod_1')).toBeUndefined();
     const missing = await deleteProduct(send('DELETE', undefined), { params: { id: 'nope' } });
     expect(missing.status).toBe(404);
   });
@@ -116,7 +118,7 @@ describe('products mutations', () => {
 
 describe('PATCH /api/campaigns/[id]', () => {
   it('updates status and 404s for unknown ids', async () => {
-    const id = store.getCampaigns()[0].id;
+    const id = (await repo.getCampaigns())[0].id;
     const res = await patchCampaign(send('PATCH', { status: 'paused' }), { params: { id } });
     expect(res.status).toBe(200);
     expect((await res.json()).data.status).toBe('paused');
@@ -125,7 +127,7 @@ describe('PATCH /api/campaigns/[id]', () => {
   });
 
   it('rejects an invalid status', async () => {
-    const id = store.getCampaigns()[0].id;
+    const id = (await repo.getCampaigns())[0].id;
     const res = await patchCampaign(send('PATCH', { status: 'deleted' }), { params: { id } });
     expect(res.status).toBe(400);
   });
@@ -140,10 +142,10 @@ describe('POST /api/demo/reset', () => {
   });
 
   it('resets data in demo mode', async () => {
-    store.updateSettings({ autonomyLevel: 3 });
+    await repo.updateSettings({ autonomyLevel: 3 });
     const res = await resetDemo();
     expect(res.status).toBe(200);
     expect((await res.json()).data).toEqual({ reset: true });
-    expect(store.getSettings().autonomyLevel).not.toBe(3);
+    expect((await repo.getSettings()).autonomyLevel).not.toBe(3);
   });
 });

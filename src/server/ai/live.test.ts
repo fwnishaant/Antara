@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadEnv } from 'vite';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { AgentOrchestrator } from '@/lib/agents/orchestrator';
 import { resetBudget } from '@/server/ai/budget';
 
@@ -15,12 +15,12 @@ describe.skipIf(process.env.GEMINI_LIVE_TEST !== '1')('Gemini live', () => {
     if (!env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is not set in .env.local');
     vi.stubEnv('GEMINI_API_KEY', env.GEMINI_API_KEY);
     vi.stubEnv('GEMINI_MODEL', env.GEMINI_MODEL ?? '');
-    store.resetDemoData();
-    store.updateSettings({ aiMode: 'live' });
+    await repo.resetDemoData();
+    await repo.updateSettings({ aiMode: 'live' });
     resetBudget();
 
     const res = await AgentOrchestrator.orchestrate('running shoes under 3k');
-    const log = store.getAiLog(res.decision.aiLogId);
+    const log = await repo.getAiLog(res.decision.aiLogId);
 
     expect(log?.error ?? null, `Gemini call failed: ${log?.error}`).toBeNull();
     expect(res.decision.source).toBe('llm');

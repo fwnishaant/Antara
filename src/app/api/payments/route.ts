@@ -1,6 +1,6 @@
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { ok, route } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = route(async () => ok(store.getPayments()));
+export const GET = route(async () => ok(await repo.getPayments()));

@@ -1,10 +1,11 @@
 import 'server-only';
 import { z } from 'zod';
 import { CommerceTools } from '@/lib/tools';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { metaOf, runDecision } from '@/server/ai/decision';
 import { enumValues, shopperMessage, unique, UNTRUSTED_INPUT_RULE } from '@/server/ai/prompt';
 import type { DecisionMeta } from '@/server/ai/types';
+import type { Product } from '@/types';
 
 export interface IntentAnalysisOutput {
   intent: string;
@@ -54,7 +55,7 @@ function intentContract(categories: string[], productIds: string[]) {
 }
 
 /** The original keyword rules, kept as the fallback answer. */
-function intentByRules(queryStr: string): IntentAnalysisOutput {
+function intentByRules(queryStr: string, products: Product[]): IntentAnalysisOutput {
   const q = queryStr.toLowerCase();
   let budget: 'low' | 'medium' | 'high' = 'medium';
   let category = 'Electronics';
@@ -80,8 +81,7 @@ function intentByRules(queryStr: string): IntentAnalysisOutput {
     prefs = ['comfort', 'smart-lighting', 'aesthetic'];
   }
 
-  const matchingProducts = store
-    .getProducts()
+  const matchingProducts = products
     .filter((p) => p.category === category || p.name.toLowerCase().includes(q))
     .slice(0, 3)
     .map((p) => p.id);
@@ -104,12 +104,12 @@ export class IntentAgent {
     searchQuery?: string,
     viewedProductIds: string[] = []
   ): Promise<IntentAnalysisResult> {
-    const customer = store.getCustomerById(customerId);
+    const customer = await repo.getCustomerById(customerId);
     const queryStr = searchQuery || (viewedProductIds.length > 0 ? 'viewed products' : 'general browsing');
-    const products = store.getProducts();
+    const products = await repo.getProducts();
     const categories = Array.from(new Set(products.map((p) => p.category)));
     const viewed = viewedProductIds
-      .map((id) => store.getProductById(id))
+      .map((id) => products.find((p) => p.id === id))
       .filter((p): p is NonNullable<typeof p> => !!p)
       .map((p) => `${p.id} ${p.name} (${p.category}, ₹${p.price})`);
     const { schema, jsonSchema } = intentContract(categories, products.map((p) => p.id));
@@ -128,7 +128,7 @@ export class IntentAgent {
       ].join('\n'),
       schema,
       jsonSchema,
-      fallback: () => intentByRules(queryStr),
+      fallback: () => intentByRules(queryStr, products),
     });
     const { data } = result;
     const decision = metaOf(result);

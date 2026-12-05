@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { CheckoutCustomerSchema, upsertCustomer } from '@/server/customers';
 
-beforeEach(() => store.resetDemoData());
+beforeEach(async () => {
+  await repo.resetDemoData();
+});
 
 describe('CheckoutCustomerSchema', () => {
   const base = { name: 'Asha Verma', email: 'asha@example.com', phone: '9876543210' };
@@ -26,10 +28,10 @@ describe('CheckoutCustomerSchema', () => {
 });
 
 describe('upsertCustomer', () => {
-  it('creates a new shopper with zeroed metrics', () => {
-    const before = store.getCustomers().length;
-    const c = upsertCustomer({ name: 'Asha Verma', email: 'asha@example.com', phone: '9876543210' });
-    expect(store.getCustomers().length).toBe(before + 1);
+  it('creates a new shopper with zeroed metrics', async () => {
+    const before = (await repo.getCustomers()).length;
+    const c = await upsertCustomer({ name: 'Asha Verma', email: 'asha@example.com', phone: '9876543210' });
+    expect((await repo.getCustomers()).length).toBe(before + 1);
     expect(c).toMatchObject({
       name: 'Asha Verma',
       email: 'asha@example.com',
@@ -43,12 +45,12 @@ describe('upsertCustomer', () => {
     });
   });
 
-  it('returns the same customer for the same email in any case and updates contact details', () => {
-    const before = store.getCustomers().length;
-    const first = upsertCustomer({ name: 'Asha Verma', email: 'asha@example.com', phone: '9876543210' });
-    const second = upsertCustomer({ name: 'Asha V', email: 'ASHA@example.com', phone: '9123456789' });
+  it('returns the same customer for the same email in any case and updates contact details', async () => {
+    const before = (await repo.getCustomers()).length;
+    const first = await upsertCustomer({ name: 'Asha Verma', email: 'asha@example.com', phone: '9876543210' });
+    const second = await upsertCustomer({ name: 'Asha V', email: 'ASHA@example.com', phone: '9123456789' });
     expect(second.id).toBe(first.id);
-    expect(store.getCustomers().length).toBe(before + 1);
-    expect(store.getCustomerById(first.id)).toMatchObject({ name: 'Asha V', phone: '9123456789' });
+    expect((await repo.getCustomers()).length).toBe(before + 1);
+    expect(await repo.getCustomerById(first.id)).toMatchObject({ name: 'Asha V', phone: '9123456789' });
   });
 });

@@ -1,10 +1,9 @@
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { Product } from '@/types';
-import { DatabaseClient } from './client';
 
 export class ProductsRepository {
   public static async getAllProducts(): Promise<Product[]> {
-    return DatabaseClient.queryTable<Product>('products', () => store.getProducts());
+    return repo.getProducts();
   }
 
   public static async getProductById(id: string): Promise<Product | undefined> {

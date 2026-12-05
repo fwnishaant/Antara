@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { GET as getOrder } from '@/app/api/orders/[id]/route';
 import { POST as growthAction } from '@/app/api/ai/growth-action/route';
 import { POST as analyzeIntent } from '@/app/api/ai/analyze-intent/route';
@@ -12,11 +12,13 @@ const post = (body: unknown) =>
     body: JSON.stringify(body),
   });
 
-beforeEach(() => store.resetDemoData());
+beforeEach(async () => {
+  await repo.resetDemoData();
+});
 
 describe('GET /api/orders/[id]', () => {
   it('returns an order and 404s for unknown ids', async () => {
-    const id = store.getOrders()[0].id;
+    const id = (await repo.getOrders())[0].id;
     const res = await getOrder(new Request('http://localhost'), { params: { id } });
     expect(res.status).toBe(200);
     expect((await res.json()).data.id).toBe(id);
@@ -31,7 +33,7 @@ describe('POST /api/cart/quote', () => {
     const res = await quote(post({ lines: [{ productId: 'prod_1', quantity: 2 }] }));
     expect(res.status).toBe(200);
     const data = (await res.json()).data;
-    const price = store.getProductById('prod_1')!.price;
+    const price = (await repo.getProductById('prod_1'))!.price;
     expect(data.total).toBe(price * 2);
     expect(data.subtotal).toBe(price * 2);
     expect(data.discount).toBe(0);
@@ -61,20 +63,20 @@ describe('POST /api/ai/growth-action', () => {
   });
 
   it('does not attribute the request to a hardcoded customer', async () => {
-    const before = store.getActions().length;
+    const before = (await repo.getActions()).length;
     await growthAction(post({ lines: [{ productId: 'prod_1', quantity: 1 }] }) as any);
-    const newActions = store.getActions().slice(0, store.getActions().length - before);
+    const newActions = (await repo.getActions()).slice(0, (await repo.getActions()).length - before);
     expect(newActions.every((a) => a.customerId !== 'cust_1042')).toBe(true);
   });
 });
 
 describe('POST /api/ai/analyze-intent', () => {
   it('works for an anonymous shopper', async () => {
-    const before = store.getActions().length;
+    const before = (await repo.getActions()).length;
     const res = await analyzeIntent(post({ searchQuery: 'running shoes', viewedProductIds: ['prod_1'] }) as any);
     expect(res.status).toBe(200);
     expect((await res.json()).data.summary).toBeTruthy();
-    const newActions = store.getActions().slice(0, store.getActions().length - before);
+    const newActions = (await repo.getActions()).slice(0, (await repo.getActions()).length - before);
     expect(newActions.every((a) => a.customerId !== 'cust_1042')).toBe(true);
   });
 });

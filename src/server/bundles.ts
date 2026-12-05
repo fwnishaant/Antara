@@ -1,6 +1,7 @@
 import 'server-only';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { BUNDLE_DISCOUNT_PCT, buildBundle, priceCart } from '@/server/pricing';
+import { loadPricingDeps } from '@/server/pricing-deps';
 import type { Product } from '@/types';
 
 export interface BundleOffer {
@@ -15,17 +16,14 @@ export interface BundleOffer {
  * The Growth Agent proposes a bundle for a product. The proposal is logged as an
  * AgentAction so checkout can later verify that a discounted bundle really came from it.
  */
-export function proposeBundle(input: { productId: string; sessionId: string; customerId?: string }): BundleOffer {
-  const { primary, companions } = buildBundle(input.productId, {
-    getProduct: (id) => store.getProductById(id),
-    getProducts: () => store.getProducts(),
-  });
+export async function proposeBundle(input: { productId: string; sessionId: string; customerId?: string }): Promise<BundleOffer> {
+  const { primary, companions } = buildBundle(input.productId, await loadPricingDeps());
 
   const productIds = [primary.id, ...companions.map((p) => p.id)];
-  const growthAgent = store.getAgents().find((a) => a.id === 'growth-agent');
-  const customer = input.customerId ? store.getCustomerById(input.customerId) : undefined;
+  const growthAgent = (await repo.getAgents()).find((a) => a.id === 'growth-agent');
+  const customer = input.customerId ? await repo.getCustomerById(input.customerId) : undefined;
 
-  const action = store.logAction({
+  const action = await repo.logAction({
     agentId: 'growth-agent',
     agentName: growthAgent?.name ?? 'Revenue Growth Agent',
     customerId: input.customerId ?? 'guest',
@@ -43,7 +41,7 @@ export function proposeBundle(input: { productId: string; sessionId: string; cus
 
   const quote = priceCart(
     productIds.map((productId) => ({ productId, quantity: 1, bundleActionId: action.id })),
-    { getProduct: (id) => store.getProductById(id), getAction: (id) => store.getActionById(id) }
+    await loadPricingDeps([], [action])
   );
 
   return { actionId: action.id, primary, companions, totalBefore: quote.subtotal, bundlePrice: quote.total };

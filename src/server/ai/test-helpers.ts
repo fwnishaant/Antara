@@ -1,14 +1,18 @@
 import { vi } from 'vitest';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { resetBudget } from '@/server/ai/budget';
+import type { MemoryRepo } from '@/server/repo/memory';
+
+/** Every AI call log entry in the (memory) test repo, newest first. */
+export const aiLogs = () => (repo as MemoryRepo).listAiLogs();
 
 /** Fresh store with AI switched on and a fake key. Pair with stubGemini(). */
-export function enableLiveAi() {
+export async function enableLiveAi() {
   vi.stubEnv('GEMINI_API_KEY', 'test-key');
   vi.stubEnv('GEMINI_MODEL', '');
   vi.stubEnv('GEMINI_MAX_CALLS_PER_MINUTE', '1000');
-  store.resetDemoData();
-  store.updateSettings({ aiMode: 'live' });
+  await repo.resetDemoData();
+  await repo.updateSettings({ aiMode: 'live' });
   resetBudget();
 }
 

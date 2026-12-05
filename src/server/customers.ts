@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import type { Customer } from '@/types';
 
 export const CheckoutCustomerSchema = z.object({
@@ -13,16 +13,16 @@ export const CheckoutCustomerSchema = z.object({
 export type CheckoutCustomer = z.infer<typeof CheckoutCustomerSchema>;
 
 /** Finds the shopper by email (case-insensitive) or creates them; contact details are refreshed. */
-export function upsertCustomer(input: CheckoutCustomer): Customer {
+export async function upsertCustomer(input: CheckoutCustomer): Promise<Customer> {
   const now = new Date().toISOString();
-  const existing = store.findCustomerByEmail(input.email);
+  const existing = await repo.findCustomerByEmail(input.email);
 
   if (existing) {
-    store.updateCustomer(existing.id, { name: input.name, phone: input.phone, lastActive: now });
-    return store.getCustomerById(existing.id) as Customer;
+    await repo.updateCustomer(existing.id, { name: input.name, phone: input.phone, lastActive: now });
+    return await repo.getCustomerById(existing.id) as Customer;
   }
 
-  return store.addCustomer({
+  return await repo.addCustomer({
     name: input.name,
     email: input.email,
     phone: input.phone,

@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { metaOf, runDecision } from '@/server/ai/decision';
 import { getAiStatus } from '@/server/ai/mode';
 import type { DecisionMeta } from '@/server/ai/types';
@@ -54,9 +54,9 @@ const analystJsonSchema = {
   required: ['recommendedMerchantActions', 'dataDrivenExplanation', 'conversionChangeText', 'confidence'],
 };
 
-function computeFacts() {
-  const analytics = store.getAnalytics();
-  const paid = store.getOrders().filter((o) => o.status === 'completed' || o.status === 'recovered');
+async function computeFacts() {
+  const analytics = await repo.getAnalytics();
+  const paid = (await repo.getOrders()).filter((o) => o.status === 'completed' || o.status === 'recovered');
 
   const units = new Map<string, { name: string; units: number }>();
   for (const order of paid) {
@@ -70,14 +70,12 @@ function computeFacts() {
     .sort((a, b) => b.units - a.units)
     .slice(0, 3);
 
-  const topOffers = store
-    .getActions()
+  const topOffers = (await repo.getActions())
     .filter((a) => a.attributedRevenue > 0)
     .sort((a, b) => b.attributedRevenue - a.attributedRevenue)
     .slice(0, 3);
 
-  const segments = store
-    .getSegments()
+  const segments = (await repo.getSegments())
     .slice()
     .sort((a, b) => b.totalRevenue - a.totalRevenue)
     .slice(0, 2)
@@ -89,9 +87,9 @@ function computeFacts() {
 export class AnalystAgent {
   /** Cached for 5 minutes, or until orders, revenue or the AI switch change. */
   public static async analyzeMerchantPerformance(opts: { deadlineAt?: number } = {}): Promise<AnalystInsightResult> {
-    const facts = computeFacts();
+    const facts = await computeFacts();
     const { analytics } = facts;
-    const key = `${store.getOrders().length}:${analytics.totalRevenue}:${getAiStatus().live}`;
+    const key = `${(await repo.getOrders()).length}:${analytics.totalRevenue}:${(await getAiStatus()).live}`;
     const hit = cache.__antaraAnalyst;
     if (hit && hit.key === key && Date.now() - hit.at < CACHE_MS) return hit.value;
 

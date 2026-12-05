@@ -1,5 +1,5 @@
 import 'server-only';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { Product, Customer, Order, CartItem, AgentAction } from '@/types';
 import { ProductsRepository } from '@/lib/db/products';
 import { CommerceAnalyticsRepository } from '@/lib/db/analytics';
@@ -125,7 +125,7 @@ export const CommerceTools = {
 
   getCustomerHistory: async (customerId: string): Promise<ToolResult<Customer | null>> => {
     const start = Date.now();
-    const customer = store.getCustomerById(customerId) || null;
+    const customer = await repo.getCustomerById(customerId) || null;
     return {
       success: !!customer,
       toolName: 'getCustomerHistory',
@@ -220,7 +220,7 @@ export const CommerceTools = {
     notes?: Record<string, string>;
   }): Promise<ToolResult<{ paymentLinkId: string; paymentUrl: string; mode: 'live' | 'demo' }>> => {
     const start = Date.now();
-    const customer = store.getCustomerById(input.customerId);
+    const customer = await repo.getCustomerById(input.customerId);
     const link = await RazorpayService.createPaymentLink({
       amountRupees: input.amount,
       customer: {
@@ -244,7 +244,7 @@ export const CommerceTools = {
 
   calculateConversionProbability: async (customerId: string, cartTotal: number): Promise<ToolResult<{ baseProbability: number; upsellProbability: number; recommendedAction: string }>> => {
     const start = Date.now();
-    const customer = store.getCustomerById(customerId);
+    const customer = await repo.getCustomerById(customerId);
 
     const intentScore = customer ? customer.intentScore : 70;
     const baseProb = Math.min(0.95, Math.max(0.2, (intentScore / 100) * 0.95));
@@ -272,7 +272,7 @@ export const CommerceTools = {
 
   logAgentAction: async (action: Omit<AgentAction, 'id' | 'timestamp'>): Promise<ToolResult<AgentAction>> => {
     const start = Date.now();
-    const createdAction = store.logAction(action);
+    const createdAction = await repo.logAction(action);
     return {
       success: true,
       toolName: 'logAgentAction',

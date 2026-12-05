@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { z } from 'zod';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { RazorpayService } from '@/lib/razorpay';
 import { assertSimulatorAvailable } from '@/server/demo';
 import { HttpError, ok, parseJson, route } from '@/server/http';
@@ -27,7 +27,7 @@ export const POST = route(async (req: Request) => {
 
   switch (input.outcome) {
     case 'success': {
-      if (!store.getOrderByRazorpayOrderId(input.razorpayOrderId)) {
+      if (!await repo.getOrderByRazorpayOrderId(input.razorpayOrderId)) {
         throw new HttpError(404, 'ORDER_NOT_FOUND', 'No order matches this payment');
       }
       const paymentId = demoPaymentId();
@@ -47,6 +47,6 @@ export const POST = route(async (req: Request) => {
         })
       );
     case 'link_paid':
-      return ok(handlePaymentLinkPaid({ paymentLinkId: input.paymentLinkId, razorpayPaymentId: demoPaymentId() }));
+      return ok(await handlePaymentLinkPaid({ paymentLinkId: input.paymentLinkId, razorpayPaymentId: demoPaymentId() }));
   }
 });

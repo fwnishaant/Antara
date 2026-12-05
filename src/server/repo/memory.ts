@@ -339,6 +339,10 @@ export class MemoryRepo implements Repo {
   async getAiLog(id: string) {
     return copy(this.aiLogs.find((l) => l.id === id));
   }
+  /** Test inspection only (not part of Repo): every stored AI call, newest first. */
+  listAiLogs(): AiCallLog[] {
+    return copy(this.aiLogs);
+  }
 
   // --- rate-limit tokens ---
   async takeToken(key: string, limit: number, windowSeconds: number): Promise<TokenResult> {

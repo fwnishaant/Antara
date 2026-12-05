@@ -1,16 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { IntentAgent } from '@/lib/agents/intentAgent';
 import { RecommendationAgent } from '@/lib/agents/recommendationAgent';
 import { enableLiveAi, stubGemini } from '@/server/ai/test-helpers';
 
-beforeEach(() => enableLiveAi());
-afterEach(() => {
+beforeEach(async () => {
+  await enableLiveAi();
+});
+afterEach(async () => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
-const actionFor = (aiLogId: string) => store.getActions().find((a) => a.decision?.aiLogId === aiLogId);
+const actionFor = async (aiLogId: string) => (await repo.getActions()).find((a) => a.decision?.aiLogId === aiLogId);
 
 const intentAnswer = (overrides: Record<string, unknown> = {}) => ({
   intent: 'buying_running_gear',
@@ -26,27 +28,27 @@ const intentAnswer = (overrides: Record<string, unknown> = {}) => ({
 
 describe('RecommendationAgent', () => {
   const primaryId = 'prod_1';
-  const companionId = () => store.getProductById(primaryId)!.complementaryProductIds[0];
+  const companionId = async () => (await repo.getProductById(primaryId))!.complementaryProductIds[0];
 
   it('uses the model picks, mapped to real catalog products', async () => {
-    const pick = companionId();
+    const pick = await companionId();
     stubGemini({ picks: [{ productId: pick, reason: 'Pairs well.', matchTag: 'Perfect Complement' }], explanation: 'Picked one.', confidence: 0.7 });
     const res = await RecommendationAgent.getRecommendations('guest', undefined, primaryId);
     expect(res.decision.source).toBe('llm');
     expect(res.recommendedProducts).toHaveLength(1);
-    expect(res.recommendedProducts[0].product).toEqual(store.getProductById(pick));
+    expect(res.recommendedProducts[0].product).toEqual(await repo.getProductById(pick));
     expect(res.recommendedProducts[0].reason).toBe('Pairs well.');
     expect(res.recommendedProducts[0].score).toBe(0.94);
   });
 
   it('sends only in-stock candidates and never the current product', async () => {
-    const fetchMock = stubGemini({ picks: [{ productId: companionId(), reason: 'r', matchTag: 'Best Overall' }], explanation: 'e', confidence: 0.5 });
+    const fetchMock = stubGemini({ picks: [{ productId: await companionId(), reason: 'r', matchTag: 'Best Overall' }], explanation: 'e', confidence: 0.5 });
     await RecommendationAgent.getRecommendations('guest', undefined, primaryId);
     const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
     const ids: string[] = body.generationConfig.responseJsonSchema.properties.picks.items.properties.productId.enum;
     expect(ids).not.toContain(primaryId);
     expect(ids.length).toBeLessThanOrEqual(20);
-    for (const id of ids) expect(store.getProductById(id)!.inventory).toBeGreaterThan(0);
+    for (const id of ids) expect((await repo.getProductById(id))!.inventory).toBeGreaterThan(0);
   });
 
   it('rejects a pick that is not among the candidates', async () => {
@@ -58,7 +60,7 @@ describe('RecommendationAgent', () => {
   });
 
   it('rejects duplicate picks', async () => {
-    const pick = companionId();
+    const pick = await companionId();
     stubGemini({
       picks: [
         { productId: pick, reason: 'a', matchTag: 'Best Overall' },
@@ -72,7 +74,7 @@ describe('RecommendationAgent', () => {
   });
 
   it('does not call Gemini when no product is in stock', async () => {
-    for (const p of store.getProducts()) store.updateProduct(p.id, { inventory: 0 });
+    for (const p of await repo.getProducts()) await repo.updateProduct(p.id, { inventory: 0 });
     const fetchMock = stubGemini({});
     const res = await RecommendationAgent.getRecommendations('guest', 'Fitness');
     expect(fetchMock).not.toHaveBeenCalled();
@@ -80,14 +82,14 @@ describe('RecommendationAgent', () => {
   });
 
   it('stores the decision on the logged action', async () => {
-    stubGemini({ picks: [{ productId: companionId(), reason: 'r', matchTag: 'Best Overall' }], explanation: 'e', confidence: 0.5 });
+    stubGemini({ picks: [{ productId: await companionId(), reason: 'r', matchTag: 'Best Overall' }], explanation: 'e', confidence: 0.5 });
     const res = await RecommendationAgent.getRecommendations('guest', undefined, primaryId);
-    expect(actionFor(res.decision.aiLogId)?.decision).toEqual(res.decision);
-    expect(actionFor(res.decision.aiLogId)?.agentId).toBe('recommendation-agent');
+    expect((await actionFor(res.decision.aiLogId))?.decision).toEqual(res.decision);
+    expect((await actionFor(res.decision.aiLogId))?.agentId).toBe('recommendation-agent');
   });
 
   it('labels the rules answer when AI is off', async () => {
-    store.updateSettings({ aiMode: 'demo' });
+    await repo.updateSettings({ aiMode: 'demo' });
     const fetchMock = stubGemini({});
     const res = await RecommendationAgent.getRecommendations('guest', 'Fitness');
     expect(fetchMock).not.toHaveBeenCalled();
@@ -130,6 +132,6 @@ describe('IntentAgent', () => {
   it('stores the decision on the logged action', async () => {
     stubGemini(intentAnswer());
     const res = await IntentAgent.analyzeIntent('guest', 'running shoes', []);
-    expect(actionFor(res.decision.aiLogId)?.decision?.source).toBe('llm');
+    expect((await actionFor(res.decision.aiLogId))?.decision?.source).toBe('llm');
   });
 });

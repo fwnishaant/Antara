@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { store, uniqueId } from '@/lib/db/store';
+import { repo } from '@/server/repo';
+import { uniqueId } from '@/server/repo/ids';
 import { ok, parseJson, route } from '@/server/http';
 import type { Product } from '@/types';
 
@@ -17,7 +18,7 @@ const CreateProductSchema = z
   })
   .strict();
 
-export const GET = route(async () => ok(store.getProducts()));
+export const GET = route(async () => ok(await repo.getProducts()));
 
 export const POST = route(async (req: Request) => {
   const input = await parseJson(req, CreateProductSchema);
@@ -30,6 +31,6 @@ export const POST = route(async (req: Request) => {
     relatedProductIds: [],
     complementaryProductIds: [],
   };
-  store.addProduct(product);
+  await repo.addProduct(product);
   return ok(product, 201);
 });

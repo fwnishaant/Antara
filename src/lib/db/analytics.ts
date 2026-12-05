@@ -1,26 +1,25 @@
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { AnalyticsSummary, AgentAction, Campaign, Order, Customer } from '@/types';
-import { DatabaseClient } from './client';
 
 export class CommerceAnalyticsRepository {
   public static async getAnalytics(): Promise<AnalyticsSummary> {
-    return store.getAnalytics();
+    return repo.getAnalytics();
   }
 
   public static async getOrders(): Promise<Order[]> {
-    return DatabaseClient.queryTable<Order>('orders', () => store.getOrders());
+    return repo.getOrders();
   }
 
   public static async getAgentActions(): Promise<AgentAction[]> {
-    return DatabaseClient.queryTable<AgentAction>('agent_actions', () => store.getActions());
+    return repo.getActions();
   }
 
   public static async getCampaigns(): Promise<Campaign[]> {
-    return DatabaseClient.queryTable<Campaign>('campaigns', () => store.getCampaigns());
+    return repo.getCampaigns();
   }
 
   public static async getCustomers(): Promise<Customer[]> {
-    return DatabaseClient.queryTable<Customer>('customers', () => store.getCustomers());
+    return repo.getCustomers();
   }
 
   public static async getAbandonedCarts(): Promise<Array<{ customerId: string; cartValue: number; reason: string }>> {

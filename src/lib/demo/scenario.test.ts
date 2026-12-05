@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { DemoScenarioRunner } from '@/lib/demo/scenario';
 import { POST as runDemo } from '@/app/api/demo/run/route';
 import { POST as resetDemoRoute } from '@/app/api/demo/reset/route';
@@ -13,18 +13,18 @@ const post = (body: unknown) =>
     body: JSON.stringify(body),
   });
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv('RAZORPAY_KEY_ID', '');
   vi.stubEnv('RAZORPAY_KEY_SECRET', '');
   vi.stubEnv('DEMO_MODE', '');
-  store.resetDemoData();
+  await repo.resetDemoData();
 });
 afterEach(() => vi.unstubAllEnvs());
 
 describe('growth scenario', () => {
   it('runs 7 steps through the real checkout and attributes AI revenue', async () => {
-    const aiBefore = store.getAnalytics().aiAttributedRevenue;
-    const ordersBefore = store.getOrders().length;
+    const aiBefore = (await repo.getAnalytics()).aiAttributedRevenue;
+    const ordersBefore = (await repo.getOrders()).length;
 
     const steps = await DemoScenarioRunner.runGrowthDemo();
 
@@ -32,12 +32,12 @@ describe('growth scenario', () => {
     expect(steps.map((s) => s.stepIndex)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(steps.every((s) => s.status === 'completed')).toBe(true);
 
-    const order = store.getOrders()[0];
-    expect(store.getOrders().length).toBe(ordersBefore + 1);
+    const order = (await repo.getOrders())[0];
+    expect((await repo.getOrders()).length).toBe(ordersBefore + 1);
     expect(order.status).toBe('completed');
     expect(order.isAiAttributed).toBe(true);
     expect(order.customerName).toBe('Demo Shopper');
-    expect(store.getAnalytics().aiAttributedRevenue).toBe(aiBefore + order.aiInfluencedAmount);
+    expect((await repo.getAnalytics()).aiAttributedRevenue).toBe(aiBefore + order.aiInfluencedAmount);
     expect(steps[6].description).toContain(order.orderNumber);
   });
 
@@ -48,23 +48,23 @@ describe('growth scenario', () => {
   });
 
   it('still works after the preferred product sells out', async () => {
-    store.updateProduct('prod_1', { inventory: 0 });
+    await repo.updateProduct('prod_1', { inventory: 0 });
     const steps = await DemoScenarioRunner.runGrowthDemo();
     expect(steps).toHaveLength(7);
-    expect(store.getOrders()[0].items.some((i) => i.product.id === 'prod_1')).toBe(false);
+    expect((await repo.getOrders())[0].items.some((i) => i.product.id === 'prod_1')).toBe(false);
   });
 });
 
 describe('recovery scenario', () => {
   it('runs 5 steps: failure, recovery link, paid link, recovered revenue', async () => {
-    const recoveredBefore = store.getAnalytics().recoveredRevenue;
+    const recoveredBefore = (await repo.getAnalytics()).recoveredRevenue;
     const steps = await DemoScenarioRunner.runRecoveryDemo();
 
     expect(steps).toHaveLength(5);
-    const order = store.getOrders()[0];
+    const order = (await repo.getOrders())[0];
     expect(order.status).toBe('recovered');
     expect(order.paymentLinkId).toMatch(/^plink_demo_/);
-    expect(store.getAnalytics().recoveredRevenue).toBe(recoveredBefore + order.totalAmount);
+    expect((await repo.getAnalytics()).recoveredRevenue).toBe(recoveredBefore + order.totalAmount);
     expect(steps[2].description).toContain(order.paymentLinkId!);
   });
 });
@@ -90,8 +90,8 @@ describe('POST /api/demo/run', () => {
     vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
-    const ordersBefore = store.getOrders().length;
-    const actionsBefore = store.getActions().length;
+    const ordersBefore = (await repo.getOrders()).length;
+    const actionsBefore = (await repo.getActions()).length;
 
     const res = await runDemo(post({ scenario }));
     vi.unstubAllGlobals();
@@ -99,8 +99,8 @@ describe('POST /api/demo/run', () => {
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe('SIMULATOR_DISABLED');
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(store.getOrders()).toHaveLength(ordersBefore);
-    expect(store.getActions()).toHaveLength(actionsBefore);
+    expect(await repo.getOrders()).toHaveLength(ordersBefore);
+    expect(await repo.getActions()).toHaveLength(actionsBefore);
   });
 });
 
@@ -112,7 +112,7 @@ describe('POST /api/demo/reset', () => {
   it('is forbidden with live Razorpay keys and keeps real orders', async () => {
     vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
     vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
-    const live = store.createOrder({
+    const live = await repo.createOrder({
       customerId: 'cust_live',
       customerName: 'Live Shopper',
       items: [],
@@ -123,6 +123,6 @@ describe('POST /api/demo/reset', () => {
     } as never);
     const res = await resetDemo();
     expect(res.status).toBe(403);
-    expect(store.getOrderById(live.id)).toBeDefined();
+    expect(await repo.getOrderById(live.id)).toBeDefined();
   });
 });

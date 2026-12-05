@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { GET as getProducts } from '@/app/api/products/route';
 import { GET as getProduct } from '@/app/api/products/[id]/route';
 import { GET as getCustomers } from '@/app/api/customers/route';
@@ -13,14 +13,16 @@ import { GET as getActivity } from '@/app/api/agents/activity/route';
 
 const req = (path: string) => new Request(`http://localhost${path}`);
 
-beforeEach(() => store.resetDemoData());
+beforeEach(async () => {
+  await repo.resetDemoData();
+});
 
 describe('read routes', () => {
   it('GET /api/products returns every product', async () => {
     const res = await getProducts();
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.data).toHaveLength(store.getProducts().length);
+    expect(body.data).toHaveLength((await repo.getProducts()).length);
   });
 
   it('GET /api/products/[id] returns the product', async () => {
@@ -37,25 +39,25 @@ describe('read routes', () => {
 
   it('GET /api/customers returns customers and segments', async () => {
     const body = await (await getCustomers()).json();
-    expect(body.data.customers).toHaveLength(store.getCustomers().length);
-    expect(body.data.segments).toHaveLength(store.getSegments().length);
+    expect(body.data.customers).toHaveLength((await repo.getCustomers()).length);
+    expect(body.data.segments).toHaveLength((await repo.getSegments()).length);
   });
 
   it('collection routes return arrays matching the store', async () => {
-    expect((await (await getOrders()).json()).data).toHaveLength(store.getOrders().length);
-    expect((await (await getPayments()).json()).data).toHaveLength(store.getPayments().length);
-    expect((await (await getCampaigns()).json()).data).toHaveLength(store.getCampaigns().length);
-    expect((await (await getOpportunities()).json()).data).toHaveLength(store.getOpportunities().length);
-    expect((await (await getAgents()).json()).data).toHaveLength(store.getAgents().length);
+    expect((await (await getOrders()).json()).data).toHaveLength((await repo.getOrders()).length);
+    expect((await (await getPayments()).json()).data).toHaveLength((await repo.getPayments()).length);
+    expect((await (await getCampaigns()).json()).data).toHaveLength((await repo.getCampaigns()).length);
+    expect((await (await getOpportunities()).json()).data).toHaveLength((await repo.getOpportunities()).length);
+    expect((await (await getAgents()).json()).data).toHaveLength((await repo.getAgents()).length);
   });
 
   it('GET /api/settings returns settings', async () => {
-    expect((await (await getSettings()).json()).data).toEqual(store.getSettings());
+    expect((await (await getSettings()).json()).data).toEqual(await repo.getSettings());
   });
 
   it('GET /api/agents/activity returns actions and events', async () => {
     const body = await (await getActivity()).json();
-    expect(body.data.actions).toHaveLength(store.getActions().length);
-    expect(body.data.events).toHaveLength(store.getEvents().length);
+    expect(body.data.actions).toHaveLength((await repo.getActions()).length);
+    expect(body.data.events).toHaveLength((await repo.getEvents()).length);
   });
 });

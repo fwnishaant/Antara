@@ -20,7 +20,7 @@ export const POST = route(async (req: Request) => {
   }
 
   return ok(
-    finalizeCapturedPayment({
+    await finalizeCapturedPayment({
       razorpayOrderId: input.razorpay_order_id,
       razorpayPaymentId: input.razorpay_payment_id,
     })

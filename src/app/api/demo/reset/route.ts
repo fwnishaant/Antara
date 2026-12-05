@@ -1,4 +1,4 @@
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { assertSimulatorAvailable } from '@/server/demo';
 import { ok, route } from '@/server/http';
 
@@ -6,6 +6,6 @@ export const dynamic = 'force-dynamic';
 
 export const POST = route(async () => {
   assertSimulatorAvailable();
-  store.resetDemoData();
+  await repo.resetDemoData();
   return ok({ reset: true });
 });

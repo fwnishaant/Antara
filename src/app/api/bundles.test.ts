@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { store } from '@/lib/db/store';
+import { repo } from '@/server/repo';
 import { POST as postBundle } from '@/app/api/bundles/route';
 import { priceCart } from '@/server/pricing';
+import { loadPricingDeps } from '@/server/pricing-deps';
 
 const send = (body: unknown) =>
   new Request('http://localhost/api/bundles', {
@@ -10,7 +11,9 @@ const send = (body: unknown) =>
     body: JSON.stringify(body),
   });
 
-beforeEach(() => store.resetDemoData());
+beforeEach(async () => {
+  await repo.resetDemoData();
+});
 
 describe('POST /api/bundles', () => {
   it('logs a verifiable bundle action and quotes the server price', async () => {
@@ -18,7 +21,7 @@ describe('POST /api/bundles', () => {
     expect(res.status).toBe(200);
     const data = (await res.json()).data;
 
-    const action = store.getActionById(data.actionId)!;
+    const action = (await repo.getActionById(data.actionId))!;
     expect(action.actionType).toBe('bundle_recommendation');
     expect(action.metadata.primaryProductId).toBe('prod_1');
     expect(action.metadata.productIds).toEqual(['prod_1', ...data.companions.map((p: { id: string }) => p.id)]);
@@ -28,10 +31,7 @@ describe('POST /api/bundles', () => {
       quantity: 1,
       bundleActionId: data.actionId,
     }));
-    const priced = priceCart(lines, {
-      getProduct: (id) => store.getProductById(id),
-      getAction: (id) => store.getActionById(id),
-    });
+    const priced = priceCart(lines, await loadPricingDeps(lines));
     expect(data.bundlePrice).toBe(priced.total);
     expect(data.totalBefore).toBe(priced.subtotal);
     expect(data.bundlePrice).toBeLessThan(data.totalBefore);
