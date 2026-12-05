@@ -108,17 +108,28 @@ To use real services, copy `.env.example` to `.env.local` and fill in what you h
 
 | Variable | Purpose |
 |---|---|
-| `DEMO_MODE` | Demo tools (`/demo`, `/api/demo/*`, payment simulator) are on unless this is exactly `false` (production builds included). They are always off while real Razorpay keys are configured. With `DEMO_MODE=false` and no Razorpay keys, checkout answers 503. |
+| `DEMO_MODE` | Demo tools (`/demo`, `/api/demo/*`, payment simulator) are on unless this is exactly `false` (production builds included). They are off next to real-money keys (`rzp_live_…`); with Razorpay **test** keys they keep working and their orders are tagged *Simulated*. With `DEMO_MODE=false` and no Razorpay keys, checkout answers 503. |
 | `GEMINI_API_KEY` | Live Gemini decisions (free key from aistudio.google.com). AI runs only when this is set **and** the AI switch is on. |
 | `GEMINI_MODEL` / `GEMINI_MAX_CALLS_PER_MINUTE` | Model id (default `gemini-3.5-flash`) and a per-minute call cap (default 20) that protects the free tier. |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay **test** keys. Real Razorpay is used only when the key id starts with `rzp_test_`/`rzp_live_` and a secret is set. The browser gets the key id from the create-order API, so there is no `NEXT_PUBLIC_` Razorpay variable. |
 | `RAZORPAY_WEBHOOK_SECRET` | Must match the webhook secret in the Razorpay dashboard. With live keys and no secret, all webhooks are rejected. |
 | `AI_MODE` | Starting value of the AI switch: `live` = on at startup. Change it any time in *Dashboard → Settings*. |
-| Supabase variables | Not used yet — persistence arrives in Phase 3. |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | With all three, data is stored in Supabase Postgres and `/dashboard` needs a login. Without them: in-memory data, no login. |
+| `DEMO_VIEWER_PASSWORD` | Password of the shared read-only account behind the login page's *Try the demo* button (server only). |
+| `CRON_SECRET` | Protects the nightly demo reset (`vercel.json`) and `npm run db:seed`. |
 
 **Razorpay webhook setup** (only with real keys): in the Razorpay dashboard → *Settings → Webhooks*, add `<your public app URL>/api/webhooks/razorpay` with the events `payment.captured`, `payment.failed` and `payment_link.paid`. For local testing, expose port 3000 with a tunnel such as ngrok.
 
-> Data lives in server memory in Phase 1, so restarting the server resets it to the seed data.
+> Full Supabase + Vercel + Razorpay test-mode setup, step by step: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+### Storage, login and limits
+
+- **One storage interface, two implementations** (`src/server/repo/`): Supabase Postgres when its keys are set, an in-memory store otherwise (and in every unit test). A shared contract test suite proves both behave the same; `SUPABASE_CONTRACT_TEST=1` runs it against the real project.
+- **Atomic writes**: every multi-step change that must not half-happen — a payment outcome (order, payment row, stock, customer metrics, AI credit and the webhook event id), a recovery-link claim, a rate-limit token, the reset — is one Postgres function, so two Vercel instances handling the same Razorpay event cannot double count.
+- **Row level security** is on for every table with no policies; only the server's secret key can read or write. The browser never queries tables.
+- **Login**: Supabase Auth with cookie sessions. Roles come from a `profiles` table: `merchant` (the owner) or `viewer` (the shared demo account). Every dashboard API checks the role on the server; a viewer's write gets `403 READ_ONLY_DEMO`.
+- **Rate limits** per IP per minute, counted in Postgres so they hold across instances: AI routes 10, checkout 20, demo scenarios 5, login 10, other public POSTs 60. The Razorpay webhook is never limited. The Gemini free-tier budget uses the same counter.
+- **Nightly reset** at 03:00 IST (Vercel cron) puts the demo data back; login accounts are untouched.
 
 ---
 
@@ -160,6 +171,7 @@ Open `/demo` to run investor & judge demonstrations:
 
 ## 🛡 Security & Best Practices
 
-- Secret keys (`RAZORPAY_KEY_SECRET`, `GEMINI_API_KEY`) are kept exclusively server-side in API routes and never exposed to client bundles.
+- Secret keys (`RAZORPAY_KEY_SECRET`, `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DEMO_VIEWER_PASSWORD`, `CRON_SECRET`) are kept exclusively server-side and never exposed to client bundles.
+- The merchant dashboard and its APIs require a Supabase login; the read-only demo role is enforced by the server, not just the UI.
 - Webhook payloads are verified using HMAC SHA256 signature verification.
 - Zero-config demo fallback ensures the application runs immediately without requiring paid API credentials.
