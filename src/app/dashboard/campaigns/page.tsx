@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Target, Play, Pause, Sparkles, ArrowLeft, BrainCircuit, ShieldAlert, TrendingUp, Users, DollarSign } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
+import { useRole } from '@/lib/api/useRole';
 import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
 import { Campaign } from '@/types';
@@ -13,6 +14,7 @@ export default function CampaignsDashboardPage() {
   const { data: campaigns = [], error, mutate } = useApi<Campaign[]>('/api/campaigns');
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const { isViewer } = useRole();
 
   const handleToggleStatus = async (id: string, currentStatus: Campaign['status']) => {
     const nextStatus = currentStatus === 'active' ? 'paused' : 'active';
@@ -214,7 +216,8 @@ export default function CampaignsDashboardPage() {
 
                 <button
                   onClick={() => handleToggleStatus(cmp.id, cmp.status)}
-                  disabled={pendingId === cmp.id}
+                  disabled={pendingId === cmp.id || isViewer}
+                  title={isViewer ? 'Read-only demo' : undefined}
                   className={`px-3.5 py-1.5 rounded-xl font-bold transition-colors flex items-center gap-1.5 shadow-xs ${
                     cmp.status === 'active'
                       ? 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200'

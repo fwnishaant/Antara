@@ -23,14 +23,20 @@ export const auth = {
     // getUser() re-checks the token with Supabase; getSession() would trust the cookie as-is.
     const { data, error } = await sessionClient().auth.getUser();
     if (error || !data.user) return null;
-    const { data: profile } = await adminClient()
-      .from('profiles')
-      .select('role')
-      .eq('user_id', data.user.id)
-      .maybeSingle();
-    return profile?.role === 'merchant' ? 'merchant' : 'viewer';
+    return roleForUser(data.user.id);
   },
 };
+
+/** The user's dashboard role from the profiles table; no row means 'viewer' (least privilege). */
+export async function roleForUser(userId: string): Promise<Role> {
+  const { data: profile } = await adminClient().from('profiles').select('role').eq('user_id', userId).maybeSingle();
+  return profile?.role === 'merchant' ? 'merchant' : 'viewer';
+}
+
+/** Throws 404 AUTH_DISABLED for login routes when Supabase is not configured. */
+export function assertAuthEnabled(): void {
+  if (!isAuthEnabled()) throw new HttpError(404, 'AUTH_DISABLED', 'Login is off: Supabase is not configured');
+}
 
 /** Throws 401 when signed out and 403 when a viewer tries a merchant action. Returns the role. */
 export async function requireRole(min: Role): Promise<Role> {

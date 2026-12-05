@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Terminal, Play, AlertTriangle, RotateCcw, Sparkles, CheckCircle2, LayoutDashboard, ArrowRight } from 'lucide-react';
 import { runDemoScenario, resetDemoData } from '@/lib/demo/client';
+import { useRole } from '@/lib/api/useRole';
 import { Navbar } from '@/components/layout/Navbar';
 
 export default function DemoControlPanelPage() {
@@ -12,6 +13,8 @@ export default function DemoControlPanelPage() {
     'System operating mode: AI Demo Mode (Zero-config deterministic fallback + Razorpay Test Mode)',
   ]);
   const [isRunning, setIsRunning] = useState(false);
+  const { role, authEnabled, loading } = useRole();
+  const canReset = !loading && (role === 'merchant' || !authEnabled);
 
   const addLog = (msg: string) => {
     setLogs((prev) => [`[${new Date().toLocaleTimeString('en-IN')}] ${msg}`, ...prev]);
@@ -135,6 +138,7 @@ export default function DemoControlPanelPage() {
             </button>
           </div>
 
+          {canReset && (
           <div className="p-6 rounded-2xl bg-white border border-zinc-200/80 shadow-subtle flex flex-col justify-between space-y-4">
             <div>
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-600 bg-zinc-100 px-2.5 py-0.5 rounded">
@@ -157,6 +161,7 @@ export default function DemoControlPanelPage() {
               Reset All Seed Data
             </button>
           </div>
+          )}
         </div>
 
         {/* Live Execution Terminal Log */}

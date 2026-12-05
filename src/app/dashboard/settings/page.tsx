@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Settings, ShieldCheck, Sliders, Key, CreditCard, Sparkles, RefreshCw } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
+import { useRole } from '@/lib/api/useRole';
 import { LoadError } from '@/components/common/LoadError';
 import { SystemSettings } from '@/types';
 
@@ -11,6 +12,7 @@ export default function SettingsDashboardPage() {
   const { data: settings, error, mutate } = useApi<SystemSettings>('/api/settings');
   const [savedMsg, setSavedMsg] = useState('');
   const [saving, setSaving] = useState(false);
+  const { isViewer } = useRole();
 
   const saveSettings = async (updates: Partial<SystemSettings>, successMsg: string) => {
     setSaving(true);
@@ -83,7 +85,8 @@ export default function SettingsDashboardPage() {
 
           <button
             onClick={handleToggleMode}
-            disabled={!settings || saving}
+            disabled={!settings || saving || isViewer}
+            title={isViewer ? 'Read-only demo' : undefined}
             className={`px-4 py-2 rounded-xl text-xs font-bold font-mono transition-all flex items-center gap-2 ${
               settings?.aiMode === 'demo'
                 ? 'bg-amber-500 text-white shadow-xs'

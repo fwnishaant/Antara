@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Package, Plus, Search, Filter, Edit, Trash2, CheckCircle2, Sparkles } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
+import { useRole } from '@/lib/api/useRole';
 import { LoadError } from '@/components/common/LoadError';
 import { formatINR } from '@/lib/utils';
 import { Product } from '@/types';
@@ -22,6 +23,7 @@ export default function ProductsDashboardPage() {
   const [newProductDesc, setNewProductDesc] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
+  const { isViewer } = useRole();
   const [formError, setFormError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
 
@@ -96,7 +98,9 @@ export default function ProductsDashboardPage() {
 
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-sm transition-all self-start md:self-auto"
+          disabled={isViewer}
+          title={isViewer ? 'Read-only demo' : undefined}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-sm transition-all self-start md:self-auto disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Plus className="w-4 h-4" />
           Add New Product
@@ -183,8 +187,9 @@ export default function ProductsDashboardPage() {
               </span>
               <button
                 onClick={() => handleDeleteProduct(product.id)}
-                className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                title="Delete Product"
+                disabled={isViewer}
+                className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                title={isViewer ? 'Read-only demo' : 'Delete Product'}
               >
                 <Trash2 className="w-4 h-4" />
               </button>
