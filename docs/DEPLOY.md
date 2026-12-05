@@ -1,0 +1,109 @@
+# Deploying ANTARA (Supabase + Vercel, free tiers)
+
+This guide takes the app from a fresh clone to a public URL with a real database, a protected
+dashboard, a read-only demo login, and real Razorpay **test** checkout. Every service used here
+has a free tier; no card is needed.
+
+> Without any of this, `npm run dev` still works: no keys means in-memory data, no login, and the
+> built-in payment simulator.
+
+## 1. Supabase (database + login)
+
+1. Create a project at [supabase.com](https://supabase.com) (sign in with GitHub). Pick the
+   region closest to your users. When asked, keep **Enable Data API** on, leave
+   **Grant API access to new tables automatically** off, and turn **Enable RLS on new tables** on.
+2. **Create the tables**: open *SQL Editor → New query*, paste the whole of
+   `supabase/migrations/20261205000000_phase3_schema.sql`, click **Run**, and confirm the warning
+   about destructive operations. Expect "Success. No rows returned".
+3. **Keys**: *Project Settings → Data API* (Project URL) and *Project Settings → API Keys*
+   (publishable key `sb_publishable_…`, secret key `sb_secret_…`). Put them in `.env.local`:
+
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://<project-id>.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
+   SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
+   ```
+
+   The secret key bypasses row level security: keep it in `.env.local` and Vercel only.
+
+## 2. Secrets the app generates for itself
+
+```
+node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"
+```
+
+Run it twice and put the results in `.env.local`:
+
+```
+DEMO_VIEWER_PASSWORD=<first value>    # password of the shared read-only demo account
+CRON_SECRET=<second value>            # protects the nightly reset
+```
+
+## 3. Accounts
+
+1. **Your merchant login**: Supabase → *Authentication → Users → Add user → Create new user*,
+   your email and a strong password, **Auto Confirm User** on.
+2. In the project folder:
+
+   ```
+   npm run auth:setup                                  # creates the demo viewer account
+   npm run auth:setup -- --merchant you@example.com    # makes your user the merchant
+   ```
+
+   Both print a line starting with `ok:`.
+
+## 4. First data load
+
+Start the app (`npm run dev`) and, in a second terminal, run `npm run db:seed`. It calls the
+app's own reset route with `CRON_SECRET` and fills the database with the demo seed data.
+`/api/health` should now report `"storage": "supabase"`.
+
+## 5. Vercel
+
+1. Sign in at [vercel.com](https://vercel.com) with GitHub, **Add New → Project**, import the
+   repository. Framework: Next.js (detected).
+2. **Environment Variables** — add each of these (values from `.env.local`):
+
+   | Name | Notes |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | publishable key |
+   | `SUPABASE_SERVICE_ROLE_KEY` | secret key — server only |
+   | `DEMO_VIEWER_PASSWORD` | |
+   | `CRON_SECRET` | Vercel sends it to the cron route automatically |
+   | `GEMINI_API_KEY` | optional — live AI |
+   | `AI_MODE` | `live` to start with AI on |
+   | `NEXT_PUBLIC_APP_URL` | your Vercel URL, e.g. `https://antara.vercel.app` |
+   | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay **test** keys (step 6) |
+   | `RAZORPAY_WEBHOOK_SECRET` | step 6 |
+
+3. **Deploy**. Then reseed against the live URL once: `npm run db:seed -- https://<your-app>.vercel.app`.
+4. The nightly reset is configured in `vercel.json` (`30 21 * * *` UTC = 03:00 IST). Vercel's
+   free plan runs cron jobs once a day.
+
+## 6. Razorpay test mode (real checkout popup)
+
+1. [dashboard.razorpay.com](https://dashboard.razorpay.com) → switch to **Test Mode** →
+   *Account & Settings → API Keys → Generate Test Key*. Copy the key id (`rzp_test_…`) and secret
+   into Vercel.
+2. *Account & Settings → Webhooks → Add New Webhook*:
+   - URL: `https://<your-app>.vercel.app/api/webhooks/razorpay`
+   - Secret: any long random string — put the same value in Vercel as `RAZORPAY_WEBHOOK_SECRET`
+   - Events: `payment.captured`, `payment.failed`, `payment_link.paid`
+3. Redeploy (Vercel → Deployments → ⋯ → Redeploy) so the new variables apply.
+
+With test keys the storefront opens the real Razorpay test checkout (use Razorpay's test cards
+or UPI ids). The `/demo` scenarios keep working: their orders use the built-in simulator and are
+tagged **Simulated** on the dashboard. Never use `rzp_live_` keys for this demo — demo tools are
+switched off next to real-money keys.
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| Every page errors, health 500, logs say `Could not find the table` | Step 1.2 (migration) was not run on this project. |
+| `/dashboard` keeps sending you to `/login` after signing in | Cookies blocked, or `NEXT_PUBLIC_SUPABASE_ANON_KEY` does not match the project. |
+| "The demo account is not set up yet" | Run `npm run auth:setup` with `DEMO_VIEWER_PASSWORD` set, and set the same value in Vercel. |
+| Signed in but every change says "read-only demo" | Your user has no merchant role: `npm run auth:setup -- --merchant <your email>`. |
+| `npm run db:seed` prints HTTP 401 | `CRON_SECRET` in `.env.local` differs from the deployment's. |
+| Webhooks rejected | `RAZORPAY_WEBHOOK_SECRET` differs from the one in the Razorpay dashboard. |
