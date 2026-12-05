@@ -69,6 +69,30 @@ describe('recovery scenario', () => {
   });
 });
 
+describe('scenarios with Razorpay test keys', () => {
+  it('still run on the simulator, never calling Razorpay, and tag their orders simulated', async () => {
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
+    vi.stubEnv('RAZORPAY_KEY_SECRET', 'test_secret');
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const before = new Set((await repo.getOrders()).map((o) => o.id));
+    await DemoScenarioRunner.runGrowthDemo();
+    await DemoScenarioRunner.runRecoveryDemo();
+    const created = (await repo.getOrders()).filter((o) => !before.has(o.id));
+    expect(created.length).toBeGreaterThanOrEqual(2);
+    for (const o of created) expect(o.simulated).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('are blocked with real-money (rzp_live_) keys', async () => {
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_live_abc123');
+    vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
+    const res = await runDemo(post({ scenario: 'growth' }));
+    expect(res.status).toBe(403);
+  });
+});
+
 describe('POST /api/demo/run', () => {
   it('returns the steps of the requested scenario', async () => {
     const res = await runDemo(post({ scenario: 'recovery' }));
@@ -85,8 +109,8 @@ describe('POST /api/demo/run', () => {
     expect((await runDemo(post({ scenario: 'growth' }))).status).toBe(403);
   });
 
-  it.each(['growth', 'recovery'])('is forbidden with live Razorpay keys and creates nothing (%s)', async (scenario) => {
-    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
+  it.each(['growth', 'recovery'])('is forbidden with real-money Razorpay keys and creates nothing (%s)', async (scenario) => {
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_live_abc123');
     vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
@@ -109,8 +133,8 @@ describe('POST /api/demo/reset', () => {
     expect((await resetDemo()).status).toBe(200);
   });
 
-  it('is forbidden with live Razorpay keys and keeps real orders', async () => {
-    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
+  it('is forbidden with real-money Razorpay keys and keeps real orders', async () => {
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_live_abc123');
     vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
     const live = await repo.createOrder({
       customerId: 'cust_live',

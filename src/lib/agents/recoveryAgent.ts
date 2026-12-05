@@ -56,7 +56,7 @@ export class RecoveryAgent {
     customerId: string,
     cartValue: number,
     failureReason = 'Payment gateway timeout / bank auth failure',
-    opts: { orderId?: string; timeoutMs?: number; maxAttempts?: number; deadlineAt?: number } = {}
+    opts: { orderId?: string; timeoutMs?: number; maxAttempts?: number; deadlineAt?: number; simulated?: boolean } = {}
   ): Promise<RecoveryAgentResult> {
     const customer = await repo.getCustomerById(customerId);
 
@@ -69,6 +69,7 @@ export class RecoveryAgent {
       description: `Complete your order${customer ? `, ${customer.name}` : ''}`,
       referenceId,
       notes: opts.orderId ? { orderId: opts.orderId } : undefined,
+      simulated: opts.simulated,
     });
     const linkData = linkTool.data;
 

@@ -66,6 +66,21 @@ export class RazorpayService {
     return looksReal && !!secret ? 'live' : 'demo';
   }
 
+  /** Real-money keys (rzp_live_). Demo tools are never allowed next to them. Test keys (rzp_test_) are fine. */
+  public static isRealMoney(): boolean {
+    return this.getMode() === 'live' && !!process.env.RAZORPAY_KEY_ID?.startsWith('rzp_live_');
+  }
+
+  /** The simulator's secret: only for orders the simulator created, and never next to real-money keys. */
+  private static getSimulatorSecret(): string {
+    // No keys and demo off: payments simply are not configured (same answer as before Phase 3).
+    if (!isDemoEnabled() && this.getMode() === 'demo') throw paymentsNotConfigured();
+    if (!isDemoEnabled() || this.isRealMoney()) {
+      throw new HttpError(403, 'SIMULATOR_DISABLED', 'The payment simulator is disabled on this deployment');
+    }
+    return DEMO_KEY_SECRET;
+  }
+
   public static getPublicKeyId(): string {
     return this.getMode() === 'live' ? (process.env.RAZORPAY_KEY_ID as string) : DEMO_KEY_ID;
   }
@@ -114,11 +129,13 @@ export class RazorpayService {
   public static async createOrder(
     amountRupees: number,
     receipt: string,
-    notes: Record<string, string> = {}
+    notes: Record<string, string> = {},
+    opts: { simulated?: boolean } = {}
   ): Promise<RazorpayOrderResponse> {
     const amountPaise = Math.round(amountRupees * 100);
+    if (opts.simulated) this.getSimulatorSecret(); // throws when the simulator is not allowed
 
-    if (this.getMode() === 'live') {
+    if (this.getMode() === 'live' && !opts.simulated) {
       const order = await this.postToRazorpay<Omit<RazorpayOrderResponse, 'mode'>>('/orders', {
         amount: amountPaise,
         currency: 'INR',
@@ -144,8 +161,9 @@ export class RazorpayService {
     };
   }
 
-  public static async createPaymentLink(input: CreatePaymentLinkInput): Promise<RazorpayPaymentLinkResponse> {
-    if (this.getMode() === 'live') {
+  public static async createPaymentLink(input: CreatePaymentLinkInput & { simulated?: boolean }): Promise<RazorpayPaymentLinkResponse> {
+    if (input.simulated) this.getSimulatorSecret();
+    if (this.getMode() === 'live' && !input.simulated) {
       const link = await this.postToRazorpay<{ id: string; short_url: string; status: RazorpayPaymentLinkResponse['status']; customer: RazorpayPaymentLinkResponse['customer'] }>(
         '/payment_links',
         {
@@ -186,7 +204,7 @@ export class RazorpayService {
    * cannot be charged twice. Best effort: failures are logged, never thrown.
    */
   public static async cancelPaymentLink(paymentLinkId: string): Promise<void> {
-    if (this.getMode() !== 'live') return;
+    if (this.getMode() !== 'live' || paymentLinkId.startsWith('plink_demo_')) return;
     try {
       await this.postToRazorpay(`/payment_links/${encodeURIComponent(paymentLinkId)}/cancel`, {});
     } catch (err) {
@@ -195,8 +213,9 @@ export class RazorpayService {
   }
 
   /** Checks Razorpay's checkout signature: HMAC_SHA256(order_id|payment_id, key_secret). Never skipped. */
-  public static verifySignature(orderId: string, paymentId: string, signature: string): boolean {
-    const expected = crypto.createHmac('sha256', this.getKeySecret()).update(`${orderId}|${paymentId}`).digest('hex');
+  public static verifySignature(orderId: string, paymentId: string, signature: string, opts: { simulated?: boolean } = {}): boolean {
+    const secret = opts.simulated ? this.getSimulatorSecret() : this.getKeySecret();
+    const expected = crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
     return safeEqualHex(expected, signature);
   }
 
@@ -209,13 +228,10 @@ export class RazorpayService {
   }
 
   /**
-   * Demo mode only: produces the signature Razorpay would have produced, so the simulated
-   * checkout goes through exactly the same verification code as a real one.
+   * Simulator only: produces the signature Razorpay would have produced for a simulated order,
+   * so it goes through exactly the same verification code as a real one.
    */
   public static signForSimulation(orderId: string, paymentId: string): string {
-    if (this.getMode() === 'live') {
-      throw new HttpError(403, 'SIMULATOR_DISABLED', 'The payment simulator is disabled when live Razorpay keys are configured');
-    }
-    return crypto.createHmac('sha256', this.getKeySecret()).update(`${orderId}|${paymentId}`).digest('hex');
+    return crypto.createHmac('sha256', this.getSimulatorSecret()).update(`${orderId}|${paymentId}`).digest('hex');
   }
 }

@@ -13,12 +13,13 @@ export function assertDemoEnabled(): void {
 
 /**
  * Guard for every tool that fabricates payments or rewrites data (payment simulator, demo
- * scenarios, demo reset): demo must be enabled AND no live Razorpay keys may be configured,
- * so real Razorpay objects and real orders are never touched by demo tooling.
+ * scenarios, demo reset): demo must be enabled AND no real-money (rzp_live_) keys may be
+ * configured. Razorpay TEST keys are fine: simulated orders are tagged `simulated` and the
+ * simulator refuses to touch any order it did not create.
  */
 export function assertSimulatorAvailable(): void {
   assertDemoEnabled();
-  if (RazorpayService.getMode() === 'live') {
-    throw new HttpError(403, 'SIMULATOR_DISABLED', 'Demo tools are disabled when live Razorpay keys are configured');
+  if (RazorpayService.isRealMoney()) {
+    throw new HttpError(403, 'SIMULATOR_DISABLED', 'Demo tools are disabled when real-money Razorpay keys are configured');
   }
 }

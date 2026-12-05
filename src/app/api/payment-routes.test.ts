@@ -110,15 +110,49 @@ describe('POST /api/payments/verify', () => {
 });
 
 describe('POST /api/payments/simulate', () => {
-  it('is forbidden when live keys are configured', async () => {
+  it('is forbidden when real-money (rzp_live_) keys are configured', async () => {
     const { razorpayOrderId } = await newCheckout();
     const ordersBefore = (await repo.getOrders()).length;
-    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_live_abc123');
     vi.stubEnv('RAZORPAY_KEY_SECRET', 'live_secret');
     const res = await simulate(post({ outcome: 'success', razorpayOrderId }));
     expect(res.status).toBe(403);
     expect((await json(res)).error!.code).toBe('SIMULATOR_DISABLED');
     expect((await repo.getOrders()).length).toBe(ordersBefore);
+  });
+
+  it('refuses a real (non-simulated) Razorpay test order', async () => {
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
+    vi.stubEnv('RAZORPAY_KEY_SECRET', 'test_secret');
+    const order = await repo.createOrder({
+      customerId: 'guest', customerName: 'Real Shopper', items: [], totalAmount: 500, baseAmount: 500,
+      aiInfluencedAmount: 0, status: 'pending', paymentMethod: 'Razorpay UPI', isAiAttributed: false,
+      razorpayOrderId: 'order_realtest123',
+    });
+    const res = await simulate(post({ outcome: 'success', razorpayOrderId: order.razorpayOrderId }));
+    expect(res.status).toBe(403);
+    expect((await json(res)).error!.code).toBe('NOT_SIMULATED');
+    const fail = await simulate(post({ outcome: 'failure', razorpayOrderId: order.razorpayOrderId }));
+    expect(fail.status).toBe(403);
+    expect((await repo.getOrderById(order.id))!.status).toBe('pending');
+  });
+
+  it('with test keys, a simulated order is signed by the simulator and verified', async () => {
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_abc123');
+    vi.stubEnv('RAZORPAY_KEY_SECRET', 'test_secret');
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const { createCheckout } = await import('@/server/payments');
+    const checkout = await createCheckout({ lines: [{ productId: 'prod_1', quantity: 1 }], customer: shopper, simulated: true });
+    expect(checkout.mode).toBe('demo');
+    const sim = (await json(await simulate(post({ outcome: 'success', razorpayOrderId: checkout.razorpayOrderId })))).data;
+    const res = await verify(post(sim));
+    expect(res.status).toBe(200);
+    const order = (await repo.getOrderById(checkout.orderId))!;
+    expect(order).toMatchObject({ status: 'completed', simulated: true });
+    expect((await paymentsFor(checkout.razorpayOrderId))[0].simulated).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it('is forbidden when demo mode is disabled', async () => {
