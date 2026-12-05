@@ -39,6 +39,11 @@ describe('Supabase migration', () => {
     }
   });
 
+  it('reset_demo does not restart identity sequences (service_role does not own them)', () => {
+    const reset = sql.slice(sql.indexOf('create or replace function public.reset_demo('));
+    expect(reset.slice(0, reset.indexOf('$$;'))).not.toContain('restart identity');
+  });
+
   it('pins search_path on every function', () => {
     const fns = sql.split('create or replace function').slice(1);
     for (const body of fns) expect(body.slice(0, body.indexOf('$$'))).toContain('set search_path = public');
