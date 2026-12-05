@@ -12,6 +12,16 @@ export function isAuthEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY && env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
+/**
+ * enabled: full Supabase config. disabled: no Supabase at all (local in-memory demo, no login).
+ * misconfigured: the real database is in use but a login key is missing — nobody gets in
+ * (fail closed), so a typo in deployment settings can never open the dashboard to the world.
+ */
+export function authState(env: NodeJS.ProcessEnv = process.env): 'enabled' | 'disabled' | 'misconfigured' {
+  if (isAuthEnabled(env)) return 'enabled';
+  return env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY ? 'misconfigured' : 'disabled';
+}
+
 export const auth = {
   /**
    * The signed-in visitor's role, or null when signed out.
@@ -19,7 +29,9 @@ export const auth = {
    * Signed in without a profiles row → 'viewer' (least privilege).
    */
   async currentRole(): Promise<Role | null> {
-    if (!isAuthEnabled()) return 'merchant';
+    const state = authState();
+    if (state === 'disabled') return 'merchant';
+    if (state === 'misconfigured') return null;
     // getUser() re-checks the token with Supabase; getSession() would trust the cookie as-is.
     const { data, error } = await sessionClient().auth.getUser();
     if (error || !data.user) return null;
@@ -35,7 +47,11 @@ export async function roleForUser(userId: string): Promise<Role> {
 
 /** Throws 404 AUTH_DISABLED for login routes when Supabase is not configured. */
 export function assertAuthEnabled(): void {
-  if (!isAuthEnabled()) throw new HttpError(404, 'AUTH_DISABLED', 'Login is off: Supabase is not configured');
+  const state = authState();
+  if (state === 'misconfigured') {
+    throw new HttpError(503, 'AUTH_MISCONFIGURED', 'Login is not available: the Supabase publishable key is missing');
+  }
+  if (state === 'disabled') throw new HttpError(404, 'AUTH_DISABLED', 'Login is off: Supabase is not configured');
 }
 
 /** Throws 401 when signed out and 403 when a viewer tries a merchant action. Returns the role. */

@@ -338,3 +338,53 @@ describe('atomic lifecycle across server instances', () => {
     expect(create).not.toHaveBeenCalled();
   });
 });
+
+describe('final review fixes: money safety', () => {
+  it('waits for the recovery-link cancellation before answering (serverless may freeze afterwards)', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_fail_first' });
+    expect((await repo.getOrderById(orderId))!.paymentLinkId).toBeTruthy();
+    let cancelled = false;
+    vi.spyOn(RazorpayService, 'cancelPaymentLink').mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      cancelled = true;
+    });
+    await finalizeCapturedPayment({ razorpayOrderId, razorpayPaymentId: 'pay_retry_paid' });
+    expect(cancelled).toBe(true);
+  });
+
+  it('a capture landing between the paid-check and saving the link leaves no payable link', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    const cancel = vi.spyOn(RazorpayService, 'cancelPaymentLink').mockResolvedValue();
+    const original = repo.updateOrder.bind(repo);
+    vi.spyOn(repo, 'updateOrder').mockImplementation(async (id, updates) => {
+      if (updates.recoveryStatus === 'done') {
+        // The shopper's retry is captured by another server at exactly this moment.
+        await original(id, { status: 'completed', razorpayPaymentId: 'pay_race' });
+      }
+      return original(id, updates);
+    });
+    await expect(handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_race_fail' })).rejects.toMatchObject({
+      code: 'ALREADY_PAID',
+    });
+    const order = (await repo.getOrderById(orderId))!;
+    expect(order.status).toBe('completed');
+    expect(order.recovery).toBeUndefined();
+    expect(order.paymentLinkId).toBeUndefined();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('a paid recovery link whose id was never saved is matched by its reference id (the order id)', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_lost' });
+    // Simulate the crash: the link exists at Razorpay but the order never stored its id.
+    await repo.updateOrder(orderId, { paymentLinkId: undefined, recovery: undefined, recoveryStatus: undefined });
+    const res = await handlePaymentLinkPaid({
+      paymentLinkId: 'plink_orphan_123',
+      razorpayPaymentId: 'pay_orphan_paid',
+      referenceId: orderId,
+    });
+    expect(res.alreadyProcessed).toBe(false);
+    expect(res.order).toMatchObject({ id: orderId, status: 'recovered', paymentLinkId: 'plink_orphan_123' });
+  });
+});

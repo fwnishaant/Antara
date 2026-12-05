@@ -45,3 +45,13 @@ describe('auth configuration', () => {
     await expect(auth.currentRole()).resolves.toBe('merchant');
   });
 });
+
+describe('fail closed on a half-configured deployment', () => {
+  it('nobody is let in when the database is Supabase but the publishable key is missing', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_test');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    await expect(auth.currentRole()).resolves.toBeNull();
+    await expect(requireRole('viewer')).rejects.toMatchObject({ status: 401 });
+  });
+});
