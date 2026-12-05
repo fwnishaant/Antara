@@ -7,7 +7,9 @@ export class HttpError extends Error {
   constructor(
     public readonly status: number,
     public readonly code: string,
-    message: string
+    message: string,
+    /** Extra response headers, e.g. Retry-After on a 429. */
+    public readonly headers: Record<string, string> = {}
   ) {
     super(message);
     this.name = 'HttpError';
@@ -18,8 +20,8 @@ export function ok<T>(data: T, status = 200): NextResponse {
   return NextResponse.json({ data }, { status });
 }
 
-export function fail(status: number, code: string, message: string): NextResponse {
-  return NextResponse.json({ error: { code, message } }, { status });
+export function fail(status: number, code: string, message: string, headers: Record<string, string> = {}): NextResponse {
+  return NextResponse.json({ error: { code, message } }, { status, headers });
 }
 
 /** Reads the request body as JSON and validates it; throws HttpError(400) on bad input. */
@@ -42,7 +44,7 @@ export async function parseJson<T>(req: Request, schema: z.ZodType<T, z.ZodTypeD
 
 /** Converts a thrown error into a safe HTTP response, or null if it is not a known API error. */
 function toKnownErrorResponse(err: unknown): NextResponse | null {
-  if (err instanceof HttpError) return fail(err.status, err.code, err.message);
+  if (err instanceof HttpError) return fail(err.status, err.code, err.message, err.headers);
   return null;
 }
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { repo } from '@/server/repo';
 import { ok, parseJson, route } from '@/server/http';
+import { enforceRateLimit } from '@/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,6 +35,7 @@ const ClientEventSchema = z
   .strict();
 
 export const POST = route(async (req: Request) => {
+  await enforceRateLimit(req, 'public');
   const input = await parseJson(req, ClientEventSchema);
   const event = await repo.recordEvent({
     type: input.type,

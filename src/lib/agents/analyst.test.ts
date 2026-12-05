@@ -46,6 +46,14 @@ describe('Analyst insights', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('concurrent insight requests share one Gemini call', async () => {
+    resetAnalystCache();
+    const fetchMock = stubGemini(answer);
+    const results = await Promise.all([1, 2, 3].map(() => AnalystAgent.analyzeMerchantPerformance()));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(new Set(results.map((r) => r.decision.aiLogId)).size).toBe(1);
+  });
+
   it('insights are cached until orders change', async () => {
     const fetchMock = stubGemini(answer);
     const first = await (await getInsights()).json();

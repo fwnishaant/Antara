@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { assertAuthEnabled, roleForUser } from '@/server/auth';
 import { HttpError, ok, parseJson, route } from '@/server/http';
 import { sessionClient } from '@/server/supabase-clients';
+import { enforceRateLimit } from '@/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,7 @@ const LoginSchema = z.object({
 
 /** Merchant sign-in. The session lives in httpOnly cookies set by @supabase/ssr. */
 export const POST = route(async (req: Request) => {
+  await enforceRateLimit(req, 'auth');
   assertAuthEnabled();
   const { email, password } = await parseJson(req, LoginSchema);
   const { data, error } = await sessionClient().auth.signInWithPassword({ email, password });

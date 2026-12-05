@@ -140,6 +140,16 @@ describe('runDecision', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('a retry takes a second budget token', async () => {
+    vi.stubEnv('GEMINI_MAX_CALLS_PER_MINUTE', '1');
+    const fetchMock = stubGemini({ status: 503 }, { n: 5 });
+    const d = await runDecision(opts);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(d.source).toBe('rules');
+    expect(d.fallbackReason).toBe('budget_exceeded');
+    expect(d.attempts).toBe(1);
+  });
+
   it('logs exactly one entry per decision, retrievable by aiLogId', async () => {
     stubGemini({ status: 503 }, { n: 5 });
     const before = aiLogs().length;

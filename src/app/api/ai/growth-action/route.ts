@@ -3,6 +3,7 @@ import { GrowthAgent } from '@/lib/agents/growthAgent';
 import { repo } from '@/server/repo';
 import { HttpError, ok, parseJson, route } from '@/server/http';
 import type { CartItem } from '@/types';
+import { enforceRateLimit } from '@/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,7 @@ const GrowthRequestSchema = z.object({
 });
 
 export const POST = route(async (req: Request) => {
+  await enforceRateLimit(req, 'ai');
   const { customerId, lines } = await parseJson(req, GrowthRequestSchema);
 
   const catalog = new Map((await repo.getProducts()).map((p) => [p.id, p]));

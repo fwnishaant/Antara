@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { Product, type DecisionSource } from '@/types';
 import { formatINR } from '@/lib/utils';
-import { apiSend } from '@/lib/api/client';
+import { ApiError, apiSend } from '@/lib/api/client';
 import { ProductImage } from '@/components/common/ProductImage';
 
 /** The `data` of POST /api/ai/chat. */
@@ -99,13 +99,16 @@ export const AiShoppingAssistant: React.FC = () => {
           payload: orch.dataPayload,
         },
       ]);
-    } catch {
+    } catch (err) {
+      const limited = err instanceof ApiError && err.code === 'RATE_LIMITED';
       setMessages((prev) => [
         ...prev,
         {
           id: `ai_err_${Date.now()}`,
           sender: 'ai',
-          text: 'The assistant is unavailable right now — please try again.',
+          text: limited
+            ? "You're sending messages quickly — please wait a few seconds."
+            : 'The assistant is unavailable right now — please try again.',
           agentName: 'ANTARA Assistant',
         },
       ]);
