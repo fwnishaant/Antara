@@ -41,3 +41,11 @@ export async function requireRole(min: Role): Promise<Role> {
   }
   return role;
 }
+
+/** Wraps a route handler so the role check runs before anything else (including body parsing). */
+export function withRole<A extends unknown[], R>(min: Role, handler: (...args: A) => Promise<R>) {
+  return async (...args: A): Promise<R> => {
+    await requireRole(min);
+    return handler(...args);
+  };
+}
