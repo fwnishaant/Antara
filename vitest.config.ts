@@ -12,5 +12,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Unit tests always use the in-memory repo, even when .env.local has Supabase keys.
+    env: { ANTARA_STORAGE: 'memory' },
   },
 });
