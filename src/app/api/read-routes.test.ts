@@ -81,3 +81,16 @@ describe('GET /api/health storage and AI mode', () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe('GET /api/health auth state', () => {
+  it('reports auth as misconfigured when Supabase storage is on but login keys are incomplete', async () => {
+    const { vi } = await import('vitest');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_test');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    const { GET } = await import('@/app/api/health/route');
+    const body = await (await GET()).json();
+    expect(body.mode.auth).toBe('misconfigured');
+    vi.unstubAllEnvs();
+  });
+});

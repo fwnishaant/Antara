@@ -3,6 +3,7 @@ import { repo } from '@/server/repo';
 import { RazorpayService } from '@/lib/razorpay';
 import { isDemoEnabled } from '@/server/env';
 import { getAiStatus, hasGeminiKey } from '@/server/ai/mode';
+import { authState } from '@/server/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,7 @@ export async function GET() {
       llmConnected: hasGeminiKey(),
       supabaseConnected: repo.kind === 'supabase',
       storage: repo.kind,
+      auth: authState(),
     },
     store: {
       products: (await repo.getProducts()).length,

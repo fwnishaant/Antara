@@ -9,7 +9,9 @@ import { createServerClient } from '@supabase/ssr';
 export async function middleware(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !publishableKey || !process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.next();
+  const usesDatabase = !!url && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!usesDatabase) return NextResponse.next(); // local in-memory demo: no login
+  if (!publishableKey) return redirectToLogin(request); // half-configured: fail closed
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, publishableKey, {
@@ -25,13 +27,15 @@ export async function middleware(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getUser();
-  if (!data.user) {
-    const login = request.nextUrl.clone();
-    login.pathname = '/login';
-    login.search = `?next=${encodeURIComponent(request.nextUrl.pathname)}`;
-    return NextResponse.redirect(login);
-  }
+  if (!data.user) return redirectToLogin(request);
   return response;
+}
+
+function redirectToLogin(request: NextRequest) {
+  const login = request.nextUrl.clone();
+  login.pathname = '/login';
+  login.search = `?next=${encodeURIComponent(request.nextUrl.pathname)}`;
+  return NextResponse.redirect(login);
 }
 
 export const config = {

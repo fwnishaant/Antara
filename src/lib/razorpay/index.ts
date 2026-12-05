@@ -164,7 +164,10 @@ export class RazorpayService {
   public static async createPaymentLink(input: CreatePaymentLinkInput & { simulated?: boolean }): Promise<RazorpayPaymentLinkResponse> {
     if (input.simulated) this.getSimulatorSecret();
     if (this.getMode() === 'live' && !input.simulated) {
-      const link = await this.postToRazorpay<{ id: string; short_url: string; status: RazorpayPaymentLinkResponse['status']; customer: RazorpayPaymentLinkResponse['customer'] }>(
+      type LinkBody = { id: string; short_url: string; status: RazorpayPaymentLinkResponse['status']; customer: RazorpayPaymentLinkResponse['customer'] };
+      // Razorpay refuses a second link with the same reference id. If a server crashed after
+      // creating the link but before saving it, the retry finds and reuses that link instead.
+      const link = await this.postToRazorpay<LinkBody>(
         '/payment_links',
         {
           amount: Math.round(input.amountRupees * 100),
@@ -177,7 +180,11 @@ export class RazorpayService {
           reminder_enable: true,
           notes: input.notes ?? {},
         }
-      );
+      ).catch(async (err) => {
+        const existing = await this.findOpenPaymentLink(input.referenceId);
+        if (!existing) throw err;
+        return existing as LinkBody;
+      });
       return {
         id: link.id,
         short_url: link.short_url,
@@ -197,6 +204,20 @@ export class RazorpayService {
       customer: input.customer,
       mode: 'demo',
     };
+  }
+
+  /** An unpaid link Razorpay already has for this reference id, or null. Best effort, never throws. */
+  private static async findOpenPaymentLink(referenceId: string): Promise<{ id: string; short_url: string; status: RazorpayPaymentLinkResponse['status']; customer: RazorpayPaymentLinkResponse['customer'] } | null> {
+    try {
+      const res = await fetch(`${API_BASE}/payment_links?reference_id=${encodeURIComponent(referenceId)}`, {
+        headers: { Authorization: this.authHeader() },
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { payment_links?: Array<{ id: string; short_url: string; status: RazorpayPaymentLinkResponse['status']; customer: RazorpayPaymentLinkResponse['customer'] }> };
+      return body.payment_links?.find((l) => l.status === 'created') ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /**

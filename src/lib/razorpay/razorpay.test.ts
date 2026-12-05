@@ -247,3 +247,31 @@ describe('production guard', () => {
     expect(RazorpayService.verifySignature('o', 'p', RazorpayService.signForSimulation('o', 'p'))).toBe(true);
   });
 });
+
+describe('createPaymentLink after a crash', () => {
+  it('reuses the existing link when Razorpay already has one for this reference id', async () => {
+    liveEnv();
+    const fetchMock = vi.fn(async (url: unknown, init?: RequestInit) => {
+      const u = String(url);
+      if (u.endsWith('/payment_links') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ error: { description: 'reference_id already exists' } }), { status: 400 });
+      }
+      if (u.includes('/payment_links?reference_id=ord_crashed')) {
+        return new Response(
+          JSON.stringify({ payment_links: [{ id: 'plink_existing', short_url: 'https://rzp.io/i/x', status: 'created', customer: {} }] }),
+          { status: 200 }
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const link = await RazorpayService.createPaymentLink({
+      amountRupees: 500,
+      customer: { name: 'A' },
+      description: 'd',
+      referenceId: 'ord_crashed',
+    });
+    expect(link).toMatchObject({ id: 'plink_existing', short_url: 'https://rzp.io/i/x', mode: 'live' });
+    vi.unstubAllGlobals();
+  });
+});

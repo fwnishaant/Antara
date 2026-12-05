@@ -181,7 +181,8 @@ export async function finalizeCapturedPayment(input: {
   if (!result.applied) return { order: result.order, alreadyProcessed: true };
 
   // A retry succeeded after a failure: the recovery link must not be payable any more.
-  if (result.order.paymentLinkId) void RazorpayService.cancelPaymentLink(result.order.paymentLinkId);
+  // Awaited: on serverless the function may be frozen as soon as it answers.
+  if (result.order.paymentLinkId) await RazorpayService.cancelPaymentLink(result.order.paymentLinkId);
 
   return { order: result.order, alreadyProcessed: false };
 }
@@ -264,7 +265,7 @@ export async function handlePaymentFailed(input: {
     // payable recovery link on a paid order (it could charge them twice).
     const current = await repo.getOrderById(order.id);
     if (!current || isPaid(current)) {
-      void RazorpayService.cancelPaymentLink(agent.paymentLinkId);
+      await RazorpayService.cancelPaymentLink(agent.paymentLinkId);
       throw new HttpError(409, 'ALREADY_PAID', 'This order has already been paid');
     }
 
@@ -282,6 +283,13 @@ export async function handlePaymentFailed(input: {
       recoveryActionId: agent.actionId,
       recoveryStatus: 'done',
     });
+    // A capture may have landed between the check above and this write; it could not see the
+    // link to cancel it, so cancel it here and take the link off the paid order.
+    if (isPaid(updated)) {
+      await RazorpayService.cancelPaymentLink(recovery.paymentLinkId);
+      await repo.updateOrder(order.id, { paymentLinkId: undefined, recovery: undefined, recoveryActionId: undefined });
+      throw new HttpError(409, 'ALREADY_PAID', 'This order has already been paid');
+    }
     return { order: updated, recovery };
   } catch (err) {
     // Release the claim so the next webhook retry can try again straight away.
@@ -294,13 +302,18 @@ export async function handlePaymentLinkPaid(input: {
   paymentLinkId: string;
   razorpayPaymentId: string;
   webhookEventId?: string;
+  /** The link's reference id from Razorpay (our order id): finds the order if the link id was never saved. */
+  referenceId?: string;
 }): Promise<{ order: Order; alreadyProcessed: boolean }> {
-  const existing = await repo.getOrderByPaymentLinkId(input.paymentLinkId);
+  const existing =
+    (await repo.getOrderByPaymentLinkId(input.paymentLinkId)) ??
+    (input.referenceId ? await repo.getOrderById(input.referenceId) : undefined);
   if (!existing) throw orderNotFound();
   if (isPaid(existing)) return { order: existing, alreadyProcessed: true };
 
   const orderPatch: Partial<Order> = {
     status: 'recovered',
+    paymentLinkId: input.paymentLinkId,
     razorpayPaymentId: input.razorpayPaymentId,
     paymentMethod: 'Razorpay Payment Link',
     isAiAttributed: true,

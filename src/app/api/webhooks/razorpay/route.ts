@@ -20,7 +20,7 @@ const WebhookSchema = z.object({
   payload: z
     .object({
       payment: z.object({ entity: PaymentEntity }).optional(),
-      payment_link: z.object({ entity: z.object({ id: z.string() }) }).optional(),
+      payment_link: z.object({ entity: z.object({ id: z.string(), reference_id: z.string().nullish() }) }).optional(),
     })
     .passthrough(),
 });
@@ -57,7 +57,12 @@ async function handleEvent(event: z.infer<typeof WebhookSchema>, webhookEventId:
     case 'payment_link.paid': {
       const link = event.payload.payment_link?.entity;
       if (!link || !payment) return malformed();
-      await handlePaymentLinkPaid({ paymentLinkId: link.id, razorpayPaymentId: payment.id, webhookEventId });
+      await handlePaymentLinkPaid({
+        paymentLinkId: link.id,
+        razorpayPaymentId: payment.id,
+        webhookEventId,
+        referenceId: link.reference_id ?? undefined,
+      });
       return { handled: event.event };
     }
 

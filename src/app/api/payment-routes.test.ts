@@ -249,6 +249,21 @@ describe('POST /api/webhooks/razorpay', () => {
     expect((await repo.getOrderById(orderId))!.recoveryStatus).toBe('done');
   });
 
+  it('payment_link.paid for a link whose id was never saved is matched by reference_id', async () => {
+    const { orderId } = await newCheckout();
+    await repo.updateOrder(orderId, { status: 'failed' });
+    const body = JSON.stringify({
+      event: 'payment_link.paid',
+      payload: {
+        payment_link: { entity: { id: 'plink_orphan_wh', reference_id: orderId } },
+        payment: { entity: { id: 'pay_orphan_wh' } },
+      },
+    });
+    const res = await webhook(webhookRequest(body, { eventId: 'evt_orphan' }));
+    expect(res.status).toBe(200);
+    expect(await repo.getOrderById(orderId)).toMatchObject({ status: 'recovered', paymentLinkId: 'plink_orphan_wh' });
+  });
+
   it('handles payment.failed then payment_link.paid', async () => {
     const { orderId, razorpayOrderId } = await newCheckout();
     const failedBody = JSON.stringify({

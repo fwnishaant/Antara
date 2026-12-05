@@ -29,6 +29,7 @@ function LoginForm() {
     } catch (err) {
       if (err instanceof ApiError && err.code === 'RATE_LIMITED') setError('Too many attempts. Please wait a minute.');
       else if (err instanceof ApiError && err.code === 'AUTH_DISABLED') setError('Login is off on this deployment.');
+      else if (err instanceof ApiError && err.code === 'AUTH_MISCONFIGURED') setError('Login is not configured correctly on this deployment.');
       else if (err instanceof ApiError && err.code === 'DEMO_LOGIN_UNAVAILABLE') setError('The demo account is not set up yet.');
       else setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
       setBusy(null);
