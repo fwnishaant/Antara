@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Play, RotateCcw, AlertTriangle, ShieldCheck, Sparkles } from 'lucide-react';
 import { resetDemoData, runDemoScenario } from '@/lib/demo/client';
+import { useRole } from '@/lib/api/useRole';
 
 export const DemoBanner: React.FC = () => {
   const [isRunningDemo, setIsRunningDemo] = useState(false);
@@ -16,6 +17,10 @@ export const DemoBanner: React.FC = () => {
       setStatusMsg('');
     }, 4000);
   };
+
+  // Resetting wipes everyone's demo data, so only the merchant (or a local zero-keys run) may do it.
+  const { role, authEnabled, loading } = useRole();
+  const canReset = !loading && (role === 'merchant' || !authEnabled);
 
   const runScenario = async (scenario: 'growth' | 'recovery') => {
     setIsRunningDemo(true);
@@ -77,15 +82,17 @@ export const DemoBanner: React.FC = () => {
           Simulate Payment Failure
         </button>
 
-        <button
-          onClick={handleResetData}
-          disabled={isRunningDemo}
-          title="Reset Demo Data"
-          aria-label="Reset demo data"
-          className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200 transition-colors"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-        </button>
+        {canReset && (
+          <button
+            onClick={handleResetData}
+            disabled={isRunningDemo}
+            title="Reset Demo Data"
+            aria-label="Reset demo data"
+            className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200 transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        )}
 
         <Link
           href="/demo"
