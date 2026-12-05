@@ -61,3 +61,23 @@ describe('read routes', () => {
     expect(body.data.events).toHaveLength((await repo.getEvents()).length);
   });
 });
+
+describe('GET /api/health storage and AI mode', () => {
+  it('reports memory storage when Supabase is not in use', async () => {
+    const { GET } = await import('@/app/api/health/route');
+    const body = await (await GET()).json();
+    expect(body.mode.storage).toBe('memory');
+  });
+
+  it('reports the effective AI mode, not the AI_MODE env var', async () => {
+    const { vi } = await import('vitest');
+    vi.stubEnv('AI_MODE', 'live');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    await repo.resetDemoData();
+    const { GET } = await import('@/app/api/health/route');
+    const body = await (await GET()).json();
+    expect(body.mode.ai).toBe('off');
+    expect(body.mode.aiReason).toBe('no_key');
+    vi.unstubAllEnvs();
+  });
+});
