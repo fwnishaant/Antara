@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' src/lib/seed.ts",
-    "db:seed": "node --env-file=.env.local scripts/seed.mjs"
+    "db:seed": "node --env-file=.env.local scripts/seed.mjs",
+    "auth:setup": "node --env-file=.env.local scripts/setup-auth.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
