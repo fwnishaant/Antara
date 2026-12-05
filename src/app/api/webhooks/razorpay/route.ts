@@ -29,7 +29,7 @@ function malformed(): never {
   throw new HttpError(400, 'INVALID_PAYLOAD', 'Webhook payload is missing required fields');
 }
 
-async function handleEvent(event: z.infer<typeof WebhookSchema>) {
+async function handleEvent(event: z.infer<typeof WebhookSchema>, webhookEventId: string) {
   const payment = event.payload.payment?.entity;
 
   switch (event.event) {
@@ -39,6 +39,7 @@ async function handleEvent(event: z.infer<typeof WebhookSchema>) {
         razorpayOrderId: payment.order_id,
         razorpayPaymentId: payment.id,
         method: payment.method ?? undefined,
+        webhookEventId,
       });
       return { handled: event.event };
 
@@ -49,13 +50,14 @@ async function handleEvent(event: z.infer<typeof WebhookSchema>) {
         razorpayPaymentId: payment.id,
         errorCode: payment.error_code ?? undefined,
         errorDescription: payment.error_description ?? undefined,
+        webhookEventId,
       });
       return { handled: event.event };
 
     case 'payment_link.paid': {
       const link = event.payload.payment_link?.entity;
       if (!link || !payment) return malformed();
-      await handlePaymentLinkPaid({ paymentLinkId: link.id, razorpayPaymentId: payment.id });
+      await handlePaymentLinkPaid({ paymentLinkId: link.id, razorpayPaymentId: payment.id, webhookEventId });
       return { handled: event.event };
     }
 
@@ -87,14 +89,18 @@ export const POST = route(async (req: Request) => {
 
   const eventId =
     req.headers.get('x-razorpay-event-id') ?? `sha256_${crypto.createHash('sha256').update(rawBody).digest('hex')}`;
-  if (await repo.hasProcessedWebhookEvent(eventId)) return ok({ duplicate: true });
+  // A replayed failure still runs: if its recovery link was interrupted, the retry must finish it
+  // (the handler itself never records the failure twice).
+  if (parsed.data.event !== 'payment.failed' && (await repo.hasProcessedWebhookEvent(eventId))) return ok({ duplicate: true });
 
   let result: Record<string, unknown>;
   try {
-    result = await handleEvent(parsed.data);
+    result = await handleEvent(parsed.data, eventId);
   } catch (err) {
     if (err instanceof HttpError && err.code === 'ORDER_NOT_FOUND') result = { ignored: 'unknown_order' };
     else if (err instanceof HttpError && err.code === 'ALREADY_PAID') result = { ignored: 'already_paid' };
+    // Another server holds the recovery claim: ask Razorpay to retry later (not marked processed).
+    else if (err instanceof HttpError && err.code === 'RECOVERY_IN_PROGRESS') throw new HttpError(503, 'RETRY_LATER', 'Recovery is in progress; retry later');
     else throw err; // real failure: not marked processed, so Razorpay's retry can succeed later
   }
 

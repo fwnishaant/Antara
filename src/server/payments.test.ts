@@ -208,14 +208,16 @@ describe('handlePaymentFailed', () => {
     vi.unstubAllGlobals();
   });
 
-  it('returns the existing link on redelivery, including concurrent calls', async () => {
+  it('returns the existing link on redelivery; a concurrent call never makes a second link', async () => {
     const { razorpayOrderId } = await checkoutOne();
     const [a, b] = await Promise.all([
       handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_f2' }),
-      handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_f2' }),
+      handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_f2' }).catch((e) => e),
     ]);
+    // The loser either sees the finished link or is told to retry (the webhook route answers 503).
+    if (b instanceof HttpError) expect(b.code).toBe('RECOVERY_IN_PROGRESS');
+    else expect(b.recovery.paymentLinkId).toBe(a.recovery.paymentLinkId);
     const c = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_f2' });
-    expect(b.recovery.paymentLinkId).toBe(a.recovery.paymentLinkId);
     expect(c.recovery.paymentLinkId).toBe(a.recovery.paymentLinkId);
     expect((await repo.getActions()).filter((x) => x.metadata.paymentLinkId === a.recovery.paymentLinkId)).toHaveLength(1);
   });
@@ -260,5 +262,79 @@ describe('handlePaymentLinkPaid', () => {
 
   it('404s for an unknown payment link', async () => {
     await expect(handlePaymentLinkPaid({ paymentLinkId: 'plink_nope', razorpayPaymentId: 'p' })).rejects.toMatchObject({ status: 404, code: 'ORDER_NOT_FOUND' });
+  });
+});
+
+describe('atomic lifecycle across server instances', () => {
+  const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+
+  it('a duplicate captured webhook credits once and records the event', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    const customerId = (await repo.getOrderById(orderId))!.customerId;
+    const before = (await repo.getCustomerById(customerId))!.ordersCount;
+    const first = await finalizeCapturedPayment({ razorpayOrderId, razorpayPaymentId: 'pay_d', webhookEventId: 'evt_dup_cap' });
+    const second = await finalizeCapturedPayment({ razorpayOrderId, razorpayPaymentId: 'pay_d', webhookEventId: 'evt_dup_cap' });
+    expect(first.alreadyProcessed).toBe(false);
+    expect(second.alreadyProcessed).toBe(true);
+    expect(await repo.hasProcessedWebhookEvent('evt_dup_cap')).toBe(true);
+    expect((await paymentsFor(razorpayOrderId)).filter((p) => p.status === 'captured')).toHaveLength(1);
+    expect((await repo.getCustomerById(customerId))!.ordersCount).toBe(before + 1);
+  });
+
+  it("a captured payment adds to the bundle action's revenue across two orders", async () => {
+    const action = (await repo.getActions()).find((a) => a.agentId === 'growth-agent')!;
+    const before = action.attributedRevenue;
+    let expected = 0;
+    for (const id of ['a', 'b']) {
+      const { orderId, razorpayOrderId } = await checkoutOne();
+      const order = await repo.updateOrder(orderId, { isAiAttributed: true, aiInfluencedAmount: 500, aiActionId: action.id });
+      expected += order.aiInfluencedAmount;
+      await finalizeCapturedPayment({ razorpayOrderId, razorpayPaymentId: `pay_add_${id}` });
+    }
+    expect((await repo.getActionById(action.id))!.attributedRevenue).toBe(before + expected);
+  });
+
+  it('a retried failure webhook records one failed payment', async () => {
+    const { razorpayOrderId } = await checkoutOne();
+    const create = vi.spyOn(RazorpayService, 'createPaymentLink');
+    create.mockRejectedValueOnce(new Error('Razorpay 502'));
+    await expect(
+      handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_r', webhookEventId: 'evt_retry_fail' })
+    ).rejects.toThrow();
+    const res = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_r', webhookEventId: 'evt_retry_fail' });
+    expect(res.recovery.paymentLinkId).toMatch(/^plink_/);
+    expect((await paymentsFor(razorpayOrderId)).filter((p) => p.status === 'failed')).toHaveLength(1);
+  });
+
+  it('two simultaneous failure notifications create one link', async () => {
+    const { razorpayOrderId } = await checkoutOne();
+    const create = vi.spyOn(RazorpayService, 'createPaymentLink');
+    const [a, b] = await Promise.all([
+      handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_s', webhookEventId: 'evt_sim_a' }),
+      handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_s', webhookEventId: 'evt_sim_b' }).catch((e) => e),
+    ]);
+    expect(create).toHaveBeenCalledTimes(1);
+    const second = b instanceof HttpError ? b : null;
+    if (second) expect(second.code).toBe('RECOVERY_IN_PROGRESS');
+    else expect(b.recovery.paymentLinkId).toBe(a.recovery.paymentLinkId);
+  });
+
+  it('a crash after marking the order failed is healed by the next retry', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    await repo.updateOrder(orderId, { status: 'failed', recoveryStatus: 'pending', recoveryClaimedAt: minutesAgo(3) });
+    const res = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_heal' });
+    expect(res.recovery.paymentLinkId).toMatch(/^plink_/);
+    expect((await repo.getOrderById(orderId))!).toMatchObject({ recoveryStatus: 'done', paymentLinkId: res.recovery.paymentLinkId });
+  });
+
+  it('a fresh pending claim held by another instance is not duplicated', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    await repo.updateOrder(orderId, { status: 'failed', recoveryStatus: 'pending', recoveryClaimedAt: new Date().toISOString() });
+    const create = vi.spyOn(RazorpayService, 'createPaymentLink');
+    await expect(handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_busy' })).rejects.toMatchObject({
+      status: 409,
+      code: 'RECOVERY_IN_PROGRESS',
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 });
