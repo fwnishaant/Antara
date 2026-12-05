@@ -1,10 +1,16 @@
 import { DashboardSessionBar } from '@/components/layout/DashboardSessionBar';
+import { DashboardMobileNav, Sidebar } from '@/components/layout/Sidebar';
 
+/** Every dashboard page: navigation on the left (a link row on phones) and the session bar on top. */
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
-      <DashboardSessionBar />
-      {children}
-    </>
+    <div className="flex min-h-screen">
+      <Sidebar />
+      <div className="flex-1 min-w-0">
+        <DashboardSessionBar />
+        <DashboardMobileNav />
+        {children}
+      </div>
+    </div>
   );
 }
