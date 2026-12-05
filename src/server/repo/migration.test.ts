@@ -1,0 +1,46 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const sql = fs
+  .readFileSync(path.resolve(__dirname, '../../../supabase/migrations/20261205000000_phase3_schema.sql'), 'utf8')
+  .toLowerCase();
+
+const tables = Array.from(sql.matchAll(/create table (?:if not exists )?(?:public\.)?(\w+)/g)).map((m) => m[1]);
+
+describe('Supabase migration', () => {
+  it('creates every table the repo uses', () => {
+    for (const t of [
+      'products', 'customers', 'events', 'agents', 'agent_actions', 'orders', 'payments', 'campaigns',
+      'opportunities', 'segments', 'settings', 'ai_call_logs', 'processed_webhook_events', 'rate_limits', 'profiles',
+    ]) {
+      expect(tables).toContain(t);
+    }
+  });
+
+  it('turns on row level security for every table it creates', () => {
+    for (const t of tables) {
+      expect(sql).toContain(`alter table public.${t} enable row level security`);
+    }
+  });
+
+  it('keeps every function away from the browser keys', () => {
+    expect(sql).toContain('revoke execute on all functions in schema public from public, anon, authenticated');
+    expect(sql).toContain('revoke all on all tables in schema public from anon, authenticated');
+    expect(sql).toContain('grant execute on all functions in schema public to service_role');
+  });
+
+  it('defines every function the Supabase repo calls', () => {
+    for (const fn of [
+      'patch_doc', 'create_order', 'log_action', 'credit_action', 'apply_payment_transition',
+      'claim_recovery', 'take_token', 'analytics_totals', 'log_ai_call', 'reset_demo',
+    ]) {
+      expect(sql).toContain(`create or replace function public.${fn}(`);
+    }
+  });
+
+  it('pins search_path on every function', () => {
+    const fns = sql.split('create or replace function').slice(1);
+    for (const body of fns) expect(body.slice(0, body.indexOf('$$'))).toContain('set search_path = public');
+  });
+});
