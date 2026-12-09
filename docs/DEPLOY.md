@@ -15,6 +15,8 @@ has a free tier; no card is needed.
 2. **Create the tables**: open *SQL Editor → New query*, paste the whole of
    `supabase/migrations/20261205000000_phase3_schema.sql`, click **Run**, and confirm the warning
    about destructive operations. Expect "Success. No rows returned".
+   Then do the same with `supabase/migrations/20261210000000_phase4.sql` (Phase 4: experiment
+   report, live-stream index, recovery-claim fixes). It is safe to run again.
 3. **Keys**: *Project Settings → Data API* (Project URL) and *Project Settings → API Keys*
    (publishable key `sb_publishable_…`, secret key `sb_secret_…`). Put them in `.env.local`:
 
@@ -97,6 +99,22 @@ or UPI ids). The `/demo` scenarios keep working: their orders use the built-in s
 tagged **Simulated** on the dashboard. Never use `rzp_live_` keys for this demo — demo tools are
 switched off next to real-money keys.
 
+## 7. Abandoned-checkout sweep (GitHub Actions)
+
+Vercel's free plan runs cron jobs only once a day, so the 10-minute sweep runs from
+`.github/workflows/abandoned-sweep.yml`. In the GitHub repository:
+
+1. *Settings → Secrets and variables → Actions → New repository secret*:
+   - `APP_URL`: the deployed site, e.g. `https://antara.vercel.app` (no trailing slash)
+   - `CRON_SECRET`: the same value as `CRON_SECRET` in Vercel
+2. *Actions → Abandoned checkout sweep → Run workflow* once. The run's log should end with
+   `{"data":{"checked":…}}`. After that it runs about every 10 minutes (GitHub may start
+   scheduled runs a few minutes late, and pauses schedules in repositories with no activity for
+   60 days).
+
+Without the secrets the workflow skips itself; the merchant can still run the sweep from
+*Dashboard → Orders → Run abandoned-checkout sweep*.
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |
@@ -107,3 +125,6 @@ switched off next to real-money keys.
 | Signed in but every change says "read-only demo" | Your user has no merchant role: `npm run auth:setup -- --merchant <your email>`. |
 | `npm run db:seed` prints HTTP 401 | `CRON_SECRET` in `.env.local` differs from the deployment's. |
 | Webhooks rejected | `RAZORPAY_WEBHOOK_SECRET` differs from the one in the Razorpay dashboard. |
+| Experiment page errors, logs say `experiment_totals` not found | The Phase 4 migration (step 1.2) was not run. |
+| Sweep workflow fails with HTTP 401 | The GitHub `CRON_SECRET` differs from Vercel's. |
+| Dashboard shows "Reconnecting…" all the time | A proxy is buffering `/api/stream`; pages still refresh every 4 s. |

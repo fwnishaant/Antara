@@ -161,6 +161,40 @@ Server-only modules (data store, agents, AI provider, Razorpay service, `src/ser
 
 ---
 
+## 🧪 Measured AI Impact, Abandoned Checkouts, Live Dashboard (Phase 4)
+
+**Holdout experiment.** Every shopper session is put in a group by a hash of its session id:
+by default 80% *treatment* (sees AI) and 20% *holdout* (never sees AI: no bundles, intent
+summaries, cart suggestions, assistant or recovery links). The server enforces it: AI routes
+answer a holdout session with `{ arm: 'holdout' }` instead of calling the model, and a failed or
+abandoned holdout checkout gets no recovery link. *Dashboard → Experiment* compares conversion
+and average order value between the groups, with 95% confidence intervals (Wald for conversion,
+Welch for order value), and says "not enough data" until each group has at least 100 sessions and
+10 conversions. The merchant can change the holdout share (0–50%) and restart, which reshuffles
+everyone and starts the numbers from zero.
+
+*Honest limitation:* a demo store gets very little real traffic, so real results will usually read
+"not enough data". **Simulate 200 shoppers** adds synthetic sessions with assumed rates (4.5% vs
+3.5% conversion). They are stored marked `simulated`, left out of the numbers unless
+"Include simulated traffic" is on, and labelled whenever they are shown. They are not results.
+
+**Abandoned cart = abandoned checkout.** Carts live in the shopper's browser, so the server first
+learns about a purchase when the shopper enters their details and taps Pay (a pending order). A
+pending order idle for longer than `abandonAfterMinutes` (default 30, settable 5–1440) is
+abandoned: a treatment shopper gets the Recovery Agent's payment link, and a holdout shopper is
+flagged and left alone. The sweep runs every ~10 minutes from a GitHub Action (Vercel's free cron
+is daily only) and from a button on *Dashboard → Orders*. It handles at most 20 orders per run,
+oldest first; a failure is retried on the next run.
+
+**Live dashboard.** `GET /api/stream` is a server-sent-events stream. It polls the events table by
+its insertion sequence every 2 s, pushes new activity, sends a heartbeat every 15 s and closes
+after ~50 s (serverless functions cannot hold a connection forever). The browser's EventSource
+reconnects with `Last-Event-ID` and resumes where it stopped. While the stream is live the
+dashboard shows **Live**, pushed events appear in the activity feed at once and every widget
+refreshes. The 4-second polling drops to a 60-second fallback while live.
+
+---
+
 ## 🎯 Guided Demo Scenarios
 
 Open `/demo` to run investor & judge demonstrations:
