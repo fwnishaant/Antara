@@ -8,6 +8,7 @@ import { formatINR } from '@/lib/utils';
 import { Navbar } from '@/components/layout/Navbar';
 import { useApi } from '@/lib/api/hooks';
 import { ApiError, apiGet, apiSend } from '@/lib/api/client';
+import { getSessionId } from '@/lib/session';
 import { trackEvent } from '@/lib/api/track';
 import { loadCart, writeCart, type CartLine } from '@/lib/cart';
 import { loadRazorpayCheckout, openRazorpayCheckout, type RazorpaySuccessResponse } from '@/lib/razorpay/checkout-script';
@@ -103,7 +104,7 @@ export default function CheckoutPage() {
   const getCheckout = async (): Promise<CheckoutResult> => {
     const key = JSON.stringify({ lines, customer });
     if (lastCheckout.current?.key === key) return lastCheckout.current.result;
-    const result = await apiSend<CheckoutResult>('/api/payments/create-order', 'POST', { lines, customer });
+    const result = await apiSend<CheckoutResult>('/api/payments/create-order', 'POST', { lines, customer, sessionId: getSessionId() });
     lastCheckout.current = { key, result };
     return result;
   };
@@ -121,6 +122,12 @@ export default function CheckoutPage() {
         const order = await apiGet<Order>(`/api/orders/${orderId}`);
         if (order.recovery) {
           setRecovery({ orderId, info: order.recovery });
+          return;
+        }
+        if (order.recoverySkipped) {
+          // Holdout shopper: no Recovery Agent link is coming.
+          setNotice('Payment failed. Your cart is saved — please try again.');
+          setIsProcessing(false);
           return;
         }
       } catch {

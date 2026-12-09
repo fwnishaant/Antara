@@ -11,6 +11,8 @@ import { Navbar } from '@/components/layout/Navbar';
 import { ProductImage } from '@/components/common/ProductImage';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
+import { holdoutResponse } from '@/lib/api/arm';
+import { getSessionId } from '@/lib/session';
 import { loadCart, writeCart, type CartLine } from '@/lib/cart';
 
 interface Quote {
@@ -88,8 +90,9 @@ export default function CartPage() {
   useEffect(() => {
     if (!hasLines) return;
     const current = loadCart().map(({ productId, quantity }) => ({ productId, quantity }));
-    apiSend<GrowthIntervention>('/api/ai/growth-action', 'POST', { lines: current })
-      .then(setGrowthIntervention)
+    // A holdout shopper gets { arm: 'holdout' } and sees no Growth Agent suggestion.
+    apiSend<GrowthIntervention | { arm: 'holdout' }>('/api/ai/growth-action', 'POST', { lines: current, sessionId: getSessionId() })
+      .then((reply) => setGrowthIntervention(holdoutResponse(reply) ? null : reply))
       .catch(() => {});
   }, [hasLines]);
 

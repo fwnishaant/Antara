@@ -80,3 +80,11 @@ export function buildReport(totals: ExperimentTotals, experiment: ExperimentConf
     aovLift: lift(aovT, aovH, seAov),
   };
 }
+
+/** True when this shopper session is in the holdout: AI routes then answer `{ arm: 'holdout' }` and do nothing. */
+export async function isHoldout(sessionId: string | undefined): Promise<boolean> {
+  return (await currentArm(sessionId)).arm === 'holdout';
+}
+
+/** The body an AI route returns to a holdout session. */
+export const HOLDOUT_ANSWER = { arm: 'holdout' } as const;

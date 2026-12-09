@@ -8,6 +8,7 @@ import { apiSend } from '@/lib/api/client';
 import { trackEvent } from '@/lib/api/track';
 import { addLines, loadCart, writeCart, type CartLine } from '@/lib/cart';
 import { getSessionId } from '@/lib/session';
+import { holdoutResponse } from '@/lib/api/arm';
 import { formatINR } from '@/lib/utils';
 import { Product, type DecisionSource } from '@/types';
 import { SourceBadge } from '@/components/common/SourceBadge';
@@ -46,18 +47,22 @@ export default function ProductDetailPage() {
 
     trackEvent('PRODUCT_VIEWED', { productId: loadedId });
 
-    apiSend<{ summary: string; decision: { source: DecisionSource } }>('/api/ai/analyze-intent', 'POST', {
+    const sessionId = getSessionId();
+    // A holdout shopper gets { arm: 'holdout' } from both routes and sees no AI on this page.
+    apiSend<{ summary: string; decision: { source: DecisionSource } } | { arm: 'holdout' }>('/api/ai/analyze-intent', 'POST', {
       searchQuery: loadedName,
       viewedProductIds: [loadedId],
+      sessionId,
     })
       .then((intent) => {
-        if (!cancelled && intent.summary) setAiReason({ text: intent.summary, source: intent.decision.source });
+        if (cancelled || holdoutResponse(intent) || !intent.summary) return;
+        setAiReason({ text: intent.summary, source: intent.decision.source });
       })
       .catch(() => {});
 
-    apiSend<BundleOffer>('/api/bundles', 'POST', { productId: loadedId, sessionId: getSessionId() })
+    apiSend<BundleOffer | { arm: 'holdout' }>('/api/bundles', 'POST', { productId: loadedId, sessionId })
       .then((offer) => {
-        if (cancelled || offer.companions.length === 0) return;
+        if (cancelled || holdoutResponse(offer) || offer.companions.length === 0) return;
         setBundle(offer);
         trackEvent('AI_RECOMMENDATION_SHOWN', { productId: loadedId, actionId: offer.actionId });
       })

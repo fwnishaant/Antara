@@ -8,6 +8,7 @@ import { HttpError } from '@/server/http';
 import { priceCart } from '@/server/pricing';
 import { loadPricingDeps } from '@/server/pricing-deps';
 import { upsertCustomer, type CheckoutCustomer } from '@/server/customers';
+import { currentArm } from '@/server/experiment';
 import type { NewEvent, NewPayment, PaymentTransition } from '@/server/repo/types';
 import type { CartLineInput, Order } from '@/types';
 
@@ -56,6 +57,17 @@ function newSessionId() {
   return `sess_${crypto.randomBytes(6).toString('hex')}`;
 }
 
+/** Events about an order belong to the shopper's browser session when we know it. */
+function sessionOf(order: Pick<Order, 'sessionId'>) {
+  return order.sessionId ?? newSessionId();
+}
+
+/** The experiment fields an ORDER_COMPLETED event carries, so conversions can be counted per arm. */
+function experimentMetadata(order: Order): Record<string, string> {
+  if (!order.experimentId || !order.arm || !order.sessionId) return {};
+  return { experimentId: order.experimentId, arm: order.arm, sessionId: order.sessionId };
+}
+
 function orderNotFound(): HttpError {
   return new HttpError(404, 'ORDER_NOT_FOUND', 'No order matches this payment');
 }
@@ -68,10 +80,13 @@ export async function createCheckout(input: {
   lines: CartLineInput[];
   customer: CheckoutCustomer;
   simulated?: boolean;
+  /** The shopper's browser session: puts the order in their experiment arm. */
+  sessionId?: string;
 }): Promise<CheckoutResult> {
   const simulated = input.simulated === true || RazorpayService.getMode() === 'demo';
   const priced = priceCart(input.lines, await loadPricingDeps(input.lines));
   const customer = await upsertCustomer(input.customer);
+  const experiment = input.sessionId ? { sessionId: input.sessionId, ...(await currentArm(input.sessionId)) } : {};
 
   // Razorpay first: if it is unavailable no orphan order is left behind.
   const receipt = `rcpt_${crypto.randomBytes(8).toString('hex')}`;
@@ -91,13 +106,14 @@ export async function createCheckout(input: {
     isAiAttributed: priced.aiInfluencedAmount > 0,
     aiActionId: priced.aiActionId,
     attributionType: priced.aiInfluencedAmount > 0 ? 'bundle' : undefined,
+    ...experiment,
   });
 
   await repo.recordEvent({
     type: 'PAYMENT_CREATED',
     customerId: customer.id,
     customerName: customer.name,
-    sessionId: newSessionId(),
+    sessionId: sessionOf(order),
     metadata: { orderId: order.id, razorpayOrderId: rzpOrder.id, amount: priced.total },
   });
 
@@ -124,8 +140,8 @@ function paidOrderEffects(order: Order, payment: NewPayment, capturedEvent: NewE
         type: 'ORDER_COMPLETED',
         customerId: order.customerId,
         customerName: order.customerName,
-        sessionId: newSessionId(),
-        metadata: { orderId: order.id, orderNumber: order.orderNumber, total: order.totalAmount },
+        sessionId: sessionOf(order),
+        metadata: { orderId: order.id, orderNumber: order.orderNumber, total: order.totalAmount, ...experimentMetadata(order) },
       },
     ],
     customerCredit: { customerId: order.customerId, amount: order.totalAmount, aiAmount: attribution.aiInfluencedAmount },
@@ -173,7 +189,7 @@ export async function finalizeCapturedPayment(input: {
         type: 'PAYMENT_CAPTURED',
         customerId: existing.customerId,
         customerName: existing.customerName,
-        sessionId: newSessionId(),
+        sessionId: sessionOf(existing),
         metadata: { orderId: existing.id, razorpayPaymentId: input.razorpayPaymentId, amount: existing.totalAmount },
       }
     ),
@@ -203,11 +219,12 @@ export async function handlePaymentFailed(input: {
   errorCode?: string;
   errorDescription?: string;
   webhookEventId?: string;
-}): Promise<{ order: Order; recovery: RecoveryInfo }> {
+}): Promise<{ order: Order; recovery: RecoveryInfo | null }> {
   const existing = await repo.getOrderByRazorpayOrderId(input.razorpayOrderId);
   if (!existing) throw orderNotFound();
   if (isPaid(existing)) throw new HttpError(409, 'ALREADY_PAID', 'This order has already been paid');
   if (existing.recovery) return { order: existing, recovery: existing.recovery };
+  if (existing.recoverySkipped) return { order: existing, recovery: null };
 
   const reason = input.errorDescription ?? 'Payment failed at the bank or gateway';
   // Step 1 runs once per failure: skipped when an interrupted recovery is being resumed.
@@ -234,7 +251,7 @@ export async function handlePaymentFailed(input: {
           type: 'PAYMENT_FAILED',
           customerId: existing.customerId,
           customerName: existing.customerName,
-          sessionId: newSessionId(),
+          sessionId: sessionOf(existing),
           metadata: { orderId: existing.id, razorpayPaymentId: input.razorpayPaymentId, amount: existing.totalAmount, reason },
         },
       ],
@@ -244,7 +261,21 @@ export async function handlePaymentFailed(input: {
     if (failed.order.recovery) return { order: failed.order, recovery: failed.order.recovery };
   }
 
-  // Step 2: only the server holding the claim creates the link.
+  // Holdout shoppers never see AI, the Recovery Agent included: that is the experiment's control.
+  if (existing.arm === 'holdout') {
+    const order = await repo.updateOrder(existing.id, { recoverySkipped: 'holdout' });
+    return { order, recovery: null };
+  }
+
+  return createRecoveryLink(existing, reason);
+}
+
+/**
+ * Step 2 of a failed payment, and the abandoned-checkout sweep: the Recovery Agent's payment link.
+ * Claimed in the database first, so across all servers exactly one caller creates it; a link that
+ * could charge an already-paid order is cancelled before answering.
+ */
+export async function createRecoveryLink(existing: Order, reason: string): Promise<{ order: Order; recovery: RecoveryInfo }> {
   if (!(await repo.claimRecovery(existing.id, RECOVERY_STALE_MS))) {
     const current = await repo.getOrderById(existing.id);
     if (current?.recovery) return { order: current, recovery: current.recovery };
@@ -345,7 +376,7 @@ export async function handlePaymentLinkPaid(input: {
         type: 'AI_RECOVERY_SUCCESS',
         customerId: existing.customerId,
         customerName: existing.customerName,
-        sessionId: newSessionId(),
+        sessionId: sessionOf(existing),
         metadata: { orderId: existing.id, paymentLinkId: input.paymentLinkId, amount: existing.totalAmount },
       }
     ),

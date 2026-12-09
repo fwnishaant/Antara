@@ -132,12 +132,15 @@ export class DemoScenarioRunner {
       errorCode: 'GATEWAY_ERROR',
       errorDescription: 'Bank UPI timeout (simulated)',
     });
+    // The demo checkout has no shopper session, so it is never in the holdout and always gets a link.
+    const recovery = failed.recovery;
+    if (!recovery) throw new Error('Demo recovery expected a payment link');
 
     await this.emit(steps, { stepIndex: 1, totalSteps, title: 'Payment Failure Detected', agentName: 'Payment Service', description: `${failed.order.customerName}'s ${formatINR(failed.order.totalAmount)} payment for ${product.name} failed: bank UPI timeout.`, delayMs }, opts);
-    await this.emit(steps, { stepIndex: 2, totalSteps, title: 'High-Intent Recovery Signal', agentName: 'Revenue Recovery Agent', description: `Intent score ${failed.recovery.intentScore}%. Starting the payment-link recovery workflow.`, delayMs }, opts);
-    await this.emit(steps, { stepIndex: 3, totalSteps, title: 'Razorpay Payment Link Created', agentName: 'Revenue Recovery Agent', description: `Payment link ${failed.recovery.paymentLinkId} created for order ${failed.order.orderNumber}. Offer: ${failed.recovery.incentiveOffer}.`, delayMs }, opts);
+    await this.emit(steps, { stepIndex: 2, totalSteps, title: 'High-Intent Recovery Signal', agentName: 'Revenue Recovery Agent', description: `Intent score ${recovery.intentScore}%. Starting the payment-link recovery workflow.`, delayMs }, opts);
+    await this.emit(steps, { stepIndex: 3, totalSteps, title: 'Razorpay Payment Link Created', agentName: 'Revenue Recovery Agent', description: `Payment link ${recovery.paymentLinkId} created for order ${failed.order.orderNumber}. Offer: ${recovery.incentiveOffer}.`, delayMs }, opts);
 
-    const { order } = await handlePaymentLinkPaid({ paymentLinkId: failed.recovery.paymentLinkId, razorpayPaymentId: demoPaymentId() });
+    const { order } = await handlePaymentLinkPaid({ paymentLinkId: recovery.paymentLinkId, razorpayPaymentId: demoPaymentId() });
     await this.emit(steps, { stepIndex: 4, totalSteps, title: 'Payment Link Paid', agentName: 'Payment Verification', description: `Shopper paid ${formatINR(order.totalAmount)} through the link. Order ${order.orderNumber} is RECOVERED.`, delayMs }, opts);
     await this.emit(steps, {
       stepIndex: 5, totalSteps, title: 'Recovered Revenue Recorded', agentName: 'Autonomous Growth Analyst',

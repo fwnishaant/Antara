@@ -152,7 +152,7 @@ describe('finalizeCapturedPayment', () => {
 
     const { order } = await finalizeCapturedPayment({ razorpayOrderId, razorpayPaymentId: 'pay_ok' });
     expect(order.status).toBe('completed');
-    expect(cancel).toHaveBeenCalledWith(failed.recovery.paymentLinkId);
+    expect(cancel).toHaveBeenCalledWith(failed.recovery!.paymentLinkId);
   });
 });
 
@@ -184,8 +184,8 @@ describe('handlePaymentFailed', () => {
     });
 
     expect(res.order.status).toBe('failed');
-    expect(res.recovery.paymentLinkId).toMatch(/^plink_demo_/);
-    expect((await repo.getOrderById(orderId))!.paymentLinkId).toBe(res.recovery.paymentLinkId);
+    expect(res.recovery!.paymentLinkId).toMatch(/^plink_demo_/);
+    expect((await repo.getOrderById(orderId))!.paymentLinkId).toBe(res.recovery!.paymentLinkId);
 
     const failedEvent = (await repo.getEvents()).find((e) => e.type === 'PAYMENT_FAILED' && e.metadata.orderId === orderId)!;
     expect(failedEvent.customerId).toBe(res.order.customerId);
@@ -201,8 +201,8 @@ describe('handlePaymentFailed', () => {
     const res = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_hang' });
     expect(Date.now() - started).toBeLessThan(3500);
     expect(res.order.status).toBe('failed');
-    expect(res.recovery.paymentLinkId).toMatch(/^plink_demo_/);
-    expect((await repo.getOrderById(orderId))!.paymentLinkId).toBe(res.recovery.paymentLinkId);
+    expect(res.recovery!.paymentLinkId).toMatch(/^plink_demo_/);
+    expect((await repo.getOrderById(orderId))!.paymentLinkId).toBe(res.recovery!.paymentLinkId);
     const action = (await repo.getActions()).find((a) => a.agentId === 'recovery-agent' && a.metadata.orderId === orderId);
     expect(action?.decision?.fallbackReason).toBe('timeout');
     vi.unstubAllGlobals();
@@ -216,10 +216,10 @@ describe('handlePaymentFailed', () => {
     ]);
     // The loser either sees the finished link or is told to retry (the webhook route answers 503).
     if (b instanceof HttpError) expect(b.code).toBe('RECOVERY_IN_PROGRESS');
-    else expect(b.recovery.paymentLinkId).toBe(a.recovery.paymentLinkId);
+    else expect(b.recovery.paymentLinkId).toBe(a.recovery!.paymentLinkId);
     const c = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_f2' });
-    expect(c.recovery.paymentLinkId).toBe(a.recovery.paymentLinkId);
-    expect((await repo.getActions()).filter((x) => x.metadata.paymentLinkId === a.recovery.paymentLinkId)).toHaveLength(1);
+    expect(c.recovery!.paymentLinkId).toBe(a.recovery!.paymentLinkId);
+    expect((await repo.getActions()).filter((x) => x.metadata.paymentLinkId === a.recovery!.paymentLinkId)).toHaveLength(1);
   });
 
   it('refuses to fail an order that is already paid', async () => {
@@ -237,8 +237,8 @@ describe('handlePaymentLinkPaid', () => {
     const { recovery } = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_f3' });
     const recoveredBefore = (await repo.getAnalytics()).recoveredRevenue;
 
-    const first = await handlePaymentLinkPaid({ paymentLinkId: recovery.paymentLinkId, razorpayPaymentId: 'pay_link_1' });
-    const second = await handlePaymentLinkPaid({ paymentLinkId: recovery.paymentLinkId, razorpayPaymentId: 'pay_link_1' });
+    const first = await handlePaymentLinkPaid({ paymentLinkId: recovery!.paymentLinkId, razorpayPaymentId: 'pay_link_1' });
+    const second = await handlePaymentLinkPaid({ paymentLinkId: recovery!.paymentLinkId, razorpayPaymentId: 'pay_link_1' });
 
     expect(first.alreadyProcessed).toBe(false);
     expect(second.alreadyProcessed).toBe(true);
@@ -302,7 +302,7 @@ describe('atomic lifecycle across server instances', () => {
       handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_r', webhookEventId: 'evt_retry_fail' })
     ).rejects.toThrow();
     const res = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_r', webhookEventId: 'evt_retry_fail' });
-    expect(res.recovery.paymentLinkId).toMatch(/^plink_/);
+    expect(res.recovery!.paymentLinkId).toMatch(/^plink_/);
     expect((await paymentsFor(razorpayOrderId)).filter((p) => p.status === 'failed')).toHaveLength(1);
   });
 
@@ -316,15 +316,15 @@ describe('atomic lifecycle across server instances', () => {
     expect(create).toHaveBeenCalledTimes(1);
     const second = b instanceof HttpError ? b : null;
     if (second) expect(second.code).toBe('RECOVERY_IN_PROGRESS');
-    else expect(b.recovery.paymentLinkId).toBe(a.recovery.paymentLinkId);
+    else expect(b.recovery.paymentLinkId).toBe(a.recovery!.paymentLinkId);
   });
 
   it('a crash after marking the order failed is healed by the next retry', async () => {
     const { orderId, razorpayOrderId } = await checkoutOne();
     await repo.updateOrder(orderId, { status: 'failed', recoveryStatus: 'pending', recoveryClaimedAt: minutesAgo(3) });
     const res = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_heal' });
-    expect(res.recovery.paymentLinkId).toMatch(/^plink_/);
-    expect((await repo.getOrderById(orderId))!).toMatchObject({ recoveryStatus: 'done', paymentLinkId: res.recovery.paymentLinkId });
+    expect(res.recovery!.paymentLinkId).toMatch(/^plink_/);
+    expect((await repo.getOrderById(orderId))!).toMatchObject({ recoveryStatus: 'done', paymentLinkId: res.recovery!.paymentLinkId });
   });
 
   it('a fresh pending claim held by another instance is not duplicated', async () => {
@@ -386,5 +386,70 @@ describe('final review fixes: money safety', () => {
     });
     expect(res.alreadyProcessed).toBe(false);
     expect(res.order).toMatchObject({ id: orderId, status: 'recovered', paymentLinkId: 'plink_orphan_123' });
+  });
+});
+
+describe('Phase 4: holdout experiment on orders', () => {
+  const SESSION = 'sess_abcdefgh';
+  const setHoldout = (holdoutPercent: number) =>
+    repo.updateSettings({ experiment: { id: 'exp_1', holdoutPercent, startedAt: '2026-12-09T00:00:00.000Z' } });
+  const checkoutInSession = () =>
+    createCheckout({ lines: [{ productId: 'prod_1', quantity: 1 }], customer: shopper, sessionId: SESSION });
+
+  it("checkout stores the shopper's session, experiment and arm on the order", async () => {
+    await setHoldout(100);
+    const { orderId } = await checkoutInSession();
+    const order = (await repo.getOrderById(orderId))!;
+    expect(order.sessionId).toBe(SESSION);
+    expect(order.experimentId).toBe('exp_1');
+    expect(order.arm).toBe('holdout');
+  });
+
+  it("events about an order carry the shopper's session id", async () => {
+    await setHoldout(0);
+    const { orderId, razorpayOrderId } = await checkoutInSession();
+    await finalizeCapturedPayment({ razorpayOrderId, razorpayPaymentId: 'pay_sess', method: 'upi' });
+    const events = (await repo.getEvents()).filter((e) => e.metadata.orderId === orderId);
+    const created = events.find((e) => e.type === 'PAYMENT_CREATED')!;
+    const completed = events.find((e) => e.type === 'ORDER_COMPLETED')!;
+    expect(created.sessionId).toBe(SESSION);
+    expect(completed.sessionId).toBe(SESSION);
+  });
+
+  it('ORDER_COMPLETED carries experimentId, arm and total', async () => {
+    await setHoldout(0);
+    const { orderId, razorpayOrderId } = await checkoutInSession();
+    const { order } = await finalizeCapturedPayment({ razorpayOrderId, razorpayPaymentId: 'pay_meta', method: 'upi' });
+    const completed = (await completedEventsFor(orderId))[0];
+    expect(completed.metadata).toMatchObject({ experimentId: 'exp_1', arm: 'treatment', sessionId: SESSION, total: order.totalAmount });
+  });
+
+  it('an order without a session has no experiment fields', async () => {
+    const { orderId } = await checkoutOne();
+    const order = (await repo.getOrderById(orderId))!;
+    expect(order.arm).toBeUndefined();
+    expect(order.experimentId).toBeUndefined();
+  });
+
+  it('holdout failure marks recoverySkipped and creates no link', async () => {
+    await setHoldout(100);
+    const createLink = vi.spyOn(RazorpayService, 'createPaymentLink');
+    const { orderId, razorpayOrderId } = await checkoutInSession();
+    const res = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_hold', errorDescription: 'Bank declined' });
+    expect(createLink).not.toHaveBeenCalled();
+    expect(res.recovery).toBeNull();
+    const order = (await repo.getOrderById(orderId))!;
+    expect(order.status).toBe('failed');
+    expect(order.recoverySkipped).toBe('holdout');
+    expect(order.paymentLinkId).toBeUndefined();
+    expect((await paymentsFor(razorpayOrderId)).filter((p) => p.status === 'failed')).toHaveLength(1);
+  });
+
+  it('treatment failure still creates a recovery link', async () => {
+    await setHoldout(0);
+    const { razorpayOrderId } = await checkoutInSession();
+    const res = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_treat' });
+    expect(res.recovery?.paymentLinkId).toMatch(/^plink_demo_/);
+    expect(res.order.recoverySkipped).toBeUndefined();
   });
 });
