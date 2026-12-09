@@ -12,6 +12,7 @@ const UpdateSettingsSchema = z
     autonomyLevel: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     merchantName: z.string().trim().min(1).max(80),
     storeName: z.string().trim().min(1).max(80),
+    abandonAfterMinutes: z.number().int().min(5).max(1440),
   })
   .partial()
   .strict();

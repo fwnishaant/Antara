@@ -1,0 +1,31 @@
+name: Abandoned checkout sweep
+
+# Vercel Hobby cron jobs run at most once a day, so the 10-minute schedule lives here.
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   APP_URL      the deployed site, e.g. https://antara-nu-coral.vercel.app (no trailing slash)
+#   CRON_SECRET  the same value as CRON_SECRET in the Vercel project
+# GitHub may start scheduled runs a few minutes late; the sweep only needs "about every 10 minutes".
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call the sweep endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL/CRON_SECRET not set — skipping"
+            exit 0
+          fi
+          curl -fsS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/abandoned"
+          echo
