@@ -18,7 +18,7 @@ Verification on the branch: `npm test` 401 passed / 1 skipped, `tsc`, `lint` and
 
 ## Owner steps before acceptance
 
-1. Supabase SQL editor: run `supabase/migrations/20261210000000_phase4.sql` (safe to re-run).
+1. ✅ Fixed. Supabase SQL editor: run `supabase/migrations/20261210000000_phase4.sql` (safe to re-run).
 2. GitHub repo → Actions secrets: `APP_URL` (deployed URL, no trailing slash) and `CRON_SECRET`
    (same as Vercel). Then *Actions → Abandoned checkout sweep → Run workflow* once.
 3. Merge to `main` (Vercel deploys production from `main`).
@@ -27,10 +27,10 @@ Verification on the branch: `npm test` 401 passed / 1 skipped, `tsc`, `lint` and
 
 Owner steps 1–3 done (migration applied, `APP_URL` + `CRON_SECRET` set, sweep workflow green,
 merged to `main`). All 5 checks passed on https://antara-nu-coral.vercel.app:
-1. ✅ Experiment page loads.
+1. ✅ Fixed. ✅ Experiment page loads.
 2. ✅ "Simulate 200 shoppers" changes the numbers only with the toggle on.
 3. ✅ A pending test checkout older than 30 min gets a link after the next workflow run.
-4. ✅ Dashboard activity updates within ~3 s of a shop action — after the fix below.
+4. ✅ Fixed. ✅ Dashboard activity updates within ~3 s of a shop action — after the fix below.
 5. ✅ A holdout session (holdout 50%, fresh incognito sessions) sees no AI blocks.
 
 Live Supabase contract tests
@@ -81,14 +81,20 @@ seen failing first, except where noted:
 
 ## Deferred minors
 
-1. The Live dot flashes "Reconnecting…" for about 3 s every 50 s, and polling drops to 4 s in that gap.
+Fixed after acceptance (2026-12-09), each with a test seen failing first except #7: **#1** the Live
+dot stays "Live" through the planned stream recycle and shows "Reconnecting…" only after 6 s down
+(`src/lib/api/liveStatus.ts`), so polling no longer speeds up in the gap; **#4** both sweep routes set
+`maxDuration = 60`; **#7** "Restart experiment" asks for confirmation (browser `confirm`, no test);
+**#8** the Orders page says links were "created" and the badge reads "Recovery link ready".
+
+1. ✅ Fixed. The Live dot flashes "Reconnecting…" for about 3 s every 50 s, and polling drops to 4 s in that gap.
 2. `experiment_totals` casts `metadata.simulated` with `::boolean`, so a malformed public event could make the report error. There is also no `experimentId` index, so each report load scans the whole events table.
 3. The exposure endpoint is public and arms are computable, so groups can be inflated (rate-limited to 60/min per IP).
-4. The sweep routes have no `maxDuration`. A slow batch can time out; it resumes on the next run.
+4. ✅ Fixed. The sweep routes have no `maxDuration`. A slow batch can time out; it resumes on the next run.
 5. Simulated `ORDER_COMPLETED` events appear in the Activity feed, marked only by the name "Simulated shopper".
 6. The Welch AOV interval uses z = 1.96, about 7% too narrow at around 10 orders per arm.
-7. "Restart experiment" has no confirmation step.
-8. The Orders page says "recovery link(s) sent", but Antara creates and shows the links; it does not send them.
+7. ✅ Fixed. "Restart experiment" has no confirmation step.
+8. ✅ Fixed. The Orders page says "recovery link(s) sent", but Antara creates and shows the links; it does not send them.
 9. A holdout shopper sees the AI bubble on a fresh tab until their arm is known.
 10. A commit-order race on the bigserial seq can let the stream cursor pass a late-committed event. It is delayed to the fallback poll, not lost.
 11. Phase 3 #2: PostgREST's 1000-row cap (unchanged).
