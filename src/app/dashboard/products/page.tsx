@@ -74,7 +74,7 @@ export default function ProductsDashboardPage() {
   };
 
   return (
-    <div className="space-y-8 font-sans pb-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 font-sans pb-12">
       <LoadError error={error} />
       {listError && (
         <div role="alert" className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs font-semibold">

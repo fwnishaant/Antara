@@ -39,7 +39,7 @@ export default function SettingsDashboardPage() {
   };
 
   return (
-    <div className="space-y-8 font-sans pb-12 max-w-4xl">
+    <div className="max-w-4xl px-4 sm:px-6 lg:px-8 py-6 space-y-8 font-sans pb-12">
       <LoadError error={error} />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">

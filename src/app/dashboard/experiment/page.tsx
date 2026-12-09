@@ -125,7 +125,7 @@ export default function ExperimentPage() {
   };
 
   return (
-    <div className="space-y-8 font-sans pb-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 font-sans pb-12">
       <LoadError error={error} />
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div>
