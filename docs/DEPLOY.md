@@ -16,7 +16,9 @@ has a free tier; no card is needed.
    `supabase/migrations/20261205000000_phase3_schema.sql`, click **Run**, and confirm the warning
    about destructive operations. Expect "Success. No rows returned".
    Then do the same with `supabase/migrations/20261210000000_phase4.sql` (Phase 4: experiment
-   report, live-stream index, recovery-claim fixes). It is safe to run again.
+   report, live-stream index, recovery-claim fixes), then
+   `supabase/migrations/20261211000000_phase4_minors.sql` (safer number casts in the report, an
+   events index). Both are safe to run again.
 3. **Keys**: *Project Settings → Data API* (Project URL) and *Project Settings → API Keys*
    (publishable key `sb_publishable_…`, secret key `sb_secret_…`). Put them in `.env.local`:
 
