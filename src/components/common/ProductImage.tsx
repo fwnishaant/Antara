@@ -35,7 +35,11 @@ export const ProductImage: React.FC<ProductImageProps> = ({
     }
   };
 
+  // A plain <img> on purpose: merchants can give a product an image from any host, and next/image
+  // throws for hosts not listed in next.config (allowing all would make the app an open image proxy).
+  // Unsplash URLs already arrive resized (?w=800&q=80), and onError swaps in a category fallback.
   return (
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={imgSrc}
       alt={alt}

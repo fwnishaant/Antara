@@ -44,7 +44,7 @@ Commits: `bb3daac..` on `main` (pushed).
 ## Checks
 
 - CI green again on Node 26 (run for `15242da`).
-- `npm test`: 468 passed, 1 skipped. Type-check is clean. Lint shows only the existing `<img>` warning.
+- `npm test`: 468 passed, 1 skipped. Type-check is clean. Lint is clean.
 - On GitHub, checked in the built-in browser:
   - Both banner themes switch correctly, and all 19 README images load.
   - The README Mermaid diagram and all 5 in ARCHITECTURE render.
@@ -82,7 +82,7 @@ No Critical or Important findings. A review by the author is weaker than a fresh
 ## Deferred minors
 
 - Screenshots were taken before the branding change. None of them shows the home page, so none carries the old copy.
-- Lint keeps its existing `<img>` warning in `ProductImage`, which deliberately uses `<img>` so it can fall back when an image fails.
+- ~~Lint keeps its existing `<img>` warning in `ProductImage`.~~ Fixed: `<img>` stays on purpose (merchants can use any image host, and `next/image` throws for hosts not in `next.config`); the rule is turned off for that line, with the reason in a comment. Lint is now clean.
 
 ## Owner steps
 
