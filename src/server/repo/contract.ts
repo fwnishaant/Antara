@@ -31,6 +31,7 @@ function aiLog(id: string): AiCallLog {
   return {
     id,
     aiLogId: id,
+    promptVersion: 'test0000',
     timestamp: new Date().toISOString(),
     task: 'intent',
     source: 'rules',
@@ -280,6 +281,7 @@ export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): vo
       for (let i = 0; i < 501; i++) await r.logAiCall(aiLog(`ailog_contract_${i}`));
       expect(await r.getAiLog('ailog_contract_0')).toBeUndefined();
       expect((await r.getAiLog('ailog_contract_500'))?.task).toBe('intent');
+      expect((await r.getAiLog('ailog_contract_500'))?.promptVersion).toBe('test0000');
     }, SLOW_TEST_MS);
 
     it('resetDemoData restores seeds', async () => {

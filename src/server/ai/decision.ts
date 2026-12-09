@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import type { z } from 'zod';
 import { repo } from '@/server/repo';
 import { uniqueId } from '@/server/repo/ids';
@@ -40,11 +41,22 @@ function parseJson(text: string): unknown {
 }
 
 /**
+ * Which version of a task's instructions made a decision: the first 8 hex characters of the
+ * SHA-256 of the task and its system prompt. Computed, so editing a prompt can't forget to bump
+ * it. The message and catalog are data, not instructions, so they are not part of it.
+ */
+export function promptVersion(task: AiTask, systemPrompt: string): string {
+  return createHash('sha256').update(`${task}
+${systemPrompt}`).digest('hex').slice(0, 8);
+}
+
+/**
  * Asks Gemini for a decision that must match `schema`, and falls back to the rules answer
  * when AI is off, over budget, failing or invalid. Every call is logged exactly once.
  */
 export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<T>> {
   const started = Date.now();
+  const version = promptVersion(req.task, req.systemPrompt);
   const status = await getAiStatus();
   const maxAttempts = Math.max(1, req.maxAttempts ?? 2);
 
@@ -114,6 +126,7 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
       .logAiCall({
       id,
       aiLogId: id,
+      promptVersion: version,
       timestamp: new Date().toISOString(),
       task: req.task,
       source,
@@ -149,6 +162,7 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
     model,
     fallbackReason: modelAnswer ? null : fallbackReason,
     aiLogId: id,
+    promptVersion: version,
     latencyMs,
     attempts,
   };
@@ -156,5 +170,5 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
 
 /** The part of a decision that is stored on agent actions and shown in the UI. */
 export function metaOf(d: DecisionMeta): DecisionMeta {
-  return { source: d.source, model: d.model, fallbackReason: d.fallbackReason, aiLogId: d.aiLogId };
+  return { source: d.source, model: d.model, fallbackReason: d.fallbackReason, aiLogId: d.aiLogId, promptVersion: d.promptVersion };
 }

@@ -21,6 +21,8 @@ export interface DecisionMeta {
   model: string | null;
   fallbackReason: FallbackReason | null;
   aiLogId: string;
+  /** Short hash of the task and its system prompt (see promptVersion). Absent on decisions stored before it existed. */
+  promptVersion?: string;
 }
 
 export interface Decision<T> extends DecisionMeta {
