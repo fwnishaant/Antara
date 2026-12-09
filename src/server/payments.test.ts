@@ -453,3 +453,34 @@ describe('Phase 4: holdout experiment on orders', () => {
     expect(res.order.recoverySkipped).toBeUndefined();
   });
 });
+
+describe('Phase 3 minors', () => {
+  it('releasing a recovery claim leaves a claim another server took over', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    const takenOverAt = new Date(Date.now() + 60_000).toISOString();
+    vi.spyOn(RazorpayService, 'createPaymentLink').mockImplementation(async () => {
+      // Our claim went stale; another server took it over before we failed.
+      await repo.updateOrder(orderId, { recoveryStatus: 'pending', recoveryClaimedAt: takenOverAt });
+      throw new HttpError(502, 'RAZORPAY_ERROR', 'Razorpay is down');
+    });
+    await expect(handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_takeover' })).rejects.toBeDefined();
+    const order = (await repo.getOrderById(orderId))!;
+    expect(order.recoveryClaimedAt).toBe(takenOverAt);
+    expect(order.recoveryStatus).toBe('pending');
+  });
+
+  it('releases its own claim when link creation fails', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    vi.spyOn(RazorpayService, 'createPaymentLink').mockRejectedValue(new HttpError(502, 'RAZORPAY_ERROR', 'Razorpay is down'));
+    await expect(handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_own_release' })).rejects.toBeDefined();
+    const order = (await repo.getOrderById(orderId))!;
+    expect(order.recoveryStatus).toBeUndefined();
+    expect(order.recoveryClaimedAt).toBeUndefined();
+  });
+
+  it('a failed payment records the method Razorpay reported', async () => {
+    const { razorpayOrderId } = await checkoutOne();
+    await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_nb_fail', method: 'netbanking' });
+    expect((await paymentsFor(razorpayOrderId)).find((p) => p.razorpayPaymentId === 'pay_nb_fail')!.method).toBe('netbanking');
+  });
+});

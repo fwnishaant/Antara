@@ -148,7 +148,7 @@ describe('storefront stays public', () => {
       ['GET /api/products', call(products.GET, 'GET')],
       ['GET /api/products/[id]', call(product.GET, 'GET', undefined, (await repo.getProducts())[0].id)],
       ['GET /api/orders/[id]', call(order.GET, 'GET', undefined, anOrder.id)],
-      ['GET /api/health', () => (health.GET as unknown as () => Promise<Response>)()],
+      ['GET /api/health', call(health.GET, 'GET')],
       ['POST /api/ai/chat', call(chat.POST, 'POST', { query: 'cheapest product' })],
       ['POST /api/demo/run', call(demoRun.POST, 'POST', { scenario: 'growth' })],
     ];

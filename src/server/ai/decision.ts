@@ -108,8 +108,10 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
   const source = modelAnswer ? 'llm' : 'rules';
   const model = attempts > 0 ? status.model : null;
   const id = uniqueId('ailog');
+  // The log is an audit trail: a failed write is reported, never allowed to fail the answer.
   const log = (latencyMs: number) =>
-    repo.logAiCall({
+    repo
+      .logAiCall({
       id,
       aiLogId: id,
       timestamp: new Date().toISOString(),
@@ -123,7 +125,8 @@ export async function runDecision<T>(req: DecisionRequest<T>): Promise<Decision<
       prompt: clip(req.prompt),
       rawOutput: rawOutput === null ? null : clip(rawOutput),
       error,
-    });
+    })
+      .catch((err) => console.error('[ai] writing the AI call log failed', err));
 
   let data: T;
   if (modelAnswer) {

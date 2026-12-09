@@ -162,3 +162,18 @@ describe('Phase 4: holdout sessions get no AI', () => {
     expect((await res.json()).data.detectedCategory).toBe('CHEAPEST_PRODUCT');
   });
 });
+
+describe('Phase 3 minor #3: AI log write', () => {
+  it('an AI answer still succeeds when writing its log fails', async () => {
+    const { vi } = await import('vitest');
+    const logSpy = vi.spyOn(repo, 'logAiCall').mockRejectedValue(new Error('db down'));
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const res = await analyzeIntent(post({ viewedProductIds: ['prod_1'] }) as any);
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toBeTruthy();
+    expect(logSpy).toHaveBeenCalled();
+    expect(errSpy).toHaveBeenCalled();
+    logSpy.mockRestore();
+    errSpy.mockRestore();
+  });
+});

@@ -50,6 +50,7 @@ async function handleEvent(event: z.infer<typeof WebhookSchema>, webhookEventId:
         razorpayPaymentId: payment.id,
         errorCode: payment.error_code ?? undefined,
         errorDescription: payment.error_description ?? undefined,
+        method: payment.method ?? undefined,
         webhookEventId,
       });
       return { handled: event.event };

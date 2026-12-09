@@ -267,8 +267,11 @@ export class SupabaseRepo implements Repo {
     });
   }
 
-  claimRecovery(orderId: string, staleAfterMs: number) {
-    return this.rpc<boolean>('claim_recovery', { order_id: orderId, stale_after_ms: staleAfterMs });
+  async claimRecovery(orderId: string, staleAfterMs: number) {
+    return (await this.rpc<string | null>('claim_recovery_at', { order_id: orderId, stale_after_ms: staleAfterMs })) ?? null;
+  }
+  async releaseRecovery(orderId: string, claimedAt: string) {
+    await this.rpc<null>('release_recovery', { order_id: orderId, claimed_at: claimedAt });
   }
 
   async hasProcessedWebhookEvent(eventId: string) {

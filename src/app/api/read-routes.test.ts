@@ -65,7 +65,7 @@ describe('read routes', () => {
 describe('GET /api/health storage and AI mode', () => {
   it('reports memory storage when Supabase is not in use', async () => {
     const { GET } = await import('@/app/api/health/route');
-    const body = await (await GET()).json();
+    const body = await (await GET(new Request('http://localhost/api/health'))).json();
     expect(body.mode.storage).toBe('memory');
   });
 
@@ -75,7 +75,7 @@ describe('GET /api/health storage and AI mode', () => {
     vi.stubEnv('GEMINI_API_KEY', '');
     await repo.resetDemoData();
     const { GET } = await import('@/app/api/health/route');
-    const body = await (await GET()).json();
+    const body = await (await GET(new Request('http://localhost/api/health'))).json();
     expect(body.mode.ai).toBe('off');
     expect(body.mode.aiReason).toBe('no_key');
     vi.unstubAllEnvs();
@@ -89,7 +89,7 @@ describe('GET /api/health auth state', () => {
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_test');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     const { GET } = await import('@/app/api/health/route');
-    const body = await (await GET()).json();
+    const body = await (await GET(new Request('http://localhost/api/health'))).json();
     expect(body.mode.auth).toBe('misconfigured');
     vi.unstubAllEnvs();
   });

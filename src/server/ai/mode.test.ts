@@ -41,13 +41,13 @@ describe('AI mode rule', () => {
     vi.stubEnv('AI_MODE', 'live');
     vi.stubEnv('GEMINI_API_KEY', '');
     await repo.resetDemoData();
-    const body = await (await getHealth()).json();
+    const body = await (await getHealth(new Request('http://localhost/api/health'))).json();
     expect(body.mode.ai).toBe('off');
     expect(body.mode.aiReason).toBe('no_key');
     expect(body.mode.aiModel).toBe('gemini-3.5-flash');
 
     vi.stubEnv('GEMINI_API_KEY', 'k');
-    const live = await (await getHealth()).json();
+    const live = await (await getHealth(new Request('http://localhost/api/health'))).json();
     expect(live.mode.ai).toBe('live');
   });
 });

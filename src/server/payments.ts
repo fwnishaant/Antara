@@ -218,6 +218,8 @@ export async function handlePaymentFailed(input: {
   razorpayPaymentId: string;
   errorCode?: string;
   errorDescription?: string;
+  /** Razorpay's payment method (upi, card, netbanking, …) when the webhook reports it. */
+  method?: string;
   webhookEventId?: string;
 }): Promise<{ order: Order; recovery: RecoveryInfo | null }> {
   const existing = await repo.getOrderByRazorpayOrderId(input.razorpayOrderId);
@@ -240,7 +242,7 @@ export async function handlePaymentFailed(input: {
         customerName: existing.customerName,
         amount: existing.totalAmount,
         status: 'failed',
-        method: 'unknown',
+        method: input.method ?? 'unknown',
         errorCode: input.errorCode,
         errorDescription: reason,
         simulated: existing.simulated,
@@ -276,7 +278,8 @@ export async function handlePaymentFailed(input: {
  * could charge an already-paid order is cancelled before answering.
  */
 export async function createRecoveryLink(existing: Order, reason: string): Promise<{ order: Order; recovery: RecoveryInfo }> {
-  if (!(await repo.claimRecovery(existing.id, RECOVERY_STALE_MS))) {
+  const claimedAt = await repo.claimRecovery(existing.id, RECOVERY_STALE_MS);
+  if (!claimedAt) {
     const current = await repo.getOrderById(existing.id);
     if (current?.recovery) return { order: current, recovery: current.recovery };
     throw new HttpError(409, 'RECOVERY_IN_PROGRESS', 'Another server is creating the recovery link for this order');
@@ -323,8 +326,9 @@ export async function createRecoveryLink(existing: Order, reason: string): Promi
     }
     return { order: updated, recovery };
   } catch (err) {
-    // Release the claim so the next webhook retry can try again straight away.
-    await repo.updateOrder(existing.id, { recoveryStatus: undefined, recoveryClaimedAt: undefined }).catch(() => undefined);
+    // Release our claim so the next webhook retry can try again straight away; a claim another
+    // server has taken over since is left alone.
+    await repo.releaseRecovery(existing.id, claimedAt).catch(() => undefined);
     throw err;
   }
 }
