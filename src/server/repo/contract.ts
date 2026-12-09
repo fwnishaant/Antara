@@ -47,6 +47,9 @@ function aiLog(id: string): AiCallLog {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Hundreds of sequential writes: each is a network round trip on the live Supabase run. */
+const SLOW_TEST_MS = 300_000;
+
 export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): void {
   describe(`Repo contract: ${name}`, () => {
     let r: Repo;
@@ -255,12 +258,12 @@ export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): vo
     });
 
     it('takeToken allows limit per window', async () => {
-      expect((await r.takeToken('contract:a', 2, 60)).ok).toBe(true);
-      expect((await r.takeToken('contract:a', 2, 60)).ok).toBe(true);
-      const third = await r.takeToken('contract:a', 2, 60);
+      expect((await r.takeToken('contract:a', 2, 3600)).ok).toBe(true);
+      expect((await r.takeToken('contract:a', 2, 3600)).ok).toBe(true);
+      const third = await r.takeToken('contract:a', 2, 3600);
       expect(third.ok).toBe(false);
       expect(third.retryAfterSeconds).toBeGreaterThan(0);
-      expect((await r.takeToken('contract:b', 2, 60)).ok).toBe(true);
+      expect((await r.takeToken('contract:b', 2, 3600)).ok).toBe(true);
     });
 
     it('getAnalytics sums completed and recovered orders', async () => {
@@ -277,7 +280,7 @@ export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): vo
       for (let i = 0; i < 501; i++) await r.logAiCall(aiLog(`ailog_contract_${i}`));
       expect(await r.getAiLog('ailog_contract_0')).toBeUndefined();
       expect((await r.getAiLog('ailog_contract_500'))?.task).toBe('intent');
-    }, 60_000);
+    }, SLOW_TEST_MS);
 
     it('resetDemoData restores seeds', async () => {
       const product = (await r.getProducts())[0];
@@ -314,7 +317,7 @@ export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): vo
       expect((await r.getEvents()).length).toBeLessThanOrEqual(200);
       expect((await r.getEvents())[0].metadata.i).toBe(204);
       expect((await r.getActions()).length).toBeLessThanOrEqual(200);
-    }, 60_000);
+    }, SLOW_TEST_MS);
 
     // --- Phase 4: experiment + live stream ---
 

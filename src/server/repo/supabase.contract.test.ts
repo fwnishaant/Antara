@@ -1,4 +1,4 @@
-import { describe } from 'vitest';
+import { describe, vi } from 'vitest';
 import { runRepoContract } from '@/server/repo/contract';
 import { SupabaseRepo } from '@/server/repo/supabase';
 
@@ -11,6 +11,8 @@ const enabled = process.env.SUPABASE_CONTRACT_TEST === '1';
 
 describe.skipIf(!enabled)('SupabaseRepo (live project)', () => {
   if (!enabled) return;
+  // Every call is a network round trip to the hosted project: allow for a slow connection.
+  vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
   process.loadEnvFile('.env.local');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
