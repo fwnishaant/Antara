@@ -4,6 +4,8 @@ Spec: `docs/superpowers/specs/2026-12-09-phase-5-presentation-design.md`
 Plan: `docs/superpowers/plans/2026-12-09-phase-5-presentation.md`
 Commits: `bb3daac..` on `main` (pushed).
 
+**Status: accepted by the owner on 2026-12-09.** CI green on the last push (`06f4c34`).
+
 ## What shipped
 
 - **README rewrite** (164 lines). It follows the approved "instrument" direction:
