@@ -1,211 +1,164 @@
-# ANTARA — Autonomous AI Growth & Agentic Commerce Platform
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img alt="Antara: conversion with AI against a holdout that never sees it, with the lift's 95% confidence interval" src="docs/assets/banner-light.svg" width="100%">
+</picture>
 
-> **"The agent between intention and action."**  
-> *Track 1: AI Growth & Agentic Commerce — Razorpay AI Builder Internship 2026*
+Antara puts AI shopping agents into a store and then measures, with a live A/B holdout, whether
+they actually raise conversion and order value.
 
----
+[![Live demo](https://img.shields.io/badge/Live_demo-e8a33d?style=for-the-badge)](https://antara-nu-coral.vercel.app)
+[![Architecture](https://img.shields.io/badge/Architecture-2a2f36?style=for-the-badge)](docs/ARCHITECTURE.md)
+[![Roadmap](https://img.shields.io/badge/Roadmap-2a2f36?style=for-the-badge)](docs/ROADMAP.md)
+[![CI](https://github.com/fwnishaant/Antara/actions/workflows/ci.yml/badge.svg)](https://github.com/fwnishaant/Antara/actions/workflows/ci.yml)
 
-## 📌 Problem
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <b>5 agents</b><br>
+      Intent, recommendation, growth, recovery and analyst, each answering through Gemini with a rules fallback.
+    </td>
+    <td width="33%" valign="top">
+      <b>95% interval</b><br>
+      A holdout group never sees AI. Lift is reported with a confidence interval, not assumed.
+    </td>
+    <td width="33%" valign="top">
+      <b>0 keys</b><br>
+      Clone and run: an in-memory store, simulated payments and rules instead of the model.
+    </td>
+  </tr>
+</table>
 
-Traditional online storefronts rely on static recommendation widgets, generic discount popups, and isolated chatbots that do not actively participate in transaction conversion. When a customer drops off during checkout or experiences a bank payment gateway failure, revenue is lost permanently.
+The banner's numbers come from simulated shoppers, so they show the machinery working, not a
+real result. With real traffic, the same page is the one that tells a merchant whether the AI
+earns its keep.
 
-## 💡 Solution
+## Stack
 
-**ANTARA** is an autonomous AI agentic commerce platform that continuously monitors customer intent, executes intelligent tool actions (dynamic bundles, cross-sells, payment recovery links), and calculates exact incremental AI revenue attribution for online merchants.
+![Next.js](https://img.shields.io/badge/Next.js_14-22272e?style=flat-square&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React_18-22272e?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-22272e?style=flat-square&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-22272e?style=flat-square&logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-22272e?style=flat-square&logo=supabase&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini-22272e?style=flat-square&logo=googlegemini&logoColor=white)
+![Razorpay](https://img.shields.io/badge/Razorpay-22272e?style=flat-square&logo=razorpay&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-22272e?style=flat-square&logo=vercel&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-22272e?style=flat-square&logo=vitest&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-22272e?style=flat-square&logo=githubactions&logoColor=white)
 
----
+| Layer | What it uses |
+|---|---|
+| Interface | Next.js 14 App Router, React 18, Tailwind CSS, Recharts, Framer Motion, lucide-react, SWR |
+| Server | Next.js route handlers, zod validation on every input, server-sent events for the live dashboard |
+| Data | Supabase Postgres: JSON documents, SQL functions for atomic writes, row level security; an in-memory store with no keys |
+| Auth | Supabase Auth (`@supabase/ssr`), merchant and read-only viewer roles, per-IP rate limits in Postgres |
+| AI | Gemini API with JSON-schema output, timeouts, a retry and a rules fallback; every call logged |
+| Payments | Razorpay test mode: orders, Checkout, Payment Links, signed webhooks; a built-in simulator with no keys |
+| Ops | Vercel, GitHub Actions (CI and a 10-minute abandoned-checkout sweep), Vitest |
 
-## 🤖 5 Specialized AI Agents Architecture
+## Screens
 
-Rather than relying on a single monolithic prompt, ANTARA implements a decoupled multi-agent architecture where each agent consumes commerce events and invokes specialized tools:
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screens/store.png" alt="Storefront with the AI assistant"><br><sub>Storefront and the assistant</sub></td>
+    <td width="50%"><img src="docs/assets/screens/dashboard.png" alt="Merchant dashboard overview"><br><sub>Merchant dashboard</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/screens/experiment.png" alt="Experiment report: treatment against holdout with confidence intervals"><br><sub>Experiment report (simulated traffic)</sub></td>
+    <td width="50%"><img src="docs/assets/screens/activity.png" alt="Live activity feed of events and agent decisions"><br><sub>Live activity feed</sub></td>
+  </tr>
+</table>
 
-1. **Intent Intelligence Agent** (`IntentAgent`)
-   - **Purpose**: Decodes natural language search queries, browsing behavior, and viewed products into structured JSON intent (`intent`, `confidence`, `budget`, `preferences`, `urgency`).
-   - **Tools**: `searchProducts()`, `getProductDetails()`, `getCustomerHistory()`.
-
-2. **Commerce Recommendation Agent** (`RecommendationAgent`)
-   - **Purpose**: Selects optimal primary products and complementary accessories with human-readable rationales based on catalog relevance and inventory popularity.
-   - **Tools**: `searchProducts()`, `recommendBundle()`.
-
-3. **Revenue Growth Agent** (`GrowthAgent`)
-   - **Purpose**: Evaluates purchase probability vs upsell likelihood to offer timely dynamic bundles (+15% AOV) and personalized cross-sells.
-   - **Tools**: `calculateCartValue()`, `calculateDiscount()`, `calculateConversionProbability()`, `recommendBundle()`.
-
-4. **Revenue Recovery Agent** (`RecoveryAgent`)
-   - **Purpose**: Detects checkout payment failures and cart abandonments, deploying instant Razorpay Payment Links with personalized 15-minute priority dispatch perks.
-   - **Tools**: `createPaymentLink()`, `triggerRecoveryAction()`, `logAgentAction()`.
-
-5. **Autonomous Growth Analyst** (`AnalystAgent`)
-   - **Purpose**: Continuously audits merchant conversion metrics, attributes incremental AI revenue, and generates automated growth campaigns based on stored database metrics.
-   - **Tools**: `calculateExpectedRevenue()`, `logAgentAction()`.
-
-### How the agents use Gemini (and when they don't)
-
-Every agent decision goes through one server-side function, `runDecision()` in `src/server/ai/decision.ts`:
-
-1. If AI is off (no `GEMINI_API_KEY`, or the Settings switch is off) or the per-minute budget is spent, the agent's **built-in rules** answer.
-2. Otherwise Gemini (`gemini-3.5-flash`) is called with a **JSON schema** that only allows server-supplied options: enum values and candidate product ids. It has an 8 s timeout (3 s inside the payment-failure webhook) and one retry on 429/5xx.
-3. The answer is validated with **zod**. Anything outside the contract, such as an unknown product id, a made-up incentive or an extra field, is rejected and the rules answer instead.
-4. Every call is logged (prompt, model output, latency, reason for any fallback), and every decision carries `source: 'llm' | 'rules'`. The UI shows it as a **Gemini** / **Rules** badge, and the Explainability drawer shows the exact prompt and output.
-
-**What the model may decide:** which category a chat message belongs to, which products to suggest (from candidates the server picked), which allowed incentive to offer, and the explanation text.
-**What it never decides:** prices, discounts, totals, payment links, order status or attributed revenue. Those are always computed by server code, so a prompt-injection message cannot change them.
-
----
-
-## 🏗 System Architecture Diagram (Mermaid)
+## How it fits together
 
 ```mermaid
-flowchart TD
-    Customer([Customer / Shopper]) -->|Searches & Views Products| Frontend[Next.js App Router Storefront]
-    Frontend -->|Emits Commerce Event| EventSystem[Internal Event System]
-    
-    EventSystem --> IntentAgent[Intent Intelligence Agent]
-    IntentAgent -->|Structured Intent JSON| RecommendationAgent[Commerce Recommendation Agent]
-    RecommendationAgent -->|Catalog Match & Rationale| GrowthAgent[Revenue Growth Agent]
-    
-    GrowthAgent -->|Tool Call: recommendBundle| ToolLayer[Tool Execution Layer]
-    ToolLayer -->|Dynamic Bundle Offer| Frontend
-    
-    Frontend -->|Checkout Order| RazorpayService[Razorpay Integration Service]
-    RazorpayService -->|Create Order / Verify Sig| RazorpayAPI[Razorpay API / Test Simulator]
-    
-    RazorpayAPI -->|Payment Captured / Webhook| WebhookEndpoint[POST /api/webhooks/razorpay]
-    WebhookEndpoint -->|Order Finalized| AttributionEngine[AI Revenue Attribution Engine]
-    
-    AttributionEngine -->|Attributes Incremental Rev| MerchantDashboard[Merchant Dashboard]
-    MerchantDashboard --> AnalystAgent[Autonomous Growth Analyst]
-
-    %% Payment Failure Recovery Flow
-    RazorpayAPI -->|Payment Failed Event| RecoveryAgent[Revenue Recovery Agent]
-    RecoveryAgent -->|Tool Call: createPaymentLink| RazorpayAPI
-    RazorpayAPI -->|Recovery Payment Link| Customer
+flowchart LR
+  shopper([Shopper]) --> store[Storefront]
+  merchant([Merchant]) --> dash[Dashboard]
+  store --> api[API routes]
+  dash --> api
+  api --> agents[Five agents]
+  agents --> gemini[(Gemini)]
+  agents -.fallback.-> rules[Rules]
+  api --> db[(Supabase Postgres)]
+  api <--> rzp[(Razorpay)]
+  rzp -->|signed webhooks| api
+  db -->|server-sent events| dash
+  gha[GitHub Actions] -->|sweep every 10 min| api
 ```
 
----
+Every flow, with sequence diagrams and the decisions behind it, is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## 💳 Razorpay Integration & Recovery Flow
+> [!NOTE]
+> **Start here if you are reviewing the code.**
+> - [`src/server/experiment.ts`](src/server/experiment.ts): arm assignment and the lift maths (Wald, Welch t)
+> - [`src/server/payments.ts`](src/server/payments.ts): the payment state machine, idempotent under webhook replays
+> - [`src/server/ai/decision.ts`](src/server/ai/decision.ts): the one door to Gemini, with timeouts, validation and the rules fallback
+> - [`supabase/migrations/`](supabase/migrations/): the schema and the SQL functions that make writes atomic
 
-ANTARA integrates Razorpay for standard checkout and automated payment recovery:
+<details>
+<summary><b>How each flow works</b></summary>
 
-1. **Standard Checkout**:
-   - Frontend calls `POST /api/payments/create-order`
-   - Server initializes Razorpay Order (`RazorpayService.createOrder()`)
-   - Frontend completes payment -> backend verifies signature via HMAC SHA256 (`POST /api/payments/verify`)
+- **Checkout.** The server prices the cart again from the catalog, opens a Razorpay order and records a pending order. Payment is confirmed by a signature check and by Razorpay's webhook, whichever arrives first; both go through one idempotent state machine.
+- **AI agents.** A chat message is routed to one of five agents. Gemini answers within a time limit and in a fixed JSON shape; if it is off, slow, over budget or wrong, the rules answer instead, and the UI says which.
+- **A/B holdout.** Each session's group comes from a hash of its id (keyed by a server secret for new experiments). Holdout shoppers get no AI at all, enforced on the server. The Experiment page compares the groups and says "not enough data" until it has enough.
+- **Payment recovery.** A failed payment or an abandoned checkout gets a Razorpay payment link from the Recovery Agent, for treatment shoppers only.
+- **Live dashboard.** A server-sent-events stream pushes new events; the browser reconnects where it left off.
+- **Guided demo.** `/demo` runs two scripted scenarios: a growth journey and a failed payment that gets recovered.
 
-2. **Payment Link Recovery**:
-   - When a payment failure occurs (`PAYMENT_FAILED` event), `RecoveryAgent` triggers `createPaymentLink()`
-   - Generates an instant Razorpay Payment Link (`https://rzp.io/l/antara_...`)
-   - Webhook listener `POST /api/webhooks/razorpay` captures `payment_link.paid` and updates Recovered Revenue metrics on the Merchant Dashboard.
+Depth: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
----
+</details>
 
-## ⚙️ Environment Variables
+<details>
+<summary><b>Run it locally</b></summary>
 
-**No keys are needed.** With an empty `.env.local` (or none at all) ANTARA runs in demo mode: the AI agents use deterministic fallback logic, and Razorpay calls go to a built-in simulator that signs payments with a demo secret and passes them through the *same* server-side verification code used with real keys.
-
-To use real services, copy `.env.example` to `.env.local` and fill in what you have — every variable is documented there:
-
-| Variable | Purpose |
-|---|---|
-| `DEMO_MODE` | Demo tools (`/demo`, `/api/demo/*`, payment simulator) are on unless this is exactly `false` (production builds included). They are off next to real-money keys (`rzp_live_…`); with Razorpay **test** keys they keep working and their orders are tagged *Simulated*. With `DEMO_MODE=false` and no Razorpay keys, checkout answers 503. |
-| `GEMINI_API_KEY` | Live Gemini decisions (free key from aistudio.google.com). AI runs only when this is set **and** the AI switch is on. |
-| `GEMINI_MODEL` / `GEMINI_MAX_CALLS_PER_MINUTE` | Model id (default `gemini-3.5-flash`) and a per-minute call cap (default 20) that protects the free tier. |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay **test** keys. Real Razorpay is used only when the key id starts with `rzp_test_`/`rzp_live_` and a secret is set. The browser gets the key id from the create-order API, so there is no `NEXT_PUBLIC_` Razorpay variable. |
-| `RAZORPAY_WEBHOOK_SECRET` | Must match the webhook secret in the Razorpay dashboard. With live keys and no secret, all webhooks are rejected. |
-| `AI_MODE` | Starting value of the AI switch: `live` = on at startup. Change it any time in *Dashboard → Settings*. |
-| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | With all three, data is stored in Supabase Postgres and `/dashboard` needs a login. Without them: in-memory data, no login. |
-| `DEMO_VIEWER_PASSWORD` | Password of the shared read-only account behind the login page's *Try the demo* button (server only). |
-| `CRON_SECRET` | Protects the nightly demo reset (`vercel.json`) and `npm run db:seed`. |
-
-**Razorpay webhook setup** (only with real keys): in the Razorpay dashboard → *Settings → Webhooks*, add `<your public app URL>/api/webhooks/razorpay` with the events `payment.captured`, `payment.failed` and `payment_link.paid`. For local testing, expose port 3000 with a tunnel such as ngrok.
-
-> Full Supabase + Vercel + Razorpay test-mode setup, step by step: [docs/DEPLOY.md](docs/DEPLOY.md).
-
-### Storage, login and limits
-
-- **One storage interface, two implementations** (`src/server/repo/`): Supabase Postgres when its keys are set, an in-memory store otherwise (and in every unit test). A shared contract test suite proves both behave the same; `SUPABASE_CONTRACT_TEST=1` runs it against the real project.
-- **Atomic writes**: every multi-step change that must not half-happen — a payment outcome (order, payment row, stock, customer metrics, AI credit and the webhook event id), a recovery-link claim, a rate-limit token, the reset — is one Postgres function, so two Vercel instances handling the same Razorpay event cannot double count.
-- **Row level security** is on for every table with no policies; only the server's secret key can read or write. The browser never queries tables.
-- **Login**: Supabase Auth with cookie sessions. Roles come from a `profiles` table: `merchant` (the owner) or `viewer` (the shared demo account). Every dashboard API checks the role on the server; a viewer's write gets `403 READ_ONLY_DEMO`.
-- **Rate limits** per IP per minute, counted in Postgres so they hold across instances: AI routes 10, checkout 20, demo scenarios 5, login 10, other public POSTs 60. The Razorpay webhook is never limited. The Gemini free-tier budget uses the same counter.
-- **Nightly reset** at 03:00 IST (Vercel cron) puts the demo data back; login accounts are untouched.
-
----
-
-## 🚀 How to Run Locally
+No keys needed:
 
 ```bash
-# 1. Install Dependencies
 npm install
-
-# 2. Run Development Server
 npm run dev
-
-# 3. Open Browser
-# Storefront: http://localhost:3000/shop
-# Merchant Dashboard: http://localhost:3000/dashboard
-# Guided Demo Control Panel: http://localhost:3000/demo
 ```
 
-## 🧪 Tests and Checks
+Then open `http://localhost:3000/shop` (store), `/dashboard` (merchant) and `/demo` (guided scenarios).
+With no keys the data lives in memory, payments go through a built-in simulator that uses the same
+verification code as real Razorpay, and the agents answer from rules.
+
+To use real services, copy `.env.example` to `.env.local`; every variable is documented there.
+Getting each free key, step by step: [docs/SETUP_KEYS.md](docs/SETUP_KEYS.md). Deploying to Vercel
+with Supabase: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+</details>
+
+<details>
+<summary><b>Tests and checks</b></summary>
 
 ```bash
-npm test             # Vitest unit + API route tests
+npm test             # Vitest: unit and API route tests
 npm run type-check   # TypeScript
 npm run lint         # ESLint, including the client/server import boundary
-npm run build        # Production build
+npm run build        # production build
 ```
 
-Server-only modules (data store, agents, AI provider, Razorpay service, `src/server/*`) start with `import 'server-only'`, and an ESLint rule forbids importing them from pages and components. Browser code talks to the server only through the `/api` routes via `src/lib/api`.
+CI runs all four on every push. The storage contract runs against both stores; with
+`SUPABASE_CONTRACT_TEST=1` it also runs against a real Supabase project, including concurrent writes.
+
+</details>
+
+<details>
+<summary><b>Known limits</b></summary>
+
+- Razorpay runs in test mode only. Live keys switch the demo tools off.
+- Recovery links are created and shown to the merchant, not sent to the shopper by email or SMS.
+- One store per deployment.
+- A demo store gets little real traffic, so real experiment results usually read "not enough data". Simulated shoppers fill the gap and are labelled everywhere they appear.
+- The report can be read at any time; there is no correction for peeking yet.
+- Demo data resets every night at 03:00 IST.
+
+What a real launch needs, and in what order: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+</details>
 
 ---
 
-## 🧪 Measured AI Impact, Abandoned Checkouts, Live Dashboard (Phase 4)
-
-**Holdout experiment.** Every shopper session is put in a group by a hash of its session id:
-by default 80% *treatment* (sees AI) and 20% *holdout* (never sees AI: no bundles, intent
-summaries, cart suggestions, assistant or recovery links). The server enforces it: AI routes
-answer a holdout session with `{ arm: 'holdout' }` instead of calling the model, and a failed or
-abandoned holdout checkout gets no recovery link. *Dashboard → Experiment* compares conversion
-and average order value between the groups, with 95% confidence intervals (Wald for conversion,
-Welch for order value), and says "not enough data" until each group has at least 100 sessions and
-10 conversions. The merchant can change the holdout share (0–50%) and restart, which reshuffles
-everyone and starts the numbers from zero.
-
-*Honest limitation:* a demo store gets very little real traffic, so real results will usually read
-"not enough data". **Simulate 200 shoppers** adds synthetic sessions with assumed rates (4.5% vs
-3.5% conversion). They are stored marked `simulated`, left out of the numbers unless
-"Include simulated traffic" is on, and labelled whenever they are shown. They are not results.
-
-**Abandoned cart = abandoned checkout.** Carts live in the shopper's browser, so the server first
-learns about a purchase when the shopper enters their details and taps Pay (a pending order). A
-pending order idle for longer than `abandonAfterMinutes` (default 30, settable 5–1440) is
-abandoned: a treatment shopper gets the Recovery Agent's payment link, and a holdout shopper is
-flagged and left alone. The sweep runs every ~10 minutes from a GitHub Action (Vercel's free cron
-is daily only) and from a button on *Dashboard → Orders*. It handles at most 20 orders per run,
-oldest first; a failure is retried on the next run.
-
-**Live dashboard.** `GET /api/stream` is a server-sent-events stream. It polls the events table by
-its insertion sequence every 2 s, pushes new activity, sends a heartbeat every 15 s and closes
-after ~50 s (serverless functions cannot hold a connection forever). The browser's EventSource
-reconnects with `Last-Event-ID` and resumes where it stopped. While the stream is live the
-dashboard shows **Live**, pushed events appear in the activity feed at once and every widget
-refreshes. The 4-second polling drops to a 60-second fallback while live.
-
----
-
-## 🎯 Guided Demo Scenarios
-
-Open `/demo` to run investor & judge demonstrations:
-- **Run AI Growth Demo**: Automated 7-step walkthrough demonstrating intent decoding → bundle selection → Razorpay order → revenue attribution.
-- **Simulate Failed Payment**: 5-step walkthrough simulating bank payment failure → Recovery Agent trigger → Razorpay Payment Link creation → payment recovery completion.
-
----
-
-## 🛡 Security & Best Practices
-
-- Secret keys (`RAZORPAY_KEY_SECRET`, `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DEMO_VIEWER_PASSWORD`, `CRON_SECRET`) are kept exclusively server-side and never exposed to client bundles.
-- The merchant dashboard and its APIs require a Supabase login; the read-only demo role is enforced by the server, not just the UI.
-- Webhook payloads are verified using HMAC SHA256 signature verification.
-- Zero-config demo fallback ensures the application runs immediately without requiring paid API credentials.
+Built by Nishant Tubnani · [github.com/fwnishaant](https://github.com/fwnishaant)
