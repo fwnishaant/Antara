@@ -15,10 +15,10 @@ import {
   ShieldCheck,
   BrainCircuit,
 } from 'lucide-react';
-import { Product, type DecisionSource } from '@/types';
+import { Product, type Arm, type DecisionSource } from '@/types';
 import { formatINR } from '@/lib/utils';
 import { ApiError, apiSend } from '@/lib/api/client';
-import { holdoutResponse, knownArm } from '@/lib/api/arm';
+import { ARM_EVENT, holdoutResponse, knownArm, lookUpArm } from '@/lib/api/arm';
 import { getSessionId } from '@/lib/session';
 import { ProductImage } from '@/components/common/ProductImage';
 
@@ -67,11 +67,22 @@ export const AiShoppingAssistant: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [inputQuery, setInputQuery] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
-  // Holdout shoppers never see the assistant. The arm comes from the exposure call; until it is
-  // known the assistant shows, and the server still refuses AI to a holdout session.
-  const [hidden, setHidden] = useState(false);
+  // Holdout shoppers never see the assistant, so it waits until this tab's arm is known (from the
+  // exposure call, or looked up). If the lookup fails it shows: the server still refuses AI to a
+  // holdout session.
+  const [hidden, setHidden] = useState(true);
   useEffect(() => {
-    if (knownArm() === 'holdout') setHidden(true);
+    let active = true;
+    const apply = (arm: Arm | null) => {
+      if (active) setHidden(arm === 'holdout');
+    };
+    const onArm = () => apply(knownArm());
+    window.addEventListener(ARM_EVENT, onArm);
+    void lookUpArm(getSessionId()).then(apply);
+    return () => {
+      active = false;
+      window.removeEventListener(ARM_EVENT, onArm);
+    };
   }, []);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { repo } from '@/server/repo';
 import { auth } from '@/server/auth';
-import { streamEvents } from '@/server/stream';
+import { GAP_WAIT_MS, streamEvents } from '@/server/stream';
+import type { CommerceEvent } from '@/types';
 import { GET as streamRoute } from '@/app/api/stream/route';
 import type { NewEvent } from '@/server/repo/types';
 
@@ -149,5 +150,49 @@ describe('GET /api/stream', () => {
       expect(ids(out.text)).toEqual([e2.seq]);
       ctl.abort();
     }
+  });
+});
+
+describe('deferred minor #10: late-committed events', () => {
+  const ev = (seq: number) => ({ id: `evt_${seq}`, seq, type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 's', metadata: { seq }, timestamp: new Date().toISOString() }) as CommerceEvent;
+
+  /** A fake events table where a lower seq can appear after a higher one (commit order ≠ seq order). */
+  function fakeTable(initial: number[]) {
+    const rows = new Map<number, CommerceEvent>(initial.map((s) => [s, ev(s)]));
+    vi.spyOn(repo, 'getEventsAfter').mockImplementation(async (cursor: number, limit: number) =>
+      [...rows.values()].filter((e) => e.seq! > cursor).sort((a, b) => a.seq! - b.seq!).slice(0, limit),
+    );
+    return { commit: (seq: number) => rows.set(seq, ev(seq)) };
+  }
+
+  it('still pushes an event whose seq was skipped because it committed late', async () => {
+    const table = fakeTable([11]);
+    const out = collect(streamEvents({ cursor: 9, signal: new AbortController().signal, pollMs: 1000 }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(payloads(out.text).map((e) => e.seq)).toEqual([11]);
+    // Until 10 shows up, a reconnect must resume before it.
+    expect(lastId(out.text)).toBe(9);
+    table.commit(10);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(payloads(out.text).map((e) => e.seq).sort()).toEqual([10, 11]);
+    expect(lastId(out.text)).toBe(11);
+  });
+
+  it('gives up on a seq that never commits (a rolled-back insert) and moves the cursor on', async () => {
+    fakeTable([11, 12]);
+    const out = collect(streamEvents({ cursor: 9, signal: new AbortController().signal, pollMs: 1000, lifeMs: 60_000 }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(lastId(out.text)).toBe(9);
+    await vi.advanceTimersByTimeAsync(GAP_WAIT_MS + 1000);
+    expect(lastId(out.text)).toBe(12);
+    expect(payloads(out.text).map((e) => e.seq)).toEqual([11, 12]);
+  });
+
+  it('does not push simulated shoppers (deferred minor #5)', async () => {
+    const rows = [{ ...ev(1), metadata: { simulated: true } }, ev(2)];
+    vi.spyOn(repo, 'getEventsAfter').mockImplementation(async (cursor: number) => rows.filter((e) => e.seq! > cursor));
+    const out = collect(streamEvents({ cursor: 0, signal: new AbortController().signal }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(payloads(out.text).map((e) => e.seq)).toEqual([2]);
   });
 });

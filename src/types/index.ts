@@ -252,6 +252,8 @@ export interface ExperimentConfig {
   /** 0–100: share of sessions that never see AI. */
   holdoutPercent: number;
   startedAt: string;
+  /** Arms use a keyed hash (server secret), so they cannot be computed from the public id. Unset on experiments started before this existed. */
+  keyed?: boolean;
 }
 
 export interface ArmTotals {

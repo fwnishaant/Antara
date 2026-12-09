@@ -398,6 +398,29 @@ export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): vo
       expect(withSim.treatment).toEqual({ sessions: 1, converted: 1, orders: 1, revenue: 700, revenueSq: 490_000 });
     });
 
+    it('getEvents leaves out simulated shoppers but keeps real and simulated:false events (deferred #5)', async () => {
+      await r.recordEvents([
+        completed('s_sim_feed', 'treatment', 500, 'exp_feed', true),
+        { type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 'sess_real_feed', metadata: { n: 1 } },
+        { type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 'sess_real_feed', metadata: { n: 2, simulated: false } },
+      ]);
+      const events = await r.getEvents();
+      expect(events.some((e) => e.metadata?.simulated === true)).toBe(false);
+      expect(events.filter((e) => e.sessionId === 'sess_real_feed')).toHaveLength(2);
+    });
+
+    it('experimentTotals survives malformed simulated and total values (deferred #2)', async () => {
+      await r.recordEvents([
+        exposure('s_bad', 'treatment', 'exp_bad'),
+        { ...exposure('s_bad2', 'treatment', 'exp_bad'), metadata: { experimentId: 'exp_bad', arm: 'treatment', simulated: 'yes' } },
+        { ...completed('s_bad', 'treatment', 0, 'exp_bad'), metadata: { experimentId: 'exp_bad', arm: 'treatment', sessionId: 's_bad', total: 'lots' } },
+        completed('s_bad', 'treatment', 300, 'exp_bad'),
+      ]);
+      const totals = await r.experimentTotals('exp_bad', false);
+      // "yes" is not the boolean true, so that exposure counts as real; "lots" counts as 0.
+      expect(totals.treatment).toEqual({ sessions: 2, converted: 1, orders: 2, revenue: 300, revenueSq: 90_000 });
+    });
+
     it('getSettings fills defaults for fields missing from stored settings', async () => {
       await r.updateSettings({ experiment: undefined, abandonAfterMinutes: undefined } as unknown as Partial<SystemSettings>);
       const s = await r.getSettings();

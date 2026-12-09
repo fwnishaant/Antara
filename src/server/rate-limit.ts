@@ -2,7 +2,7 @@ import 'server-only';
 import { HttpError } from '@/server/http';
 import { repo } from '@/server/repo';
 
-export type RateLimitGroup = 'ai' | 'checkout' | 'scenario' | 'auth' | 'public';
+export type RateLimitGroup = 'ai' | 'checkout' | 'scenario' | 'auth' | 'public' | 'exposure';
 
 /** Requests allowed per client IP per minute, by route group. The Razorpay webhook is never limited. */
 export const RATE_LIMITS: Record<RateLimitGroup, number> = {
@@ -11,6 +11,8 @@ export const RATE_LIMITS: Record<RateLimitGroup, number> = {
   scenario: 5,
   auth: 10,
   public: 60,
+  // Experiment exposure and arm lookups: a real tab needs about one per 10 minutes.
+  exposure: 20,
 };
 
 const WINDOW_SECONDS = 60;

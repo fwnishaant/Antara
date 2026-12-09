@@ -147,8 +147,9 @@ export class MemoryRepo implements Repo {
 
   // --- events ---
   async getEvents() {
-    // Exposures are bookkeeping for the experiment, one per shopper session: not activity.
-    return copy(this.events.filter((e) => e.type !== 'EXPERIMENT_EXPOSED').slice(0, LIST_LIMIT));
+    // Exposures are bookkeeping for the experiment, one per shopper session, and simulated shoppers
+    // exist only for the experiment report: neither is activity.
+    return copy(this.events.filter((e) => e.type !== 'EXPERIMENT_EXPOSED' && e.metadata?.simulated !== true).slice(0, LIST_LIMIT));
   }
   async recordEvent(e: NewEvent) {
     return copy(this.insertEvent(e));

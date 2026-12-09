@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armFor, buildReport, fnv1a } from '@/server/experiment';
+import { armFor, buildReport, fnv1a, tCritical95, welchDf } from '@/server/experiment';
 import type { ArmTotals, ExperimentConfig } from '@/types';
 
 const exp = (overrides: Partial<ExperimentConfig> = {}): ExperimentConfig => ({
@@ -140,8 +140,90 @@ describe('buildReport', () => {
       false,
     );
     expect(r.aovLift.diff).toBeCloseTo(200, 6);
-    const expectedWidth = 2 * 1.96 * Math.sqrt(800 ** 2 / 50 + 800 ** 2 / 30);
+    // Welch–Satterthwaite df here is about 61.2, so the critical value is t ≈ 1.9995, not z = 1.96.
+    const expectedWidth = 2 * 1.9995 * Math.sqrt(800 ** 2 / 50 + 800 ** 2 / 30);
     expect(Math.abs(r.aovLift.ciHigh - r.aovLift.ciLow - expectedWidth)).toBeLessThan(1);
+  });
+
+  it('widens the AOV interval with Student t when each arm has only ~10 orders (deferred minor #6)', () => {
+    const r = buildReport(
+      {
+        treatment: totals({ sessions: 200, converted: 10, ...revenueFor(10, 2600, 800) }),
+        holdout: totals({ sessions: 200, converted: 10, ...revenueFor(10, 2400, 800) }),
+      },
+      exp(),
+      false,
+    );
+    const se = Math.sqrt(800 ** 2 / 10 + 800 ** 2 / 10);
+    // df = 18 here; t(18) = 2.101.
+    expect((r.aovLift.ciHigh - r.aovLift.ciLow) / (2 * se)).toBeCloseTo(2.101, 2);
+  });
+});
+
+describe('tCritical95', () => {
+  it('matches the two-sided 95% Student t table', () => {
+    for (const [df, t] of [[1, 12.706], [2, 4.303], [3, 3.182], [5, 2.571], [10, 2.228], [18, 2.101], [30, 2.042], [120, 1.98]] as const) {
+      expect(tCritical95(df)).toBeCloseTo(t, 2);
+    }
+  });
+
+  it('tends to z = 1.96 for large or unknown df, and is never below it', () => {
+    expect(tCritical95(Infinity)).toBe(1.96);
+    expect(tCritical95(Number.NaN)).toBe(1.96);
+    expect(tCritical95(1e6)).toBeCloseTo(1.96, 3);
+    for (let df = 1; df < 500; df += 0.5) expect(tCritical95(df)).toBeGreaterThanOrEqual(1.96);
+  });
+
+  it('is conservative below 1 df', () => {
+    expect(tCritical95(0.5)).toBe(tCritical95(1));
+  });
+});
+
+describe('welchDf', () => {
+  it('is n1 + n2 - 2 for equal variances and sizes', () => {
+    expect(welchDf(100, 10, 100, 10)).toBeCloseTo(18, 9);
+  });
+
+  it('is Infinity when no arm has two orders (the interval is then not used)', () => {
+    expect(welchDf(0, 1, 0, 1)).toBe(Infinity);
+    expect(welchDf(0, 0, 0, 0)).toBe(Infinity);
+  });
+});
+
+describe('keyed arms (deferred minor #3)', () => {
+  it('cannot be computed from the public experiment id alone', () => {
+    let differs = 0;
+    for (let i = 0; i < 1000; i++) {
+      const s = `sess_${i}`;
+      if (armFor(s, exp({ holdoutPercent: 50, keyed: true }), 'secret-a') !== armFor(s, exp({ holdoutPercent: 50 }))) differs++;
+    }
+    expect(differs).toBeGreaterThanOrEqual(100);
+  });
+
+  it('depends on the server secret, and is stable for one secret', () => {
+    let differs = 0;
+    for (let i = 0; i < 1000; i++) {
+      const s = `sess_${i}`;
+      const e = exp({ holdoutPercent: 50, keyed: true });
+      expect(armFor(s, e, 'secret-a')).toBe(armFor(s, e, 'secret-a'));
+      if (armFor(s, e, 'secret-a') !== armFor(s, e, 'secret-b')) differs++;
+    }
+    expect(differs).toBeGreaterThanOrEqual(100);
+  });
+
+  it('still holds out about the configured share', () => {
+    let holdout = 0;
+    for (let i = 0; i < 10_000; i++) if (armFor(`sess_${i}`, exp({ keyed: true }), 'secret-a') === 'holdout') holdout++;
+    expect(holdout / 10_000).toBeGreaterThan(0.18);
+    expect(holdout / 10_000).toBeLessThan(0.22);
+  });
+
+  it('leaves an unkeyed (pre-existing) experiment on the old hash, so a running test is not reshuffled', () => {
+    for (let i = 0; i < 200; i++) {
+      const s = `sess_${i}`;
+      const old = fnv1a(`exp_1:${s}`) % 100 < 20 ? 'holdout' : 'treatment';
+      expect(armFor(s, exp(), 'secret-a')).toBe(old);
+    }
   });
 });
 

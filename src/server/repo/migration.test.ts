@@ -97,3 +97,25 @@ describe('Supabase migration: Phase 4', () => {
     expect(sql4()).toContain('on public.events (seq)');
   });
 });
+
+describe('Phase 4 minors migration (deferred #2)', () => {
+  const minors = fs
+    .readFileSync(path.resolve(__dirname, '../../../supabase/migrations/20261211000000_phase4_minors.sql'), 'utf8')
+    .toLowerCase();
+
+  it('redefines experiment_totals without casts that a malformed event can break', () => {
+    expect(minors).toContain('create or replace function public.experiment_totals(');
+    expect(minors).not.toContain('::boolean');
+    expect(minors).not.toMatch(/->>'total'\)::numeric/);
+    expect(minors).toContain("jsonb_typeof(m->'total') = 'number'");
+  });
+
+  it('indexes events by experiment id', () => {
+    expect(minors).toMatch(/create index if not exists \w+ on public\.events \(\(data->'metadata'->>'experimentid'\)\)/);
+  });
+
+  it('keeps the new function away from the browser keys', () => {
+    expect(minors).toContain('revoke execute on all functions in schema public from public, anon, authenticated');
+    expect(minors).toContain('grant execute on all functions in schema public to service_role');
+  });
+});
