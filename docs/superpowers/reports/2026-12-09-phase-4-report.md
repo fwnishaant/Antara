@@ -23,16 +23,23 @@ Verification on the branch: `npm test` 401 passed / 1 skipped, `tsc`, `lint` and
    (same as Vercel). Then *Actions → Abandoned checkout sweep → Run workflow* once.
 3. Merge to `main` (Vercel deploys production from `main`).
 
-## Live acceptance — pending
+## Live acceptance — passed 2026-12-09
 
-Not run yet: it needs steps 1–3. Checks:
-1. Experiment page loads.
-2. "Simulate 200 shoppers" changes the numbers only with the toggle on.
-3. A pending test checkout older than 30 min gets a link after the next workflow run.
-4. Dashboard activity updates within ~3 s of a shop action.
-5. A holdout session (holdout 50%, fresh incognito sessions) sees no AI blocks.
-Also run `SUPABASE_CONTRACT_TEST=1 npx vitest run src/server/repo/supabase.contract.test.ts`:
-the Phase 4 SQL has so far been checked by text tests only, never on Postgres.
+Owner steps 1–3 done (migration applied, `APP_URL` + `CRON_SECRET` set, sweep workflow green,
+merged to `main`). All 5 checks passed on https://antara-nu-coral.vercel.app:
+1. ✅ Experiment page loads.
+2. ✅ "Simulate 200 shoppers" changes the numbers only with the toggle on.
+3. ✅ A pending test checkout older than 30 min gets a link after the next workflow run.
+4. ✅ Dashboard activity updates within ~3 s of a shop action — after the fix below.
+5. ✅ A holdout session (holdout 50%, fresh incognito sessions) sees no AI blocks.
+
+Live Supabase contract tests
+(`SUPABASE_CONTRACT_TEST=1 npx vitest run src/server/repo/supabase.contract.test.ts`): 29/29 pass,
+so the Phase 4 SQL is now checked on Postgres.
+
+**Fix found by check 4 (`c73d6e6`):** the activity page fetched and merged live customer events but
+never rendered them, so live updates were invisible. It now has a Customer Events list, with
+readable labels from `src/lib/eventLabels.ts`.
 
 ## Final review
 
@@ -70,7 +77,7 @@ seen failing first, except where noted:
 - `claimRecovery` returns the claim time. The SQL is a new `claim_recovery_at` function, so the deployed Phase 3 code keeps working during rollout. Cost: the old `claim_recovery` stays in the schema unused.
 - Health caches only the store figures for 10 s, and a failed read is not cached. Cost: none.
 - `apply_payment_transition` is redefined in full in the Phase 4 migration. Cost: its body now exists in two migrations; the later one wins.
-- The report is written after the review. Live acceptance waits for the owner steps. Cost: until then, Phase 4 is verified locally only.
+- The report is written after the review. Live acceptance ran after the owner steps and passed on 2026-12-09. Cost: none.
 
 ## Deferred minors
 
