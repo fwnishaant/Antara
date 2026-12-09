@@ -1,16 +1,26 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ShoppingBag, LayoutDashboard, Sparkles, Terminal, ArrowRight } from 'lucide-react';
 import { Logo } from '@/components/common/Logo';
 import { DemoBanner } from '@/components/common/DemoBanner';
+import { recordExposure } from '@/lib/api/arm';
+import { getSessionId } from '@/lib/session';
+
+/** Store pages a shopper can see AI on: visiting one enters the session into the holdout experiment. */
+const STORE_PATHS = ['/shop', '/cart', '/checkout'];
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
 
   const isMerchantDashboard = pathname?.startsWith('/dashboard');
+  const isStorePage = STORE_PATHS.some((p) => pathname === p || pathname?.startsWith(`${p}/`));
+
+  useEffect(() => {
+    if (isStorePage) void recordExposure(getSessionId());
+  }, [isStorePage]);
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md font-sans">
