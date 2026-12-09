@@ -7,7 +7,7 @@ on:
     branches: [main, develop]
 
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '26' # same as the Vercel project; supabase-js needs Node 22+ (native WebSocket)
 
 jobs:
   build-and-lint:
