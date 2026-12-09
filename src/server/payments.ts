@@ -157,6 +157,8 @@ export async function finalizeCapturedPayment(input: {
   razorpayPaymentId: string;
   method?: string;
   webhookEventId?: string;
+  /** 'reconcile': found by the reconciliation job (a missed webhook); marked on the event. */
+  source?: 'reconcile';
 }): Promise<{ order: Order; alreadyProcessed: boolean }> {
   const existing = await repo.getOrderByRazorpayOrderId(input.razorpayOrderId);
   if (!existing) throw orderNotFound();
@@ -190,7 +192,12 @@ export async function finalizeCapturedPayment(input: {
         customerId: existing.customerId,
         customerName: existing.customerName,
         sessionId: sessionOf(existing),
-        metadata: { orderId: existing.id, razorpayPaymentId: input.razorpayPaymentId, amount: existing.totalAmount },
+        metadata: {
+          orderId: existing.id,
+          razorpayPaymentId: input.razorpayPaymentId,
+          amount: existing.totalAmount,
+          ...(input.source === 'reconcile' ? { reconciled: true } : {}),
+        },
       }
     ),
   });
@@ -342,6 +349,8 @@ export async function handlePaymentLinkPaid(input: {
   webhookEventId?: string;
   /** The link's reference id from Razorpay (our order id): finds the order if the link id was never saved. */
   referenceId?: string;
+  /** 'reconcile': found by the reconciliation job (a missed webhook); marked on the event. */
+  source?: 'reconcile';
 }): Promise<{ order: Order; alreadyProcessed: boolean }> {
   const existing =
     (await repo.getOrderByPaymentLinkId(input.paymentLinkId)) ??
@@ -384,7 +393,12 @@ export async function handlePaymentLinkPaid(input: {
         customerId: existing.customerId,
         customerName: existing.customerName,
         sessionId: sessionOf(existing),
-        metadata: { orderId: existing.id, paymentLinkId: input.paymentLinkId, amount: existing.totalAmount },
+        metadata: {
+          orderId: existing.id,
+          paymentLinkId: input.paymentLinkId,
+          amount: existing.totalAmount,
+          ...(input.source === 'reconcile' ? { reconciled: true } : {}),
+        },
       }
     ),
   });

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ShoppingBag, CheckCircle2, AlertTriangle, Sparkles, CreditCard, ArrowUpRight, Clock } from 'lucide-react';
+import { ShoppingBag, CheckCircle2, AlertTriangle, Sparkles, CreditCard, ArrowUpRight, Clock, RefreshCw } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { useRole } from '@/lib/api/useRole';
 import { ApiError, apiSend } from '@/lib/api/client';
@@ -9,12 +9,28 @@ import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
 import { Order } from '@/types';
 import { sweepSummary, type SweepCounts } from '@/lib/sweepSummary';
+import { reconcileSummary, type ReconcileCounts } from '@/lib/reconcileSummary';
 
 export default function OrdersDashboardPage() {
   const { data: orders = [], error, mutate } = useApi<Order[]>('/api/orders');
   const { isViewer } = useRole();
   const [sweeping, setSweeping] = useState(false);
   const [sweepMessage, setSweepMessage] = useState<string | null>(null);
+  const [reconciling, setReconciling] = useState(false);
+  const [reconcileMessage, setReconcileMessage] = useState<string | null>(null);
+
+  const runReconcile = async () => {
+    setReconciling(true);
+    setReconcileMessage(null);
+    try {
+      setReconcileMessage(reconcileSummary(await apiSend<ReconcileCounts>('/api/reconcile', 'POST')));
+      await mutate();
+    } catch (err) {
+      setReconcileMessage(err instanceof ApiError ? err.message : 'Reconciliation failed — please try again.');
+    } finally {
+      setReconciling(false);
+    }
+  };
 
   const runSweep = async () => {
     setSweeping(true);
@@ -58,6 +74,15 @@ export default function OrdersDashboardPage() {
             </button>
             <span className="text-[10px] text-zinc-500">Also runs every 10 minutes. Abandoned = details entered, never paid.</span>
             {sweepMessage && <span className="text-[11px] font-semibold text-teal-700 dark:text-teal-400">{sweepMessage}</span>}
+            <button
+              onClick={runReconcile}
+              disabled={reconciling}
+              className="mt-2 flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl border border-zinc-300 text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Reconcile with Razorpay
+            </button>
+            <span className="text-[10px] text-zinc-500">Also runs hourly. Finds paid orders whose webhook never arrived.</span>
+            {reconcileMessage && <span className="text-[11px] font-semibold text-teal-700 dark:text-teal-400">{reconcileMessage}</span>}
           </div>
         )}
       </div>
