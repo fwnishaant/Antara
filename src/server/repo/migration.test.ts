@@ -49,3 +49,28 @@ describe('Supabase migration', () => {
     for (const body of fns) expect(body.slice(0, body.indexOf('$$'))).toContain('set search_path = public');
   });
 });
+
+const phase4Path = path.resolve(__dirname, '../../../supabase/migrations/20261210000000_phase4.sql');
+
+describe('Supabase migration: Phase 4', () => {
+  const sql4 = () => fs.readFileSync(phase4Path, 'utf8').toLowerCase();
+
+  it('defines the experiment aggregate', () => {
+    expect(sql4()).toContain('create or replace function public.experiment_totals(exp_id text, include_simulated boolean)');
+  });
+
+  it('keeps its functions away from the browser keys', () => {
+    expect(sql4()).toContain('revoke execute on all functions in schema public from public, anon, authenticated');
+    expect(sql4()).toContain('grant execute on all functions in schema public to service_role');
+  });
+
+  it('pins search_path on every function', () => {
+    const fns = sql4().split('create or replace function').slice(1);
+    expect(fns.length).toBeGreaterThan(0);
+    for (const body of fns) expect(body.slice(0, body.indexOf('$$'))).toContain('set search_path = public');
+  });
+
+  it('indexes events by seq for the live stream', () => {
+    expect(sql4()).toContain('on public.events (seq)');
+  });
+});

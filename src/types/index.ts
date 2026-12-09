@@ -56,7 +56,8 @@ export type EventType =
   | 'AI_OFFER_CREATED'
   | 'AI_RECOVERY_TRIGGERED'
   | 'AI_RECOVERY_SUCCESS'
-  | 'AI_BUNDLE_ACCEPTED';
+  | 'AI_BUNDLE_ACCEPTED'
+  | 'EXPERIMENT_EXPOSED';
 
 export interface CommerceEvent {
   id: string;
@@ -66,6 +67,8 @@ export interface CommerceEvent {
   customerName?: string;
   sessionId: string;
   metadata: Record<string, any>;
+  /** Insertion order, set by the repo; the live-stream cursor. */
+  seq?: number;
 }
 
 export type AgentId =
@@ -159,6 +162,14 @@ export interface Order {
   recoveryClaimedAt?: string;
   /** Created by the payment simulator (demo tools), not by a real Razorpay checkout. */
   simulated?: boolean;
+  /** The shopper's browser session, and the experiment and arm it was in, when the order was created. */
+  sessionId?: string;
+  experimentId?: string;
+  arm?: Arm;
+  /** Set by the abandoned-checkout sweep. */
+  abandonedAt?: string;
+  /** No AI recovery because the shopper is in the holdout group. */
+  recoverySkipped?: 'holdout';
   createdAt: string;
   isAiAttributed: boolean;
   aiActionId?: string;
@@ -225,6 +236,51 @@ export interface SystemSettings {
   webhookConnected: boolean;
   merchantName: string;
   storeName: string;
+  experiment: ExperimentConfig;
+  /** A pending checkout idle longer than this is treated as abandoned. */
+  abandonAfterMinutes: number;
+}
+
+export type Arm = 'treatment' | 'holdout';
+
+export interface ExperimentConfig {
+  id: string;
+  /** 0–100: share of sessions that never see AI. */
+  holdoutPercent: number;
+  startedAt: string;
+}
+
+export interface ArmTotals {
+  /** Distinct exposed sessions. */
+  sessions: number;
+  /** Distinct sessions with a completed order. */
+  converted: number;
+  orders: number;
+  revenue: number;
+  /** Sum of squared order totals, for the AOV variance. */
+  revenueSq: number;
+}
+
+export interface ExperimentTotals {
+  treatment: ArmTotals;
+  holdout: ArmTotals;
+}
+
+export interface LiftEstimate {
+  diff: number;
+  relative: number | null;
+  ciLow: number;
+  ciHigh: number;
+  significant: boolean;
+}
+
+export interface ExperimentReport {
+  experiment: ExperimentConfig;
+  includeSimulated: boolean;
+  enoughData: boolean;
+  arms: Record<Arm, ArmTotals & { conversionRate: number; aov: number }>;
+  conversionLift: LiftEstimate;
+  aovLift: LiftEstimate;
 }
 
 export interface AnalyticsSummary {

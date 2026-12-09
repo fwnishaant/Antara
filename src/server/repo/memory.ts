@@ -10,6 +10,7 @@ import {
   SEEDED_PRODUCTS,
   SEEDED_SEGMENTS,
   initialSettings,
+  withSettingsDefaults,
 } from '@/lib/db/data';
 import { HttpError } from '@/server/http';
 import { summarizeAnalytics } from '@/server/repo/analytics';
@@ -30,6 +31,9 @@ import type {
   AgentInfo,
   AiCallLog,
   AnalyticsSummary,
+  Arm,
+  ArmTotals,
+  ExperimentTotals,
   Campaign,
   CommerceEvent,
   Customer,
@@ -77,6 +81,8 @@ export class MemoryRepo implements Repo {
   private webhookEvents = new Set<string>();
   private tokens = new Map<string, { windowStart: number; count: number }>();
   private orderSeq = ORDER_NUMBER_BASE;
+  /** Never reset, like a Postgres sequence: a stream cursor stays valid across a demo reset. */
+  private eventSeq = 0;
 
   constructor() {
     this.seed();
@@ -85,7 +91,9 @@ export class MemoryRepo implements Repo {
   private seed() {
     this.products = copy(SEEDED_PRODUCTS);
     this.customers = copy(SEEDED_CUSTOMERS);
-    this.events = copy(SEEDED_EVENTS);
+    // Stored newest first; seq counts up from the oldest seed, like the Postgres bigserial.
+    this.events = copy(SEEDED_EVENTS).map((e, i, all) => ({ ...e, seq: this.eventSeq + all.length - i }));
+    this.eventSeq += SEEDED_EVENTS.length;
     this.agents = copy(SEEDED_AGENTS);
     this.actions = copy(SEEDED_ACTIONS);
     this.orders = copy(SEEDED_ORDERS);
@@ -139,13 +147,51 @@ export class MemoryRepo implements Repo {
 
   // --- events ---
   async getEvents() {
-    return copy(this.events.slice(0, LIST_LIMIT));
+    // Exposures are bookkeeping for the experiment, one per shopper session: not activity.
+    return copy(this.events.filter((e) => e.type !== 'EXPERIMENT_EXPOSED').slice(0, LIST_LIMIT));
   }
   async recordEvent(e: NewEvent) {
     return copy(this.insertEvent(e));
   }
+  async recordEvents(events: NewEvent[]) {
+    for (const e of events) this.insertEvent(e);
+  }
+  async getEventsAfter(cursor: number, limit: number) {
+    const after: CommerceEvent[] = [];
+    // Newest first in storage: walk back until the cursor, then return ascending.
+    for (const e of this.events) {
+      if ((e.seq ?? 0) <= cursor) break;
+      after.push(e);
+    }
+    return copy(after.reverse().slice(0, limit));
+  }
+  async experimentTotals(experimentId: string, includeSimulated: boolean): Promise<ExperimentTotals> {
+    const empty = (): ArmTotals => ({ sessions: 0, converted: 0, orders: 0, revenue: 0, revenueSq: 0 });
+    const totals: ExperimentTotals = { treatment: empty(), holdout: empty() };
+    const exposed = { treatment: new Set<string>(), holdout: new Set<string>() };
+    const converted = { treatment: new Set<string>(), holdout: new Set<string>() };
+    for (const e of this.events) {
+      const m = e.metadata ?? {};
+      if (m.experimentId !== experimentId || (m.simulated === true && !includeSimulated)) continue;
+      if (m.arm !== 'treatment' && m.arm !== 'holdout') continue;
+      const arm = m.arm as Arm;
+      if (e.type === 'EXPERIMENT_EXPOSED') exposed[arm].add(e.sessionId);
+      if (e.type === 'ORDER_COMPLETED') {
+        const total = Number(m.total) || 0;
+        converted[arm].add(String(m.sessionId ?? e.sessionId));
+        totals[arm].orders += 1;
+        totals[arm].revenue += total;
+        totals[arm].revenueSq += total * total;
+      }
+    }
+    for (const arm of ['treatment', 'holdout'] as const) {
+      totals[arm].sessions = exposed[arm].size;
+      totals[arm].converted = converted[arm].size;
+    }
+    return totals;
+  }
   private insertEvent(e: NewEvent): CommerceEvent {
-    const event: CommerceEvent = { ...copy(e), id: uniqueId('evt'), timestamp: new Date().toISOString() };
+    const event: CommerceEvent = { ...copy(e), id: uniqueId('evt'), timestamp: new Date().toISOString(), seq: ++this.eventSeq };
     this.events.unshift(event);
     return event;
   }
@@ -308,7 +354,7 @@ export class MemoryRepo implements Repo {
 
   // --- settings & analytics ---
   async getSettings() {
-    return copy(this.settings);
+    return copy(withSettingsDefaults(this.settings));
   }
   async updateSettings(updates: Partial<SystemSettings>) {
     this.settings = merge(this.settings, updates);

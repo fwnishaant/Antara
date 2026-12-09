@@ -7,6 +7,7 @@ import type {
   CommerceEvent,
   Customer,
   CustomerSegment,
+  ExperimentTotals,
   GrowthOpportunity,
   Order,
   PaymentTransaction,
@@ -72,9 +73,19 @@ export interface Repo {
   addCustomer(c: Omit<Customer, 'id'>): Promise<Customer>;
   updateCustomer(id: string, updates: Partial<Customer>): Promise<void>;
 
-  /** Newest first, at most LIST_LIMIT. */
+  /** Newest first, at most LIST_LIMIT, without EXPERIMENT_EXPOSED bookkeeping events. */
   getEvents(): Promise<CommerceEvent[]>;
   recordEvent(e: NewEvent): Promise<CommerceEvent>;
+  /** Many events in one write (synthetic experiment traffic). */
+  recordEvents(events: NewEvent[]): Promise<void>;
+  /** Events with seq > cursor, oldest first, each with its seq; at most `limit`. All types included. */
+  getEventsAfter(cursor: number, limit: number): Promise<CommerceEvent[]>;
+  /**
+   * Per arm for one experiment: distinct EXPERIMENT_EXPOSED sessions, and ORDER_COMPLETED conversions
+   * (distinct sessions, count, sum and sum of squares of metadata.total). Events with
+   * metadata.simulated = true count only when includeSimulated.
+   */
+  experimentTotals(experimentId: string, includeSimulated: boolean): Promise<ExperimentTotals>;
 
   getAgents(): Promise<AgentInfo[]>;
   /** Newest first, at most LIST_LIMIT. */
