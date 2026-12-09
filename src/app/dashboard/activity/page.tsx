@@ -9,6 +9,7 @@ import { formatINR, formatDate } from '@/lib/utils';
 import { AgentAction, CommerceEvent } from '@/types';
 import { ExplainabilityDrawer } from '@/components/common/ExplainabilityDrawer';
 import { SourceBadge } from '@/components/common/SourceBadge';
+import { describeEvent } from '@/lib/eventLabels';
 
 export default function ActivityDashboardPage() {
   const { data, error } = useApi<{ actions: AgentAction[]; events: CommerceEvent[] }>('/api/agents/activity');
@@ -40,6 +41,34 @@ export default function ActivityDashboardPage() {
             Chronological audit of customer events, agent decisions, Razorpay payment links, and revenue attribution.
           </p>
         </div>
+      </div>
+
+      {/* Customer events — live rows arrive over the stream */}
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-subtle">
+        <div className="p-4 border-b border-zinc-100 dark:border-zinc-800">
+          <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Customer Events</h3>
+        </div>
+        {events.length === 0 ? (
+          <p className="p-5 text-xs text-zinc-500">No customer events yet.</p>
+        ) : (
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800 max-h-96 overflow-y-auto">
+            {events.slice(0, 50).map((e) => {
+              const { label, detail } = describeEvent(e);
+              return (
+                <li key={e.id} className="px-5 py-3 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{label}</span>
+                    {detail && <span className="text-xs text-zinc-500 ml-2 truncate">{detail}</span>}
+                    <span className="block text-[10px] text-zinc-400 font-mono truncate">
+                      {e.customerName ?? e.customerId ?? 'guest'} · {e.sessionId}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-zinc-400 font-mono shrink-0">{formatDate(e.timestamp)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
       {/* Activity Timeline List */}
