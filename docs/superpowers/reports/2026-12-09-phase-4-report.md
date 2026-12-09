@@ -85,7 +85,7 @@ All 11 fixed after acceptance (2026-12-09), each with a test seen failing first 
 `confirm`) and the assistant wiring in #9 (its lookup helper is tested).
 
 1. ✅ Fixed. The Live dot flashed "Reconnecting…" for about 3 s every 50 s. It now stays "Live" through the planned stream recycle and shows "Reconnecting…" only after 6 s down (`src/lib/api/liveStatus.ts`), so polling no longer speeds up in the gap.
-2. ✅ Fixed (needs migration `20261211000000_phase4_minors.sql`). `experiment_totals` no longer casts with `::boolean` / `::numeric`: only JSON `true` counts as simulated and a non-number `total` counts as 0, matching the memory store. A partial index on `metadata.experimentId` stops each report load scanning the events table.
+2. ✅ Fixed (migration `20261211000000_phase4_minors.sql`, applied). `experiment_totals` no longer casts with `::boolean` / `::numeric`: only JSON `true` counts as simulated and a non-number `total` counts as 0, matching the memory store. A partial index on `metadata.experimentId` stops each report load scanning the events table.
 3. ✅ Fixed. Arms of experiments started from now on (restart or demo reset) use an HMAC keyed by a server secret (`EXPERIMENT_SECRET`, else `CRON_SECRET`, else the Supabase service key), so they can't be computed from the public id. The running experiment keeps its plain hash (`keyed` unset) so nobody is reshuffled mid-test. Exposure and arm lookups have their own limit: 20/min per IP.
 4. ✅ Fixed. Both sweep routes set `maxDuration = 60`.
 5. ✅ Fixed. Simulated shoppers are left out of `getEvents` (both stores) and the live stream, so they never reach the Activity feed. They still count in the experiment report when "Include simulated traffic" is on.
@@ -96,7 +96,6 @@ All 11 fixed after acceptance (2026-12-09), each with a test seen failing first 
 10. ✅ Fixed. The stream remembers a seq it skipped, pushes the event when it commits late, and keeps the browser's resume point before it. It gives up after 10 s (a rolled-back insert) or on holes over 50.
 11. ✅ Fixed (Phase 3 #2). Unlimited lists page with `.range()` in steps of 1000 until a short page, skipping a row already seen if an insert shifts the pages.
 
-Owner steps for these: run `supabase/migrations/20261211000000_phase4_minors.sql` in the Supabase SQL
-editor, then `SUPABASE_CONTRACT_TEST=1 npx vitest run src/server/repo/supabase.contract.test.ts`
-(two new contract tests cover #2 and #5 on Postgres). Optional: set `EXPERIMENT_SECRET` on Vercel;
+Owner steps done 2026-12-09: `supabase/migrations/20261211000000_phase4_minors.sql` applied, and the
+live Supabase contract tests pass 31/31 (two new ones cover #2 and #5 on Postgres). Optional: set `EXPERIMENT_SECRET` on Vercel;
 without it the keyed hash uses `CRON_SECRET`.
