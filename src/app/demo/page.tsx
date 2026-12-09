@@ -71,13 +71,13 @@ export default function DemoControlPanelPage() {
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-amber-700 mb-1">
               <Terminal className="w-4 h-4" />
-              <span>Developer & Judge Demo Control Center</span>
+              <span>Demo control center</span>
             </div>
             <h1 className="text-2xl font-black text-zinc-900 tracking-tight">
               Guided Scenario Simulator
             </h1>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Instantly trigger complete agentic commerce workflows for live investor & judge demonstrations.
+              Run complete agentic commerce workflows from start to finish.
             </p>
           </div>
 

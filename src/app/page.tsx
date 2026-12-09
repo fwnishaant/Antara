@@ -29,7 +29,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 text-teal-800 text-xs font-bold border border-teal-200 shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-teal-600" />
-            Razorpay AI Builder Track 1 — AI Growth & Agentic Commerce
+            AI shopping agents, measured against a holdout
           </div>
 
           <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-zinc-900 tracking-tight leading-[1.08] max-w-5xl mx-auto">
@@ -157,7 +157,7 @@ export default function LandingPage() {
       <footer className="border-t border-zinc-200 bg-white py-12 mt-16 text-center text-xs text-zinc-500 font-sans">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
           <Logo />
-          <span>ANTARA — Built for Razorpay AI Builder Internship 2026</span>
+          <span>ANTARA — built by Nishant Tubnani</span>
           <div className="flex items-center gap-4 text-zinc-600 font-medium">
             <Link href="/shop" className="hover:underline">Storefront</Link>
             <Link href="/dashboard" className="hover:underline">Dashboard</Link>
