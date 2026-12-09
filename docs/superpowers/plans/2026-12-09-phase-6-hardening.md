@@ -138,7 +138,9 @@ it.each([
   ['hi', 'GENERAL_CONVERSATION'],
   ['my payment failed', 'PAYMENT_RECOVERY'],
   ['show me headphones under 5k', /* whatever detectCategory returns today */ ''],
-])('rulesRoute(%s) keeps today\'s category', (q, expected) => { /* … */ });
+])('rulesRoute(%s) keeps today\'s category', (q, expected) => {
+  expect(rulesRoute(q).category).toBe(expected);
+});
 it('extractAmount reads 5k, ₹2,000 and Rs 500', () => {
   expect(extractAmount('under 5k')).toBe(5000);
   expect(extractAmount('₹2,000')).toBe(2000);
@@ -194,7 +196,7 @@ Fill each expected value by running today's orchestrator in the rules mode (the 
 - Create: `src/server/ai/eval/router-cases.ts`
 - Create: `src/server/ai/eval/router.eval.test.ts`
 - Modify: `package.json` (add the script `"eval": "vitest run src/server/ai/eval"`)
-- Modify: `vitest.config.*` only if `*.eval.test.ts` is not already matched by the default include. Check this first.
+- No Vitest config change: `router.eval.test.ts` ends in `.test.ts`, so `npm test` runs the rules part on every run and in CI.
 
 **Interfaces:**
 - Consumes: `rulesRoute`, `routeMessage` and `ROUTABLE_CATEGORIES` (Task 2), and `promptVersion` (Task 3).
