@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="Antara. Conversion with AI 5.33% versus 2.72% for the holdout; lift +2.61 points, 95% confidence interval +0.68 to +4.54. Simulated traffic.">
+  <rect x="0.5" y="0.5" width="1279" height="399" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="56" y="72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="28" font-weight="600" fill="#e6edf3">Antara</text>
+  <text x="1224" y="70" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace" font-size="13" fill="#7d8590">conversion · treatment vs holdout · simulated traffic</text>
+  <line x1="56" y1="100" x2="1224" y2="100" stroke="#30363d"/>
+  <g stroke="#21262d"><line x1="210" y1="124" x2="210" y2="284"/><line x1="310" y1="124" x2="310" y2="284"/><line x1="410" y1="124" x2="410" y2="284"/><line x1="510" y1="124" x2="510" y2="284"/><line x1="610" y1="124" x2="610" y2="284"/><line x1="710" y1="124" x2="710" y2="284"/><line x1="810" y1="124" x2="810" y2="284"/></g>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace" font-size="11" fill="#6e7681" text-anchor="middle"><text x="210" y="302">0%</text><text x="410" y="302">2%</text><text x="610" y="302">4%</text><text x="810" y="302">6%</text></g>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace" font-size="13" fill="#7d8590">
+    <text x="56" y="153">treatment</text>
+    <text x="56" y="205">holdout</text>
+    <text x="56" y="257">lift, 95% CI</text>
+  </g>
+  <rect x="210" y="136" width="533.0" height="24" rx="3" fill="#e8a33d"/>
+  <rect x="210" y="188.5" width="272.0" height="23" rx="3" fill="#6b737d" fill-opacity="0.18" stroke="#6b737d" stroke-dasharray="5 4"/>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace" font-size="14">
+    <text x="755" y="153" fill="#e6edf3">5.33%<tspan fill="#7d8590" font-size="12" dx="10">85 / 1,595</tspan></text>
+    <text x="494" y="205" fill="#e6edf3">2.72%<tspan fill="#7d8590" font-size="12" dx="10">11 / 405</tspan></text>
+  </g>
+  <line x1="210" y1="236" x2="210" y2="268" stroke="#7d8590" stroke-dasharray="3 3"/>
+  <g stroke="#e8a33d" stroke-width="2">
+    <line x1="278" y1="252" x2="664" y2="252"/>
+    <line x1="278" y1="245" x2="278" y2="259"/>
+    <line x1="664" y1="245" x2="664" y2="259"/>
+  </g>
+  <circle cx="471" cy="252" r="5" fill="#e8a33d"/>
+  <line x1="944" y1="124" x2="944" y2="284" stroke="#30363d"/>
+  <text x="976" y="150" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#7d8590">Conversion lift from AI</text>
+  <text x="976" y="200" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace" font-size="44" font-weight="500" fill="#e8a33d">+2.61<tspan font-size="20" dx="8">pp</tspan></text>
+  <text x="976" y="232" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace" font-size="13" fill="#c9d1d9">95% CI +0.68 to +4.54 pp</text>
+  <text x="976" y="256" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace" font-size="12" fill="#6e7681">2,000 sessions · 20% holdout</text>
+  <line x1="56" y1="324" x2="1224" y2="324" stroke="#30363d"/>
+  <text x="56" y="362" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#c9d1d9">Shopping agents for an online store, measured against shoppers who never see them.</text>
+</svg>
