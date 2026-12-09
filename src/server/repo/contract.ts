@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { HttpError } from '@/server/http';
 import { initialSettings } from '@/lib/db/data';
-import type { AiCallLog, Order } from '@/types';
+import type { AiCallLog, Order, SystemSettings } from '@/types';
 import type { NewOrder, PaymentTransition, Repo } from '@/server/repo/types';
 
 /*
@@ -297,5 +297,84 @@ export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): vo
       expect((await r.getEvents())[0].metadata.i).toBe(204);
       expect((await r.getActions()).length).toBeLessThanOrEqual(200);
     }, 60_000);
+
+    // --- Phase 4: experiment + live stream ---
+
+    const exposure = (sessionId: string, arm: 'treatment' | 'holdout', experimentId = 'exp_t', simulated = false) => ({
+      type: 'EXPERIMENT_EXPOSED' as const,
+      customerId: 'guest',
+      sessionId,
+      metadata: simulated ? { experimentId, arm, simulated } : { experimentId, arm },
+    });
+    const completed = (sessionId: string, arm: 'treatment' | 'holdout', total: number, experimentId = 'exp_t', simulated = false) => ({
+      type: 'ORDER_COMPLETED' as const,
+      customerId: 'guest',
+      sessionId,
+      metadata: { orderId: `ord_${sessionId}`, experimentId, arm, sessionId, total, ...(simulated ? { simulated } : {}) },
+    });
+
+    it('recordEvents inserts all events in one call', async () => {
+      await r.recordEvents([
+        { type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 'sess_batch', metadata: { n: 1 } },
+        { type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 'sess_batch', metadata: { n: 2 } },
+        { type: 'SEARCH_PERFORMED', customerId: 'guest', sessionId: 'sess_batch', metadata: { n: 3 } },
+      ]);
+      const ns = (await r.getEvents()).filter((e) => e.sessionId === 'sess_batch').map((e) => e.metadata.n);
+      expect(ns.sort()).toEqual([1, 2, 3]);
+    });
+
+    it('getEvents leaves out EXPERIMENT_EXPOSED', async () => {
+      await r.recordEvent(exposure('sess_hidden', 'treatment'));
+      expect((await r.getEvents()).some((e) => e.type === 'EXPERIMENT_EXPOSED')).toBe(false);
+    });
+
+    it('getEventsAfter returns events after the cursor in seq order', async () => {
+      const start = (await r.getEventsAfter(0, 10_000)).reduce((max, e) => Math.max(max, e.seq!), 0);
+      await r.recordEvent({ type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 'sess_cursor', metadata: { n: 1 } });
+      await r.recordEvent({ type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 'sess_cursor', metadata: { n: 2 } });
+      await r.recordEvent({ type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 'sess_cursor', metadata: { n: 3 } });
+      const all = await r.getEventsAfter(start, 50);
+      expect(all.map((e) => e.metadata.n)).toEqual([1, 2, 3]);
+      for (const e of all) expect(typeof e.seq).toBe('number');
+      const rest = await r.getEventsAfter(all[0].seq!, 50);
+      expect(rest.map((e) => e.metadata.n)).toEqual([2, 3]);
+      expect(rest[0].seq!).toBeLessThan(rest[1].seq!);
+      expect(await r.getEventsAfter(all[2].seq!, 50)).toEqual([]);
+    });
+
+    it('experimentTotals counts distinct exposed sessions and completed-order conversions', async () => {
+      await r.recordEvents([
+        exposure('s1', 'treatment'),
+        exposure('s1', 'treatment'),
+        exposure('s2', 'treatment'),
+        exposure('s3', 'holdout'),
+        completed('s1', 'treatment', 1000),
+      ]);
+      const totals = await r.experimentTotals('exp_t', false);
+      expect(totals.treatment).toEqual({ sessions: 2, converted: 1, orders: 1, revenue: 1000, revenueSq: 1_000_000 });
+      expect(totals.holdout).toEqual({ sessions: 1, converted: 0, orders: 0, revenue: 0, revenueSq: 0 });
+    });
+
+    it('experimentTotals only counts the given experiment', async () => {
+      await r.recordEvents([exposure('s_old', 'treatment', 'exp_old'), completed('s_old', 'treatment', 500, 'exp_old'), exposure('s_new', 'holdout', 'exp_new')]);
+      const totals = await r.experimentTotals('exp_new', false);
+      expect(totals.treatment.sessions).toBe(0);
+      expect(totals.treatment.orders).toBe(0);
+      expect(totals.holdout.sessions).toBe(1);
+    });
+
+    it('experimentTotals leaves out simulated traffic unless asked', async () => {
+      await r.recordEvents([exposure('s_sim', 'treatment', 'exp_s', true), completed('s_sim', 'treatment', 700, 'exp_s', true)]);
+      expect((await r.experimentTotals('exp_s', false)).treatment.sessions).toBe(0);
+      const withSim = await r.experimentTotals('exp_s', true);
+      expect(withSim.treatment).toEqual({ sessions: 1, converted: 1, orders: 1, revenue: 700, revenueSq: 490_000 });
+    });
+
+    it('getSettings fills defaults for fields missing from stored settings', async () => {
+      await r.updateSettings({ experiment: undefined, abandonAfterMinutes: undefined } as unknown as Partial<SystemSettings>);
+      const s = await r.getSettings();
+      expect(s.experiment).toEqual({ id: 'exp_1', holdoutPercent: 20, startedAt: '2026-12-09T00:00:00.000Z' });
+      expect(s.abandonAfterMinutes).toBe(30);
+    });
   });
 }

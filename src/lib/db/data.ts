@@ -960,11 +960,24 @@ export const INITIAL_SETTINGS: SystemSettings = {
   webhookConnected: true,
   merchantName: 'AeroCraft Commerce',
   storeName: 'ANTARA Official Storefront',
+  experiment: { id: 'exp_1', holdoutPercent: 20, startedAt: '2026-12-09T00:00:00.000Z' },
+  abandonAfterMinutes: 30,
 };
 
 /** Settings for a fresh store. Reads AI_MODE now (not at import) so env changes apply on reset. */
 export function initialSettings(): SystemSettings {
-  return { ...INITIAL_SETTINGS, aiMode: process.env.AI_MODE === 'live' ? 'live' : 'demo' };
+  return {
+    ...INITIAL_SETTINGS,
+    experiment: { ...INITIAL_SETTINGS.experiment },
+    aiMode: process.env.AI_MODE === 'live' ? 'live' : 'demo',
+  };
+}
+
+/** Stored settings from before a field existed get that field's default (Phase 4 added experiment fields). */
+export function withSettingsDefaults(stored: Partial<SystemSettings> | undefined): SystemSettings {
+  const base = initialSettings();
+  if (!stored) return base;
+  return { ...base, ...stored, experiment: { ...base.experiment, ...(stored.experiment ?? {}) } };
 }
 
 export const INITIAL_ANALYTICS: AnalyticsSummary = {

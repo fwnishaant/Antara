@@ -11,6 +11,7 @@ import {
   SEEDED_PRODUCTS,
   SEEDED_SEGMENTS,
   initialSettings,
+  withSettingsDefaults,
 } from '@/lib/db/data';
 import { HttpError } from '@/server/http';
 import { summarizeAnalytics, type AnalyticsTotals } from '@/server/repo/analytics';
@@ -33,6 +34,7 @@ import type {
   CommerceEvent,
   Customer,
   CustomerSegment,
+  ExperimentTotals,
   GrowthOpportunity,
   Order,
   PaymentTransaction,
@@ -152,13 +154,53 @@ export class SupabaseRepo implements Repo {
   }
 
   // --- events ---
-  getEvents() {
-    return this.list<CommerceEvent>('events', LIST_LIMIT);
+  async getEvents() {
+    // Exposures are experiment bookkeeping (one per shopper session), not activity.
+    const { data, error } = await this.db
+      .from('events')
+      .select('data')
+      .neq('data->>type', 'EXPERIMENT_EXPOSED')
+      .order('seq', { ascending: false })
+      .limit(LIST_LIMIT);
+    if (error) fail('list events', error.message);
+    return (data ?? []).map((r: { data: CommerceEvent }) => r.data);
   }
   async recordEvent(e: NewEvent) {
     const event: CommerceEvent = { ...e, id: uniqueId('evt'), timestamp: new Date().toISOString() };
     await this.insert('events', event);
     return event;
+  }
+  async recordEvents(events: NewEvent[]) {
+    if (events.length === 0) return;
+    const now = new Date().toISOString();
+    const rows = events.map((e) => {
+      const event: CommerceEvent = { ...e, id: uniqueId('evt'), timestamp: now };
+      return { id: event.id, data: event };
+    });
+    const { error } = await this.db.from('events').insert(rows);
+    if (error) fail('insert events', error.message);
+  }
+  async getEventsAfter(cursor: number, limit: number) {
+    const { data, error } = await this.db
+      .from('events')
+      .select('seq,data')
+      .gt('seq', cursor)
+      .order('seq', { ascending: true })
+      .limit(limit);
+    if (error) fail('events after', error.message);
+    return (data ?? []).map((r: { seq: number; data: CommerceEvent }) => ({ ...r.data, seq: Number(r.seq) }));
+  }
+  async experimentTotals(experimentId: string, includeSimulated: boolean) {
+    const raw = await this.rpc<ExperimentTotals>('experiment_totals', { exp_id: experimentId, include_simulated: includeSimulated });
+    // numeric columns arrive as JSON numbers; normalise defensively.
+    const arm = (a: ExperimentTotals['treatment']) => ({
+      sessions: Number(a.sessions),
+      converted: Number(a.converted),
+      orders: Number(a.orders),
+      revenue: Number(a.revenue),
+      revenueSq: Number(a.revenueSq),
+    });
+    return { treatment: arm(raw.treatment), holdout: arm(raw.holdout) };
   }
 
   // --- agents & actions ---
@@ -254,7 +296,7 @@ export class SupabaseRepo implements Repo {
 
   // --- settings & analytics ---
   async getSettings() {
-    return (await this.findBy<SystemSettings>('settings', 'id', SETTINGS_ID)) ?? initialSettings();
+    return withSettingsDefaults(await this.findBy<SystemSettings>('settings', 'id', SETTINGS_ID));
   }
   async updateSettings(updates: Partial<SystemSettings>) {
     await this.patch('settings', SETTINGS_ID, updates);
