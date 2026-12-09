@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import type { CommerceEvent } from '@/types';
+import { createLiveStatusGate, type LiveStatus } from './liveStatus';
 
 /*
  * One EventSource per dashboard tab on /api/stream. Pushed events are kept (newest first, max 50)
@@ -10,7 +11,7 @@ import type { CommerceEvent } from '@/types';
  * catch up at once instead of waiting for their slow fallback poll.
  */
 
-export type LiveStatus = 'live' | 'reconnecting' | 'off';
+export type { LiveStatus };
 
 const MAX_EVENTS = 50;
 const REVALIDATE_DEBOUNCE_MS = 500;
@@ -26,6 +27,7 @@ export function LiveUpdatesProvider({ children }: { children: React.ReactNode })
     if (typeof EventSource === 'undefined') return;
     let source: EventSource | null = null;
     let debounce: ReturnType<typeof setTimeout> | undefined;
+    const gate = createLiveStatusGate(setStatus);
 
     const onCommerce = (msg: Event) => {
       let event: CommerceEvent;
@@ -44,14 +46,14 @@ export function LiveUpdatesProvider({ children }: { children: React.ReactNode })
     const open = () => {
       if (source) return;
       source = new EventSource('/api/stream');
-      source.onopen = () => setStatus('live');
-      source.onerror = () => setStatus('reconnecting');
+      source.onopen = () => gate.opened();
+      source.onerror = () => gate.dropped();
       source.addEventListener('commerce', onCommerce);
     };
     const close = () => {
       source?.close();
       source = null;
-      setStatus('off');
+      gate.closed();
     };
 
     // Each open stream keeps a serverless function busy: none for a tab nobody is looking at.

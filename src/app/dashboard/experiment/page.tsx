@@ -115,12 +115,14 @@ export default function ExperimentPage() {
       return `Added ${inserted} simulated events (200 shoppers). Showing simulated traffic.`;
     });
 
-  const restart = () =>
-    run(async () => {
-      const percent = holdout ?? report?.experiment.holdoutPercent ?? 20;
+  const restart = () => {
+    const percent = holdout ?? report?.experiment.holdoutPercent ?? 20;
+    if (!confirm(`Restart the experiment with ${percent}% holdout? The numbers so far start again from zero.`)) return;
+    return run(async () => {
       await apiSend<ExperimentReport>('/api/experiment/restart', 'POST', { holdoutPercent: percent });
       return `New experiment started with ${percent}% holdout. Numbers start from zero.`;
     });
+  };
 
   return (
     <div className="space-y-8 font-sans pb-12">

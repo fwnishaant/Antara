@@ -8,13 +8,7 @@ import { ApiError, apiSend } from '@/lib/api/client';
 import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
 import { Order } from '@/types';
-
-interface SweepResult {
-  checked: number;
-  recovered: string[];
-  skipped: string[];
-  errors: { orderId: string; code: string }[];
-}
+import { sweepSummary, type SweepCounts } from '@/lib/sweepSummary';
 
 export default function OrdersDashboardPage() {
   const { data: orders = [], error, mutate } = useApi<Order[]>('/api/orders');
@@ -26,12 +20,7 @@ export default function OrdersDashboardPage() {
     setSweeping(true);
     setSweepMessage(null);
     try {
-      const r = await apiSend<SweepResult>('/api/abandoned/sweep', 'POST');
-      setSweepMessage(
-        r.checked === 0
-          ? 'No abandoned checkouts right now.'
-          : `${r.checked} abandoned: ${r.recovered.length} recovery link(s) sent, ${r.skipped.length} holdout, ${r.errors.length} failed (retried next run).`,
-      );
+      setSweepMessage(sweepSummary(await apiSend<SweepCounts>('/api/abandoned/sweep', 'POST')));
       await mutate();
     } catch (err) {
       setSweepMessage(err instanceof ApiError ? err.message : 'The sweep failed — please try again.');
@@ -124,8 +113,11 @@ export default function OrdersDashboardPage() {
                     </span>
                   )}
                   {ord.abandonedAt && ord.recovery && (
-                    <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
-                      Recovery link sent
+                    <span
+                      className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200"
+                      title="Antara made a payment link for this checkout. Share it with the customer yourself; Antara does not send it."
+                    >
+                      Recovery link ready
                     </span>
                   )}
                   {ord.recoverySkipped === 'holdout' && (
