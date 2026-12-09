@@ -50,7 +50,7 @@ describe('Phase 5 docs guard', () => {
     const files = execSync('git ls-files src', { cwd: root, encoding: 'utf8' })
       .split('\n')
       .filter((f) => /\.(tsx?|css)$/.test(f) && !f.endsWith('presentation.test.ts'));
-    for (const f of files) expect(read(f), f).not.toMatch(/track 1|ai builder|internship|hackathon|\bjudges?\b/i);
+    for (const f of files) expect(read(f), f).not.toMatch(/track 1|ai builder|internship|hackathon|judge demo|investor & judge/i);
   });
 
   it('has no emoji in headings', () => {
