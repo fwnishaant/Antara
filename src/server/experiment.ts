@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { repo } from '@/server/repo';
-import type { Arm, ArmTotals, ExperimentConfig, ExperimentReport, ExperimentTotals, LiftEstimate } from '@/types';
+import type { Arm, ArmTotals, ExperimentConfig, ExperimentReport, ExperimentTotals, LiftEstimate, SampleRatioCheck } from '@/types';
 
 /*
  * The A/B holdout. A session's arm is a pure function of (experiment id, session id), so every
@@ -89,6 +89,43 @@ function lift(treatment: number, holdout: number, se: number, critical = Z95): L
   };
 }
 
+/** Below this p-value the split is called broken. Strict, because the page is checked often. */
+export const SRM_P_THRESHOLD = 0.001;
+/** Fewer exposed sessions than this (both arms together) and the split is not judged. */
+export const SRM_MIN_SESSIONS = 100;
+
+/** Complementary error function, Abramowitz–Stegun 7.1.26 (error below 1.5e-7). */
+function erfc(x: number): number {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+  const r = poly * Math.exp(-x * x);
+  return x >= 0 ? r : 2 - r;
+}
+
+/** Exposed sessions: a session can convert without a recorded exposure, so it counts as exposed. */
+const exposedSessions = (a: ArmTotals) => Math.max(a.sessions, a.converted);
+
+/**
+ * Sample-ratio check: a chi-square goodness-of-fit test (1 degree of freedom) of the observed
+ * split against the configured holdout share. A mismatch means assignment or exposure logging is
+ * broken, so the lift numbers can't be trusted, however significant they look.
+ */
+export function sampleRatio(totals: ExperimentTotals, holdoutPercent: number): SampleRatioCheck {
+  const expectedHoldoutShare = holdoutPercent / 100;
+  const t = exposedSessions(totals.treatment);
+  const h = exposedSessions(totals.holdout);
+  const n = t + h;
+  const observedHoldoutShare = n > 0 ? h / n : null;
+  if (n < SRM_MIN_SESSIONS || expectedHoldoutShare <= 0 || expectedHoldoutShare >= 1) {
+    return { expectedHoldoutShare, observedHoldoutShare, chiSquare: null, pValue: null, mismatch: false };
+  }
+  const expH = n * expectedHoldoutShare;
+  const expT = n - expH;
+  const chiSquare = (h - expH) ** 2 / expH + (t - expT) ** 2 / expT;
+  const pValue = erfc(Math.sqrt(chiSquare / 2));
+  return { expectedHoldoutShare, observedHoldoutShare, chiSquare, pValue, mismatch: pValue < SRM_P_THRESHOLD };
+}
+
 /** Sample variance of order totals from their count, sum and sum of squares. */
 function orderVariance(a: ArmTotals): number {
   if (a.orders < 2) return 0;
@@ -115,16 +152,30 @@ export function buildReport(totals: ExperimentTotals, experiment: ExperimentConf
   const seAov = Math.sqrt(ratio(varT, t.orders) + ratio(varH, h.orders));
   const tAov = tCritical95(welchDf(varT, t.orders, varH, h.orders));
 
+  // Revenue per session: every exposed session is one observation, non-buyers count as 0 (they
+  // add nothing to the sums). Approximation: revenueSq sums per order, so a session with two
+  // orders counts its squares twice; exact when each session orders at most once.
+  const rpsT = ratio(t.revenue, t.sessions);
+  const rpsH = ratio(h.revenue, h.sessions);
+  const sessionVariance = (a: ArmTotals) =>
+    a.sessions < 2 ? 0 : Math.max(0, (a.revenueSq - (a.revenue * a.revenue) / a.sessions) / (a.sessions - 1));
+  const varRpsT = sessionVariance(t);
+  const varRpsH = sessionVariance(h);
+  const seRps = Math.sqrt(ratio(varRpsT, t.sessions) + ratio(varRpsH, h.sessions));
+  const tRps = tCritical95(welchDf(varRpsT, t.sessions, varRpsH, h.sessions));
+
   return {
     experiment,
     includeSimulated,
     enoughData: [t, h].every((a) => a.sessions >= MIN_SESSIONS && a.converted >= MIN_CONVERSIONS),
     arms: {
-      treatment: { ...t, conversionRate: pT, aov: aovT },
-      holdout: { ...h, conversionRate: pH, aov: aovH },
+      treatment: { ...t, conversionRate: pT, aov: aovT, revenuePerSession: rpsT },
+      holdout: { ...h, conversionRate: pH, aov: aovH, revenuePerSession: rpsH },
     },
     conversionLift: lift(pT, pH, seConversion),
     aovLift: lift(aovT, aovH, seAov, tAov),
+    rpsLift: lift(rpsT, rpsH, seRps, tRps),
+    sampleRatio: sampleRatio(totals, experiment.holdoutPercent),
   };
 }
 

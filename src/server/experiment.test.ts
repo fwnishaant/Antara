@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armFor, buildReport, fnv1a, tCritical95, welchDf } from '@/server/experiment';
+import { armFor, buildReport, fnv1a, sampleRatio, tCritical95, welchDf } from '@/server/experiment';
 import type { ArmTotals, ExperimentConfig } from '@/types';
 
 const exp = (overrides: Partial<ExperimentConfig> = {}): ExperimentConfig => ({
@@ -234,5 +234,55 @@ describe('final review: conversions without a recorded exposure', () => {
     expect(r.arms.treatment.conversionRate).toBeLessThanOrEqual(1);
     expect(r.arms.treatment.sessions).toBe(5);
     for (const v of [r.conversionLift.diff, r.conversionLift.ciLow, r.conversionLift.ciHigh]) expect(Number.isFinite(v)).toBe(true);
+  });
+});
+
+describe('sampleRatio', () => {
+  const arm = (sessions: number) => totals({ sessions });
+  it('passes an 80/20 split that matches a 20% holdout', () => {
+    const r = sampleRatio({ treatment: arm(800), holdout: arm(200) }, 20);
+    expect(r.mismatch).toBe(false);
+    expect(r.observedHoldoutShare).toBeCloseTo(0.2);
+    expect(r.pValue).toBeCloseTo(1, 5);
+  });
+  it('flags 75/25 against a 20% holdout at 1,000 sessions', () => {
+    const r = sampleRatio({ treatment: arm(750), holdout: arm(250) }, 20);
+    expect(r.chiSquare).toBeCloseTo(15.625, 3); // 50²/800 + 50²/200
+    expect(r.pValue!).toBeLessThan(0.001);
+    expect(r.mismatch).toBe(true);
+  });
+  it('does not flag a small wobble (78/22 at 1,000 sessions)', () => {
+    const r = sampleRatio({ treatment: arm(780), holdout: arm(220) }, 20);
+    expect(r.pValue!).toBeGreaterThan(0.05);
+    expect(r.mismatch).toBe(false);
+  });
+  it('does not judge below 100 sessions or with a 0% holdout', () => {
+    expect(sampleRatio({ treatment: arm(60), holdout: arm(30) }, 20)).toMatchObject({ mismatch: false, pValue: null });
+    expect(sampleRatio({ treatment: arm(1000), holdout: arm(0) }, 0)).toMatchObject({ mismatch: false, pValue: null });
+    expect(sampleRatio({ treatment: arm(0), holdout: arm(0) }, 20)).toMatchObject({ mismatch: false, pValue: null, observedHoldoutShare: null });
+  });
+  it('is part of the report', () => {
+    const r = buildReport({ treatment: arm(750), holdout: arm(250) }, exp(), true);
+    expect(r.sampleRatio.mismatch).toBe(true);
+    expect(r.sampleRatio.expectedHoldoutShare).toBe(0.2);
+  });
+});
+
+describe('revenue per session', () => {
+  it('reports revenue / sessions per arm and a Welch interval for the difference', () => {
+    // treatment: 100 sessions, 10 orders of 1,000 → 100/session; holdout: 100 sessions, 5 orders of 1,000 → 50/session
+    const t = totals({ sessions: 100, converted: 10, orders: 10, revenue: 10_000, revenueSq: 10 * 1_000_000 });
+    const h = totals({ sessions: 100, converted: 5, orders: 5, revenue: 5_000, revenueSq: 5 * 1_000_000 });
+    const r = buildReport({ treatment: t, holdout: h }, exp({ holdoutPercent: 50 }), false);
+    expect(r.arms.treatment.revenuePerSession).toBe(100);
+    expect(r.arms.holdout.revenuePerSession).toBe(50);
+    expect(r.rpsLift.diff).toBe(50);
+    expect(r.rpsLift.ciLow).toBeLessThan(50);
+    expect(r.rpsLift.ciHigh).toBeGreaterThan(50);
+  });
+  it('is zero with no sessions, without NaN', () => {
+    const r = buildReport({ treatment: totals({}), holdout: totals({}) }, exp(), false);
+    expect(r.arms.treatment.revenuePerSession).toBe(0);
+    expect(Number.isNaN(r.rpsLift.ciLow)).toBe(false);
   });
 });
