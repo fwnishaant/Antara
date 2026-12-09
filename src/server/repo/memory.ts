@@ -323,13 +323,19 @@ export class MemoryRepo implements Repo {
 
   async claimRecovery(orderId: string, staleAfterMs: number) {
     const order = this.orders.find((o) => o.id === orderId);
-    if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'No order matches this payment');
+    if (!order) return null;
     const stale =
       order.recoveryStatus === 'pending' &&
       Date.now() - new Date(order.recoveryClaimedAt ?? 0).getTime() > staleAfterMs;
-    if (order.recoveryStatus && !stale) return false;
-    this.patchOrder(orderId, { recoveryStatus: 'pending', recoveryClaimedAt: new Date().toISOString() });
-    return true;
+    if (order.recoveryStatus && !stale) return null;
+    const claimedAt = new Date().toISOString();
+    this.patchOrder(orderId, { recoveryStatus: 'pending', recoveryClaimedAt: claimedAt });
+    return claimedAt;
+  }
+  async releaseRecovery(orderId: string, claimedAt: string) {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (order?.recoveryStatus !== 'pending' || order.recoveryClaimedAt !== claimedAt) return;
+    this.patchOrder(orderId, { recoveryStatus: undefined, recoveryClaimedAt: undefined });
   }
 
   async hasProcessedWebhookEvent(eventId: string) {

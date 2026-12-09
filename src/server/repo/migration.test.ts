@@ -70,6 +70,29 @@ describe('Supabase migration: Phase 4', () => {
     for (const body of fns) expect(body.slice(0, body.indexOf('$$'))).toContain('set search_path = public');
   });
 
+  it('apply_payment_transition never lets orderPatch change the order id', () => {
+    const fn = sql4().split('create or replace function public.apply_payment_transition(t jsonb)')[1] ?? '';
+    expect(fn).toContain("merge_doc(data, (t->'orderpatch') - 'id')");
+  });
+
+  it('redefines iso_now() as volatile', () => {
+    const fn = sql4().split('create or replace function public.iso_now()')[1] ?? '';
+    expect(fn.slice(0, fn.indexOf('$'))).toContain('volatile');
+  });
+
+  it('starts by revoking default execute on new functions from the browser roles', () => {
+    const body = sql4()
+      .split(/\r?\n/)
+      .filter((l) => l.trim() && !l.trim().startsWith('--'))
+      .join('\n');
+    expect(body.startsWith('alter default privileges in schema public revoke execute on functions from public, anon, authenticated;')).toBe(true);
+  });
+
+  it('release_recovery is a compare-and-clear on the claim time', () => {
+    const fn = sql4().split('create or replace function public.release_recovery(order_id text, claimed_at text)')[1] ?? '';
+    expect(fn).toContain("data->>'recoveryclaimedat' = claimed_at");
+  });
+
   it('indexes events by seq for the live stream', () => {
     expect(sql4()).toContain('on public.events (seq)');
   });

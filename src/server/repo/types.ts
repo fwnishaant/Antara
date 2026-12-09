@@ -116,7 +116,14 @@ export interface Repo {
    * True for the one caller allowed to create the recovery link: recoveryStatus was unset, or
    * 'pending' with recoveryClaimedAt older than staleAfterMs. Sets 'pending' + recoveryClaimedAt = now.
    */
-  claimRecovery(orderId: string, staleAfterMs: number): Promise<boolean>;
+  /**
+   * Claims the order's recovery-link creation for this caller (or takes over a claim older than
+   * staleAfterMs). Returns the claim time (ISO) to pass to releaseRecovery, or null when someone
+   * else holds the claim, the link is already done, or the order does not exist.
+   */
+  claimRecovery(orderId: string, staleAfterMs: number): Promise<string | null>;
+  /** Releases the claim taken at claimedAt; a no-op if another caller has taken it over since. */
+  releaseRecovery(orderId: string, claimedAt: string): Promise<void>;
 
   hasProcessedWebhookEvent(eventId: string): Promise<boolean>;
   /** True if newly recorded. */

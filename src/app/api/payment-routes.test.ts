@@ -350,3 +350,15 @@ describe('Phase 4: create-order puts the order in the shopper session', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('Phase 3 minor #9: failed payment method', () => {
+  it('a failed payment records the method Razorpay reported', async () => {
+    const { razorpayOrderId } = await newCheckout();
+    const body = JSON.stringify({
+      event: 'payment.failed',
+      payload: { payment: { entity: { id: 'pay_nb_wh', order_id: razorpayOrderId, method: 'netbanking', error_description: 'Declined' } } },
+    });
+    expect((await webhook(webhookRequest(body, { eventId: 'evt_nb_fail' }))).status).toBe(200);
+    expect((await paymentsFor(razorpayOrderId)).find((p) => p.razorpayPaymentId === 'pay_nb_wh')!.method).toBe('netbanking');
+  });
+});

@@ -220,13 +220,31 @@ export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): vo
 
     it('claimRecovery: one winner, stale claim can be re-taken', async () => {
       const order = await r.createOrder(newOrder({ status: 'failed' }));
-      expect(await r.claimRecovery(order.id, 60_000)).toBe(true);
-      expect(await r.claimRecovery(order.id, 60_000)).toBe(false);
+      const first = await r.claimRecovery(order.id, 60_000);
+      expect(typeof first).toBe('string');
+      expect((await r.getOrderById(order.id))!.recoveryClaimedAt).toBe(first);
+      expect(await r.claimRecovery(order.id, 60_000)).toBeNull();
       expect((await r.getOrderById(order.id))!.recoveryStatus).toBe('pending');
       await sleep(5);
-      expect(await r.claimRecovery(order.id, 0)).toBe(true);
+      expect(typeof (await r.claimRecovery(order.id, 0))).toBe('string');
       await r.updateOrder(order.id, { recoveryStatus: 'done' });
-      expect(await r.claimRecovery(order.id, 0)).toBe(false);
+      expect(await r.claimRecovery(order.id, 0)).toBeNull();
+    });
+
+    it('claimRecovery on an unknown order returns null', async () => {
+      expect(await r.claimRecovery('ord_does_not_exist', 60_000)).toBeNull();
+    });
+
+    it('releaseRecovery clears only the claim it names', async () => {
+      const order = await r.createOrder(newOrder({ status: 'failed' }));
+      const mine = (await r.claimRecovery(order.id, 60_000))!;
+      await r.releaseRecovery(order.id, '2000-01-01T00:00:00.000Z');
+      expect((await r.getOrderById(order.id))!).toMatchObject({ recoveryStatus: 'pending', recoveryClaimedAt: mine });
+      await r.releaseRecovery(order.id, mine);
+      const released = (await r.getOrderById(order.id))!;
+      expect(released.recoveryStatus).toBeUndefined();
+      expect(released.recoveryClaimedAt).toBeUndefined();
+      await r.releaseRecovery('ord_does_not_exist', mine);
     });
 
     it('markWebhookEventProcessed is true only the first time', async () => {
