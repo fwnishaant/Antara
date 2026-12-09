@@ -18,7 +18,7 @@ Verification on the branch: `npm test` 401 passed / 1 skipped, `tsc`, `lint` and
 
 ## Owner steps before acceptance
 
-1. ✅ Fixed. Supabase SQL editor: run `supabase/migrations/20261210000000_phase4.sql` (safe to re-run).
+1. Supabase SQL editor: run `supabase/migrations/20261210000000_phase4.sql` (safe to re-run).
 2. GitHub repo → Actions secrets: `APP_URL` (deployed URL, no trailing slash) and `CRON_SECRET`
    (same as Vercel). Then *Actions → Abandoned checkout sweep → Run workflow* once.
 3. Merge to `main` (Vercel deploys production from `main`).
@@ -27,10 +27,10 @@ Verification on the branch: `npm test` 401 passed / 1 skipped, `tsc`, `lint` and
 
 Owner steps 1–3 done (migration applied, `APP_URL` + `CRON_SECRET` set, sweep workflow green,
 merged to `main`). All 5 checks passed on https://antara-nu-coral.vercel.app:
-1. ✅ Fixed. ✅ Experiment page loads.
+1. ✅ Experiment page loads.
 2. ✅ "Simulate 200 shoppers" changes the numbers only with the toggle on.
 3. ✅ A pending test checkout older than 30 min gets a link after the next workflow run.
-4. ✅ Fixed. ✅ Dashboard activity updates within ~3 s of a shop action — after the fix below.
+4. ✅ Dashboard activity updates within ~3 s of a shop action — after the fix below.
 5. ✅ A holdout session (holdout 50%, fresh incognito sessions) sees no AI blocks.
 
 Live Supabase contract tests
