@@ -12,6 +12,7 @@ import {
   CreditCard,
   Target,
   LineChart,
+  FlaskConical,
   Activity,
   Settings,
   ArrowLeft,
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { name: 'Payments', href: '/dashboard/payments', icon: CreditCard, badge: 'Razorpay' },
   { name: 'Campaigns', href: '/dashboard/campaigns', icon: Target },
   { name: 'Analytics', href: '/dashboard/analytics', icon: LineChart },
+  { name: 'Experiment', href: '/dashboard/experiment', icon: FlaskConical },
   { name: 'Activity', href: '/dashboard/activity', icon: Activity },
   { name: 'Settings', href: '/dashboard/settings', icon: Settings },
 ];
