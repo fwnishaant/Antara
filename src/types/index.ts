@@ -280,13 +280,28 @@ export interface LiftEstimate {
   significant: boolean;
 }
 
+/** Does the split between the arms match the configured holdout share? (chi-square, 1 df) */
+export interface SampleRatioCheck {
+  expectedHoldoutShare: number;
+  /** null with no exposed sessions. */
+  observedHoldoutShare: number | null;
+  /** null when not judged (too few sessions, or a 0% / 100% holdout). */
+  chiSquare: number | null;
+  pValue: number | null;
+  /** True when p < SRM_P_THRESHOLD: the split is broken and the numbers can't be trusted. */
+  mismatch: boolean;
+}
+
 export interface ExperimentReport {
   experiment: ExperimentConfig;
   includeSimulated: boolean;
   enoughData: boolean;
-  arms: Record<Arm, ArmTotals & { conversionRate: number; aov: number }>;
+  arms: Record<Arm, ArmTotals & { conversionRate: number; aov: number; revenuePerSession: number }>;
   conversionLift: LiftEstimate;
   aovLift: LiftEstimate;
+  /** Revenue per exposed session: conversion and order value in one number. */
+  rpsLift: LiftEstimate;
+  sampleRatio: SampleRatioCheck;
 }
 
 export interface AnalyticsSummary {

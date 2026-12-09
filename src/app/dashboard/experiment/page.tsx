@@ -7,6 +7,7 @@ import { useRole } from '@/lib/api/useRole';
 import { ApiError, apiSend } from '@/lib/api/client';
 import { LoadError } from '@/components/common/LoadError';
 import { formatINR } from '@/lib/utils';
+import { splitCheckText } from '@/lib/splitCheck';
 import type { Arm, ExperimentReport, LiftEstimate } from '@/types';
 
 const pct = (v: number, digits = 2) => `${(v * 100).toFixed(digits)}%`;
@@ -68,6 +69,19 @@ function ArmCard({ arm, report }: { arm: Arm; report: ExperimentReport }) {
         ))}
       </dl>
     </div>
+  );
+}
+
+/** The sample-ratio check: a red notice when the split is broken, a quiet line when it is fine. */
+function SplitCheck({ report }: { report: ExperimentReport }) {
+  const line = splitCheckText(report.sampleRatio);
+  if (!line) return null;
+  return line.tone === 'alarm' ? (
+    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+      {line.text}
+    </div>
+  ) : (
+    <p className="text-[11px] font-mono text-zinc-500">{line.text}</p>
   );
 }
 
@@ -157,6 +171,8 @@ export default function ExperimentPage() {
             )}
           </div>
 
+          <SplitCheck report={report} />
+
           <div className="grid md:grid-cols-2 gap-4">
             <ArmCard arm="treatment" report={report} />
             <ArmCard arm="holdout" report={report} />
@@ -170,6 +186,7 @@ export default function ExperimentPage() {
             <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
               <LiftRow label="Conversion rate (percentage points)" lift={report.conversionLift} format={(v) => `${(v * 100).toFixed(2)} pp`} />
               <LiftRow label="Average order value" lift={report.aovLift} format={(v) => formatINR(Math.round(v))} />
+              <LiftRow label="Revenue per session" lift={report.rpsLift} format={(v) => formatINR(Math.round(v))} />
             </div>
           </div>
 
