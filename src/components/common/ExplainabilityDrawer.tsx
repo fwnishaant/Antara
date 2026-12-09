@@ -47,6 +47,7 @@ function DecisionPanel({ decision }: { decision: DecisionMeta | undefined }) {
       {log && (
         <div className="text-[11px] text-zinc-500 font-mono">
           {log.latencyMs} ms · {log.attempts} model call{log.attempts === 1 ? '' : 's'}
+          {(decision.promptVersion ?? log.promptVersion) ? ` · prompt ${decision.promptVersion ?? log.promptVersion}` : ''}
           {log.error ? ` · ${log.error}` : ''}
         </div>
       )}

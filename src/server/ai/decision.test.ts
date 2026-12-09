@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { repo } from '@/server/repo';
-import { runDecision } from '@/server/ai/decision';
+import { metaOf, promptVersion, runDecision } from '@/server/ai/decision';
 import { resetBudget } from '@/server/ai/budget';
 import { aiLogs, stubGemini, stubGeminiHang } from '@/server/ai/test-helpers';
 
@@ -194,5 +194,25 @@ describe('runDecision', () => {
     const d = await runDecision(opts);
     expect(d.model).toBe('gemini-3.7-flash');
     expect(String(fetchMock.mock.calls[0][0])).toContain('/models/gemini-3.7-flash:generateContent');
+  });
+});
+
+describe('promptVersion', () => {
+  it('is 8 hex characters and stable', () => {
+    expect(promptVersion('chat_router', 'abc')).toMatch(/^[0-9a-f]{8}$/);
+    expect(promptVersion('chat_router', 'abc')).toBe(promptVersion('chat_router', 'abc'));
+  });
+  it('changes when the prompt changes by one character or the task differs', () => {
+    expect(promptVersion('chat_router', 'abc')).not.toBe(promptVersion('chat_router', 'abd'));
+    expect(promptVersion('chat_router', 'abc')).not.toBe(promptVersion('intent', 'abc'));
+  });
+  it('is on the decision, its log entry and the stored meta', async () => {
+    await repo.updateSettings({ aiMode: 'demo' });
+    const d = await runDecision(opts);
+    expect(d.source).toBe('rules');
+    expect(d.promptVersion).toBe(promptVersion('intent', 'sys'));
+    const log = (await aiLogs()).find((l) => l.id === d.aiLogId);
+    expect(log?.promptVersion).toBe(d.promptVersion);
+    expect(metaOf(d).promptVersion).toBe(d.promptVersion);
   });
 });
