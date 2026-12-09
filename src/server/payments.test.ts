@@ -484,3 +484,26 @@ describe('Phase 3 minors', () => {
     expect((await paymentsFor(razorpayOrderId)).find((p) => p.razorpayPaymentId === 'pay_nb_fail')!.method).toBe('netbanking');
   });
 });
+
+describe('final review: failures on orders the sweep already handled', () => {
+  it('a payment failure on an abandoned holdout order is still recorded', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    await repo.updateOrder(orderId, { recoverySkipped: 'holdout', abandonedAt: new Date().toISOString() });
+    const res = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_after_skip' });
+    expect(res.recovery).toBeNull();
+    expect((await repo.getOrderById(orderId))!.status).toBe('failed');
+    expect((await paymentsFor(razorpayOrderId)).some((p) => p.razorpayPaymentId === 'pay_after_skip')).toBe(true);
+  });
+
+  it('a payment failure on an order that already has a recovery link is recorded and reuses the link', async () => {
+    const { orderId, razorpayOrderId } = await checkoutOne();
+    const first = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_first_fail' });
+    await repo.updateOrder(orderId, { status: 'pending' });
+    const createLink = vi.spyOn(RazorpayService, 'createPaymentLink');
+    const again = await handlePaymentFailed({ razorpayOrderId, razorpayPaymentId: 'pay_second_fail' });
+    expect(again.recovery).toEqual(first.recovery);
+    expect(createLink).not.toHaveBeenCalled();
+    expect((await repo.getOrderById(orderId))!.status).toBe('failed');
+    expect((await paymentsFor(razorpayOrderId)).some((p) => p.razorpayPaymentId === 'pay_second_fail')).toBe(true);
+  });
+});

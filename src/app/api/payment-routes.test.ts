@@ -362,3 +362,14 @@ describe('Phase 3 minor #9: failed payment method', () => {
     expect((await paymentsFor(razorpayOrderId)).find((p) => p.razorpayPaymentId === 'pay_nb_wh')!.method).toBe('netbanking');
   });
 });
+
+describe('final review: simulated failure for a holdout session', () => {
+  it('answers recovery: null (the checkout page shows "try again")', async () => {
+    await repo.updateSettings({ experiment: { id: 'exp_1', holdoutPercent: 100, startedAt: '2026-12-09T00:00:00.000Z' } });
+    const res = await createOrder(post({ lines: [{ productId: 'prod_1', quantity: 1 }], customer: shopper, sessionId: 'sess_holdout_sim' }));
+    const { razorpayOrderId } = (await json(res)).data;
+    const failed = await simulate(post({ outcome: 'failure', razorpayOrderId }));
+    expect(failed.status).toBe(200);
+    expect((await json(failed)).data.recovery).toBeNull();
+  });
+});

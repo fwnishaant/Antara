@@ -169,7 +169,11 @@ export interface Order {
   /** Set by the abandoned-checkout sweep. */
   abandonedAt?: string;
   /** No AI recovery because the shopper is in the holdout group. */
-  recoverySkipped?: 'holdout';
+  /** Why no recovery link was made: holdout shopper, or the customer paid a later order. */
+  recoverySkipped?: 'holdout' | 'superseded';
+  /** Failed abandoned-checkout sweep attempts, and the last error once the sweep gave up. */
+  recoveryAttempts?: number;
+  recoveryError?: string;
   createdAt: string;
   isAiAttributed: boolean;
   aiActionId?: string;

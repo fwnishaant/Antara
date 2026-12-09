@@ -203,10 +203,15 @@ export default function CheckoutPage() {
     setIsProcessing(true);
     try {
       const checkout = await getCheckout();
-      const failed = await apiSend<{ order: Order; recovery: Recovery }>('/api/payments/simulate', 'POST', {
+      const failed = await apiSend<{ order: Order; recovery: Recovery | null }>('/api/payments/simulate', 'POST', {
         outcome: 'failure',
         razorpayOrderId: checkout.razorpayOrderId,
       });
+      if (!failed.recovery) {
+        // Holdout shopper: the experiment's control group gets no Recovery Agent link.
+        setNotice('Payment failed. Your cart is saved — please try again.');
+        return;
+      }
       setRecovery({ orderId: failed.order.id, info: failed.recovery });
     } catch (err) {
       setError(errorMessage(err));

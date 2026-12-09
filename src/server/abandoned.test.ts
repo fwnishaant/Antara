@@ -4,7 +4,7 @@ import { RazorpayService } from '@/lib/razorpay';
 import { auth } from '@/server/auth';
 import { HttpError } from '@/server/http';
 import { createCheckout } from '@/server/payments';
-import { SWEEP_BATCH, sweepAbandonedCheckouts } from '@/server/abandoned';
+import { MAX_SWEEP_ATTEMPTS, SWEEP_BATCH, sweepAbandonedCheckouts } from '@/server/abandoned';
 import { GET as cronAbandoned } from '@/app/api/cron/abandoned/route';
 import { POST as sweepRoute } from '@/app/api/abandoned/sweep/route';
 
@@ -194,5 +194,36 @@ describe('PATCH /api/settings abandonAfterMinutes', () => {
     expect((await repo.getSettings()).abandonAfterMinutes).toBe(45);
     expect((await PATCH(patch({ abandonAfterMinutes: 4 }))).status).toBe(400);
     expect((await PATCH(patch({ abandonAfterMinutes: 1441 }))).status).toBe(400);
+  });
+});
+
+describe('final review fixes', () => {
+  it('skips an abandoned order when the same customer paid a later order', async () => {
+    const stale = await pendingOrder('sess_dup_1');
+    const paid = await pendingOrder('sess_dup_1');
+    await repo.updateOrder(paid, { status: 'completed', createdAt: new Date(Date.now() + 1000).toISOString() });
+    const createLink = vi.spyOn(RazorpayService, 'createPaymentLink');
+    const result = await sweepAbandonedCheckouts(later());
+    expect(result.recovered).toEqual([]);
+    expect(result.skipped).toEqual([stale]);
+    expect(createLink).not.toHaveBeenCalled();
+    expect((await repo.getOrderById(stale))!).toMatchObject({ recoverySkipped: 'superseded' });
+    expect((await repo.getOrderById(stale))!.abandonedAt).toBeDefined();
+  });
+
+  it(`gives up on an order after ${MAX_SWEEP_ATTEMPTS} failed attempts so it stops blocking newer ones`, async () => {
+    const bad = await pendingOrder('sess_perm_1');
+    vi.spyOn(RazorpayService, 'createPaymentLink').mockRejectedValue(new HttpError(502, 'RAZORPAY_ERROR', 'rejected'));
+    for (let i = 0; i < MAX_SWEEP_ATTEMPTS; i++) await sweepAbandonedCheckouts(later());
+    const order = (await repo.getOrderById(bad))!;
+    expect(order.abandonedAt).toBeDefined();
+    expect(order.recoveryAttempts).toBe(MAX_SWEEP_ATTEMPTS);
+    expect((await sweepAbandonedCheckouts(later())).checked).toBe(0);
+  });
+
+  it('leaves pending orders older than a day alone (no backfill of old checkouts)', async () => {
+    const old = await pendingOrder('sess_old_1');
+    await repo.updateOrder(old, { createdAt: new Date(Date.now() - 25 * 60 * MIN).toISOString() });
+    expect((await sweepAbandonedCheckouts(new Date())).checked).toBe(0);
   });
 });

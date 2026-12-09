@@ -22,7 +22,9 @@ function collect(stream: ReadableStream<Uint8Array>) {
   })();
   return out;
 }
-const ids = (text: string) => [...text.matchAll(/^id: (\d+)$/gm)].map((m) => Number(m[1]));
+const ids = (text: string) => [...text.matchAll(/^id: (\d+)\nevent: commerce$/gm)].map((m) => Number(m[1]));
+/** The last id the browser would remember (EventSource keeps it even from an id-only message). */
+const lastId = (text: string) => Number([...text.matchAll(/^id: (\d+)$/gm)].pop()?.[1]);
 const payloads = (text: string) => [...text.matchAll(/^data: (.+)$/gm)].map((m) => JSON.parse(m[1]));
 
 beforeEach(async () => {
@@ -66,6 +68,17 @@ describe('streamEvents', () => {
     const e = await repo.recordEvent(view(1));
     await vi.advanceTimersByTimeAsync(1100);
     expect(ids(out.text)).toEqual([e.seq]);
+  });
+
+  it('tells the browser its position even when nothing is pushed', async () => {
+    const start = await repo.latestEventSeq();
+    const out = collect(streamEvents({ cursor: start, signal: new AbortController().signal, pollMs: 1000 }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(lastId(out.text)).toBe(start);
+    const exposure = await repo.recordEvent({ type: 'EXPERIMENT_EXPOSED', customerId: 'guest', sessionId: 'sess_q_1', metadata: { experimentId: 'exp_1', arm: 'treatment' } });
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(ids(out.text)).toEqual([]);
+    expect(lastId(out.text)).toBe(exposure.seq);
   });
 
   it('sends a heartbeat every 15 s', async () => {
