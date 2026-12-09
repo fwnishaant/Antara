@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 const CreateOrderSchema = z.object({
   lines: CartLinesSchema,
   customer: CheckoutCustomerSchema,
+  sessionId: z.string().min(8).max(64).optional(),
 });
 
 export const POST = route(async (req: Request) => {

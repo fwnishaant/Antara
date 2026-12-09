@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Sparkles,
   X,
@@ -18,6 +18,8 @@ import {
 import { Product, type DecisionSource } from '@/types';
 import { formatINR } from '@/lib/utils';
 import { ApiError, apiSend } from '@/lib/api/client';
+import { holdoutResponse, knownArm } from '@/lib/api/arm';
+import { getSessionId } from '@/lib/session';
 import { ProductImage } from '@/components/common/ProductImage';
 
 /** The `data` of POST /api/ai/chat. */
@@ -65,6 +67,12 @@ export const AiShoppingAssistant: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [inputQuery, setInputQuery] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  // Holdout shoppers never see the assistant. The arm comes from the exposure call; until it is
+  // known the assistant shows, and the server still refuses AI to a holdout session.
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    if (knownArm() === 'holdout') setHidden(true);
+  }, []);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'msg_1',
@@ -84,7 +92,16 @@ export const AiShoppingAssistant: React.FC = () => {
     setIsProcessing(true);
 
     try {
-      const orch = await apiSend<ChatReply>('/api/ai/chat', 'POST', { query: userText.slice(0, 500) });
+      const orch = await apiSend<ChatReply | { arm: 'holdout' }>('/api/ai/chat', 'POST', {
+        query: userText.slice(0, 500),
+        sessionId: getSessionId(),
+      });
+      if (holdoutResponse(orch)) {
+        // The server put this shopper in the experiment's holdout: no AI for them.
+        setIsOpen(false);
+        setHidden(true);
+        return;
+      }
 
       setMessages((prev) => [
         ...prev,
@@ -116,6 +133,8 @@ export const AiShoppingAssistant: React.FC = () => {
       setIsProcessing(false);
     }
   };
+
+  if (hidden) return null;
 
   return (
     <>

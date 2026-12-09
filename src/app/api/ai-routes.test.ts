@@ -4,6 +4,7 @@ import { POST as chat } from '@/app/api/ai/chat/route';
 import { POST as recommend } from '@/app/api/ai/recommend/route';
 import { POST as analyzeIntent } from '@/app/api/ai/analyze-intent/route';
 import { POST as growthAction } from '@/app/api/ai/growth-action/route';
+import { POST as bundles } from '@/app/api/bundles/route';
 import { GET as getAiLog } from '@/app/api/ai/logs/[id]/route';
 import { aiLogs, enableLiveAi, jsonResponse } from '@/server/ai/test-helpers';
 
@@ -115,5 +116,49 @@ describe('GET /api/ai/logs/[id]', () => {
     const res = await get(intent.data.decision.aiLogId);
     expect(JSON.stringify(await res.json())).not.toContain('test-key-123');
     expect(JSON.stringify(aiLogs())).not.toContain('test-key-123');
+  });
+});
+
+describe('Phase 4: holdout sessions get no AI', () => {
+  const SESSION = 'sess_holdout_test';
+  const setHoldout = (holdoutPercent: number) =>
+    repo.updateSettings({ experiment: { id: 'exp_1', holdoutPercent, startedAt: '2026-12-09T00:00:00.000Z' } });
+
+  const cases: Array<[string, (req: any) => Promise<Response>, Record<string, unknown>]> = [
+    ['/api/bundles', bundles, { productId: 'prod_1', sessionId: SESSION }],
+    ['/api/ai/analyze-intent', analyzeIntent, { viewedProductIds: ['prod_1'], sessionId: SESSION }],
+    ['/api/ai/growth-action', growthAction, { lines: [{ productId: 'prod_1', quantity: 2 }], sessionId: SESSION }],
+    ['/api/ai/chat', chat, { query: 'cheapest product', sessionId: SESSION }],
+  ];
+
+  for (const [name, handler, body] of cases) {
+    it(`${name} answers { arm: 'holdout' } for a holdout session and runs no agent`, async () => {
+      await setHoldout(100);
+      const gemini = vi.fn();
+      vi.stubGlobal('fetch', gemini);
+      const actionsBefore = (await repo.getActions()).length;
+      const logsBefore = aiLogs().length;
+
+      const res = await handler(post(body));
+      expect(res.status).toBe(200);
+      expect((await res.json()).data).toEqual({ arm: 'holdout' });
+      expect(gemini).not.toHaveBeenCalled();
+      expect((await repo.getActions()).length).toBe(actionsBefore);
+      expect(aiLogs().length).toBe(logsBefore);
+      vi.unstubAllGlobals();
+    });
+
+    it(`${name} still answers normally for a treatment session`, async () => {
+      await setHoldout(0);
+      const res = await handler(post(body));
+      expect(res.status).toBe(200);
+      expect((await res.json()).data).not.toEqual({ arm: 'holdout' });
+    });
+  }
+
+  it('a request without sessionId is treated as treatment even at 100% holdout', async () => {
+    await setHoldout(100);
+    const res = await chat(post({ query: 'cheapest product' }) as any);
+    expect((await res.json()).data.detectedCategory).toBe('CHEAPEST_PRODUCT');
   });
 });

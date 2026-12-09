@@ -334,3 +334,19 @@ describe('POST /api/ai/recovery (preview)', () => {
     expect(body.data.decision.source).toBe('rules');
   });
 });
+
+describe('Phase 4: create-order puts the order in the shopper session', () => {
+  it("stores the session id and the session's arm", async () => {
+    await repo.updateSettings({ experiment: { id: 'exp_1', holdoutPercent: 100, startedAt: '2026-12-09T00:00:00.000Z' } });
+    const res = await createOrder(post({ lines: [{ productId: 'prod_1', quantity: 1 }], customer: shopper, sessionId: 'sess_route_123' }));
+    expect(res.status).toBe(200);
+    const order = (await repo.getOrderById((await res.json()).data.orderId))!;
+    expect(order.sessionId).toBe('sess_route_123');
+    expect(order.arm).toBe('holdout');
+  });
+
+  it('rejects a too-short session id', async () => {
+    const res = await createOrder(post({ lines: [{ productId: 'prod_1', quantity: 1 }], customer: shopper, sessionId: 'x' }));
+    expect(res.status).toBe(400);
+  });
+});
