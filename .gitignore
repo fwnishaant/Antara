@@ -20,3 +20,6 @@ dist/
 PROJECT_INTERVIEW_REPORT.md
 # Brainstorming mockups (local only)
 .superpowers/
+
+# Private interview material (not for the public repo)
+private/
