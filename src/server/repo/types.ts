@@ -80,6 +80,8 @@ export interface Repo {
   recordEvents(events: NewEvent[]): Promise<void>;
   /** Events with seq > cursor, oldest first, each with its seq; at most `limit`. All types included. */
   getEventsAfter(cursor: number, limit: number): Promise<CommerceEvent[]>;
+  /** The highest event seq so far (0 when there are none): where a fresh live stream starts. */
+  latestEventSeq(): Promise<number>;
   /**
    * Per arm for one experiment: distinct EXPERIMENT_EXPOSED sessions, and ORDER_COMPLETED conversions
    * (distinct sessions, count, sum and sum of squares of metadata.total). Events with
