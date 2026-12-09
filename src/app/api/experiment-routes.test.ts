@@ -7,6 +7,10 @@ import { GET as getReport } from '@/app/api/experiment/route';
 import { POST as exposure } from '@/app/api/experiment/exposure/route';
 import { POST as restart } from '@/app/api/experiment/restart/route';
 import { POST as traffic } from '@/app/api/demo/experiment-traffic/route';
+import { POST as armPeek } from '@/app/api/experiment/arm/route';
+import { GET as activity } from '@/app/api/agents/activity/route';
+import { RATE_LIMITS } from '@/server/rate-limit';
+import { withSettingsDefaults } from '@/lib/db/data';
 import type { ExperimentReport } from '@/types';
 
 const request = (url: string, method = 'GET', body?: unknown) =>
@@ -138,5 +142,51 @@ describe('generateSyntheticTraffic', () => {
     const conversions = events.filter((e) => e.type === 'ORDER_COMPLETED');
     expect(conversions.length).toBeGreaterThan(0);
     for (const c of conversions) expect(c.metadata.total).toBeGreaterThan(0);
+  });
+});
+
+describe('deferred minors #3, #5, #9', () => {
+  it('#3 a restarted experiment uses keyed arms', async () => {
+    const res = await restart(request('/api/experiment/restart', 'POST', { holdoutPercent: 20 }));
+    expect(res.status).toBe(200);
+    expect((await repo.getSettings()).experiment.keyed).toBe(true);
+  });
+
+  it('#3 a fresh store is keyed, but a stored experiment from before keeps its arms', () => {
+    expect(withSettingsDefaults(undefined).experiment.keyed).toBe(true);
+    const stored = { experiment: { id: 'exp_live', holdoutPercent: 20, startedAt: '2026-12-09T00:00:00.000Z' } };
+    expect(withSettingsDefaults(stored).experiment.keyed).toBeFalsy();
+    expect(withSettingsDefaults({ merchantName: 'Pre-Phase-4 store' }).experiment.keyed).toBeFalsy();
+  });
+
+  it('#3 exposures are rate-limited tighter than other public calls', async () => {
+    expect(RATE_LIMITS.exposure).toBeLessThan(RATE_LIMITS.public);
+    const ip = { 'Content-Type': 'application/json', 'x-forwarded-for': '10.9.9.9' };
+    const statuses: number[] = [];
+    for (let i = 0; i < 25; i++) {
+      const res = await exposure(new Request('http://localhost/api/experiment/exposure', { method: 'POST', headers: ip, body: JSON.stringify({ sessionId: `sess_flood_${i}` }) }));
+      statuses.push(res.status);
+    }
+    expect(statuses.filter((s) => s === 200).length).toBeLessThanOrEqual(RATE_LIMITS.exposure);
+    expect(statuses).toContain(429);
+  });
+
+  it('#9 the arm endpoint answers the arm without recording an exposure', async () => {
+    vi.spyOn(auth, 'currentRole').mockResolvedValue(null);
+    const { experiment } = await repo.getSettings();
+    const res = await armPeek(request('/api/experiment/arm', 'POST', { sessionId: 'sess_peek_12345' }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual({ arm: armFor('sess_peek_12345', experiment), experimentId: experiment.id });
+    const exposures = (await repo.getEventsAfter(0, 10_000)).filter((e) => e.type === 'EXPERIMENT_EXPOSED' && e.sessionId === 'sess_peek_12345');
+    expect(exposures).toHaveLength(0);
+  });
+
+  it('#5 simulated shoppers stay out of the Activity feed', async () => {
+    await traffic(request('/api/demo/experiment-traffic', 'POST'));
+    const real = await repo.recordEvent({ type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 'sess_real_activity', metadata: {} });
+    const res = await (activity as unknown as (req: Request) => Promise<Response>)(request('/api/agents/activity'));
+    const events: { id: string; metadata?: Record<string, unknown> }[] = (await res.json()).data.events;
+    expect(events.some((e) => e.metadata?.simulated === true)).toBe(false);
+    expect(events.map((e) => e.id)).toContain(real.id);
   });
 });

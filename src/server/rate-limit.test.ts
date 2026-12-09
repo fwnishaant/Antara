@@ -50,7 +50,7 @@ describe('enforceRateLimit', () => {
   });
 
   it('has the agreed limits per minute', () => {
-    expect(RATE_LIMITS).toEqual({ ai: 10, checkout: 20, scenario: 5, auth: 10, public: 60 });
+    expect(RATE_LIMITS).toEqual({ ai: 10, checkout: 20, scenario: 5, auth: 10, public: 60, exposure: 20 });
   });
 });
 

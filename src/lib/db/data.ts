@@ -960,7 +960,7 @@ export const INITIAL_SETTINGS: SystemSettings = {
   webhookConnected: true,
   merchantName: 'AeroCraft Commerce',
   storeName: 'ANTARA Official Storefront',
-  experiment: { id: 'exp_1', holdoutPercent: 20, startedAt: '2026-12-09T00:00:00.000Z' },
+  experiment: { id: 'exp_1', holdoutPercent: 20, startedAt: '2026-12-09T00:00:00.000Z', keyed: true },
   abandonAfterMinutes: 30,
 };
 
@@ -977,7 +977,9 @@ export function initialSettings(): SystemSettings {
 export function withSettingsDefaults(stored: Partial<SystemSettings> | undefined): SystemSettings {
   const base = initialSettings();
   if (!stored) return base;
-  return { ...base, ...stored, experiment: { ...base.experiment, ...(stored.experiment ?? {}) } };
+  // `keyed` comes only from what is stored: turning it on for a running experiment would reshuffle its arms.
+  const { keyed: _keyed, ...experimentDefaults } = base.experiment;
+  return { ...base, ...stored, experiment: { ...experimentDefaults, ...(stored.experiment ?? {}) } };
 }
 
 export const INITIAL_ANALYTICS: AnalyticsSummary = {

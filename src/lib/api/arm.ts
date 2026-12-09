@@ -19,11 +19,42 @@ export function knownArm(): Arm | null {
   }
 }
 
-function rememberArm(arm: Arm, experimentId: string): void {
+/** Fired on window when this tab learns its arm. */
+export const ARM_EVENT = 'antara:arm';
+
+/** `at` is when the exposure was recorded; 0 means the arm is known but no exposure was recorded yet. */
+function rememberArm(arm: Arm, experimentId: string, at = Date.now()): void {
   try {
-    window.sessionStorage.setItem(ARM_KEY, JSON.stringify({ arm, experimentId, at: Date.now() }));
+    window.sessionStorage.setItem(ARM_KEY, JSON.stringify({ arm, experimentId, at }));
   } catch {
     // Private mode or storage blocked: the server still enforces the holdout.
+  }
+  try {
+    window.dispatchEvent(new Event(ARM_EVENT));
+  } catch {
+    // No window events (tests): nothing is listening.
+  }
+}
+
+/**
+ * This tab's arm: the remembered one, else asked of the server without recording an exposure (the
+ * AI assistant waits for it, so a holdout shopper never sees the bubble). null if it can't be found.
+ */
+export async function lookUpArm(sessionId: string): Promise<Arm | null> {
+  const known = knownArm();
+  if (known) return known;
+  try {
+    const res = await fetch('/api/experiment/arm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId }),
+    });
+    if (!res.ok) return null;
+    const { data } = (await res.json()) as { data: { arm: Arm; experimentId: string } };
+    rememberArm(data.arm, data.experimentId, 0);
+    return data.arm;
+  } catch {
+    return null;
   }
 }
 

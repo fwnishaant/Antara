@@ -11,7 +11,7 @@ const RestartSchema = z.object({ holdoutPercent: z.number().int().min(0).max(50)
 /** A new experiment id reshuffles every session into new arms and starts the numbers from zero. */
 export const POST = route(withRole('merchant', async (req: Request) => {
   const { holdoutPercent } = await parseJson(req, RestartSchema);
-  const experiment = { id: `exp_${Date.now().toString(36)}`, holdoutPercent, startedAt: new Date().toISOString() };
+  const experiment = { id: `exp_${Date.now().toString(36)}`, holdoutPercent, startedAt: new Date().toISOString(), keyed: true };
   await repo.updateSettings({ experiment });
   return ok(buildReport(await repo.experimentTotals(experiment.id, false), experiment, false));
 }));

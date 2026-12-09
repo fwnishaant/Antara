@@ -81,20 +81,22 @@ seen failing first, except where noted:
 
 ## Deferred minors
 
-Fixed after acceptance (2026-12-09), each with a test seen failing first except #7: **#1** the Live
-dot stays "Live" through the planned stream recycle and shows "Reconnecting…" only after 6 s down
-(`src/lib/api/liveStatus.ts`), so polling no longer speeds up in the gap; **#4** both sweep routes set
-`maxDuration = 60`; **#7** "Restart experiment" asks for confirmation (browser `confirm`, no test);
-**#8** the Orders page says links were "created" and the badge reads "Recovery link ready".
+All 11 fixed after acceptance (2026-12-09), each with a test seen failing first except #7 (browser
+`confirm`) and the assistant wiring in #9 (its lookup helper is tested).
 
-1. ✅ Fixed. The Live dot flashes "Reconnecting…" for about 3 s every 50 s, and polling drops to 4 s in that gap.
-2. `experiment_totals` casts `metadata.simulated` with `::boolean`, so a malformed public event could make the report error. There is also no `experimentId` index, so each report load scans the whole events table.
-3. The exposure endpoint is public and arms are computable, so groups can be inflated (rate-limited to 60/min per IP).
-4. ✅ Fixed. The sweep routes have no `maxDuration`. A slow batch can time out; it resumes on the next run.
-5. Simulated `ORDER_COMPLETED` events appear in the Activity feed, marked only by the name "Simulated shopper".
-6. The Welch AOV interval uses z = 1.96, about 7% too narrow at around 10 orders per arm.
-7. ✅ Fixed. "Restart experiment" has no confirmation step.
-8. ✅ Fixed. The Orders page says "recovery link(s) sent", but Antara creates and shows the links; it does not send them.
-9. A holdout shopper sees the AI bubble on a fresh tab until their arm is known.
-10. A commit-order race on the bigserial seq can let the stream cursor pass a late-committed event. It is delayed to the fallback poll, not lost.
-11. Phase 3 #2: PostgREST's 1000-row cap (unchanged).
+1. ✅ Fixed. The Live dot flashed "Reconnecting…" for about 3 s every 50 s. It now stays "Live" through the planned stream recycle and shows "Reconnecting…" only after 6 s down (`src/lib/api/liveStatus.ts`), so polling no longer speeds up in the gap.
+2. ✅ Fixed (needs migration `20261211000000_phase4_minors.sql`). `experiment_totals` no longer casts with `::boolean` / `::numeric`: only JSON `true` counts as simulated and a non-number `total` counts as 0, matching the memory store. A partial index on `metadata.experimentId` stops each report load scanning the events table.
+3. ✅ Fixed. Arms of experiments started from now on (restart or demo reset) use an HMAC keyed by a server secret (`EXPERIMENT_SECRET`, else `CRON_SECRET`, else the Supabase service key), so they can't be computed from the public id. The running experiment keeps its plain hash (`keyed` unset) so nobody is reshuffled mid-test. Exposure and arm lookups have their own limit: 20/min per IP.
+4. ✅ Fixed. Both sweep routes set `maxDuration = 60`.
+5. ✅ Fixed. Simulated shoppers are left out of `getEvents` (both stores) and the live stream, so they never reach the Activity feed. They still count in the experiment report when "Include simulated traffic" is on.
+6. ✅ Fixed. The AOV interval uses Student t with Welch–Satterthwaite df (`tCritical95`, `welchDf`). Conversion still uses z (large samples).
+7. ✅ Fixed. "Restart experiment" asks for confirmation.
+8. ✅ Fixed. The Orders page says links were "created" and the badge reads "Recovery link ready".
+9. ✅ Fixed. The AI bubble stays hidden until the tab's arm is known: from the exposure call, or from the new `POST /api/experiment/arm`, which answers without recording an exposure. If the lookup fails it shows (the server still refuses AI to holdout).
+10. ✅ Fixed. The stream remembers a seq it skipped, pushes the event when it commits late, and keeps the browser's resume point before it. It gives up after 10 s (a rolled-back insert) or on holes over 50.
+11. ✅ Fixed (Phase 3 #2). Unlimited lists page with `.range()` in steps of 1000 until a short page, skipping a row already seen if an insert shifts the pages.
+
+Owner steps for these: run `supabase/migrations/20261211000000_phase4_minors.sql` in the Supabase SQL
+editor, then `SUPABASE_CONTRACT_TEST=1 npx vitest run src/server/repo/supabase.contract.test.ts`
+(two new contract tests cover #2 and #5 on Postgres). Optional: set `EXPERIMENT_SECRET` on Vercel;
+without it the keyed hash uses `CRON_SECRET`.

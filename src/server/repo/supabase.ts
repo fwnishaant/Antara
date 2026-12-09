@@ -57,6 +57,8 @@ type DocTable =
   | 'settings';
 
 const SETTINGS_ID = 'settings';
+/** PostgREST's default `max-rows`; an unlimited list pages in steps of this. */
+const PAGE_ROWS = 1000;
 
 /** JSON drops `undefined`; the database removes keys sent as null (merge_doc), so send undefined as null. */
 function toPatch(updates: object): Record<string, unknown> {
@@ -83,11 +85,30 @@ export class SupabaseRepo implements Repo {
 
   // --- generic helpers ---
   private async list<T>(table: DocTable, limit?: number): Promise<T[]> {
-    let q = this.db.from(table).select('data').order('seq', { ascending: false });
-    if (limit) q = q.limit(limit);
-    const { data, error } = await q;
-    if (error) fail(`list ${table}`, error.message);
-    return (data ?? []).map((r: { data: T }) => r.data);
+    if (limit) {
+      const { data, error } = await this.db.from(table).select('data').order('seq', { ascending: false }).limit(limit);
+      if (error) fail(`list ${table}`, error.message);
+      return (data ?? []).map((r: { data: T }) => r.data);
+    }
+    // PostgREST returns at most `max-rows` (1000) rows a request: page until a short page. A row
+    // inserted mid-read shifts later pages down by one, so skip a seq already seen.
+    const out: T[] = [];
+    const seen = new Set<number>();
+    for (let from = 0; ; from += PAGE_ROWS) {
+      const { data, error } = await this.db
+        .from(table)
+        .select('seq,data')
+        .order('seq', { ascending: false })
+        .range(from, from + PAGE_ROWS - 1);
+      if (error) fail(`list ${table}`, error.message);
+      const rows = (data ?? []) as { seq: number; data: T }[];
+      for (const r of rows) {
+        if (seen.has(r.seq)) continue;
+        seen.add(r.seq);
+        out.push(r.data);
+      }
+      if (rows.length < PAGE_ROWS) return out;
+    }
   }
 
   private async findBy<T>(table: DocTable, column: string, value: string): Promise<T | undefined> {
@@ -155,11 +176,14 @@ export class SupabaseRepo implements Repo {
 
   // --- events ---
   async getEvents() {
-    // Exposures are experiment bookkeeping (one per shopper session), not activity.
+    // Exposures are experiment bookkeeping (one per shopper session) and simulated shoppers exist
+    // only for the experiment report: neither is activity. (`neq` alone would also drop the null
+    // `simulated` of every real event, hence the `or`.)
     const { data, error } = await this.db
       .from('events')
       .select('data')
       .neq('data->>type', 'EXPERIMENT_EXPOSED')
+      .or('data->metadata->>simulated.is.null,data->metadata->>simulated.neq.true')
       .order('seq', { ascending: false })
       .limit(LIST_LIMIT);
     if (error) fail('list events', error.message);

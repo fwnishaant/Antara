@@ -14,7 +14,7 @@ const ExposureSchema = z.object({ sessionId: z.string().min(8).max(64) }).strict
  * is harmless because sessions are counted distinct.
  */
 export const POST = route(async (req: Request) => {
-  await enforceRateLimit(req, 'public');
+  await enforceRateLimit(req, 'exposure');
   const { sessionId } = await parseJson(req, ExposureSchema);
   const { arm, experimentId } = await currentArm(sessionId);
   await repo.recordEvent({ type: 'EXPERIMENT_EXPOSED', customerId: 'guest', sessionId, metadata: { experimentId, arm } });
