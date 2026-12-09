@@ -180,6 +180,11 @@ export class SupabaseRepo implements Repo {
     const { error } = await this.db.from('events').insert(rows);
     if (error) fail('insert events', error.message);
   }
+  async latestEventSeq() {
+    const { data, error } = await this.db.from('events').select('seq').order('seq', { ascending: false }).limit(1);
+    if (error) fail('latest event seq', error.message);
+    return Number(data?.[0]?.seq ?? 0);
+  }
   async getEventsAfter(cursor: number, limit: number) {
     const { data, error } = await this.db
       .from('events')

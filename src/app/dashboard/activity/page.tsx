@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Activity, BrainCircuit, Sparkles, UserCheck, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
+import { useLiveEvents } from '@/lib/api/useLiveUpdates';
 import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
 import { AgentAction, CommerceEvent } from '@/types';
@@ -12,7 +13,14 @@ import { SourceBadge } from '@/components/common/SourceBadge';
 export default function ActivityDashboardPage() {
   const { data, error } = useApi<{ actions: AgentAction[]; events: CommerceEvent[] }>('/api/agents/activity');
   const actions = data?.actions ?? [];
-  const events = data?.events ?? [];
+  const live = useLiveEvents();
+  // Pushed events show at once; the next fetch brings the same ids back, so dedupe by id.
+  const events = useMemo(() => {
+    const seen = new Set<string>();
+    return [...live, ...(data?.events ?? [])]
+      .filter((e) => (seen.has(e.id) ? false : (seen.add(e.id), true)))
+      .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+  }, [live, data?.events]);
   const [selectedAction, setSelectedAction] = useState<AgentAction | null>(null);
 
   return (

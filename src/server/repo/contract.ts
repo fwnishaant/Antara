@@ -342,6 +342,13 @@ export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): vo
       expect(await r.getEventsAfter(all[2].seq!, 50)).toEqual([]);
     });
 
+    it('latestEventSeq is the highest seq recorded so far', async () => {
+      const e = await r.recordEvent({ type: 'PRODUCT_VIEWED', customerId: 'guest', sessionId: 'sess_latest', metadata: {} });
+      const after = await r.getEventsAfter(0, 100_000);
+      expect(await r.latestEventSeq()).toBe(after[after.length - 1].seq);
+      expect(after[after.length - 1].id).toBe(e.id);
+    });
+
     it('experimentTotals counts distinct exposed sessions and completed-order conversions', async () => {
       await r.recordEvents([
         exposure('s1', 'treatment'),

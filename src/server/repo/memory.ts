@@ -156,6 +156,9 @@ export class MemoryRepo implements Repo {
   async recordEvents(events: NewEvent[]) {
     for (const e of events) this.insertEvent(e);
   }
+  async latestEventSeq() {
+    return this.events[0]?.seq ?? 0;
+  }
   async getEventsAfter(cursor: number, limit: number) {
     const after: CommerceEvent[] = [];
     // Newest first in storage: walk back until the cursor, then return ascending.
