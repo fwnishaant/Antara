@@ -144,3 +144,13 @@ describe('buildReport', () => {
     expect(Math.abs(r.aovLift.ciHigh - r.aovLift.ciLow - expectedWidth)).toBeLessThan(1);
   });
 });
+
+describe('final review: conversions without a recorded exposure', () => {
+  it('never reports a rate above 100% or NaN when converted sessions exceed exposed ones', () => {
+    const arm = { sessions: 2, converted: 5, orders: 5, revenue: 5000, revenueSq: 5_000_000 };
+    const r = buildReport({ treatment: arm, holdout: arm }, { id: 'e', holdoutPercent: 20, startedAt: '2026-12-09T00:00:00.000Z' }, false);
+    expect(r.arms.treatment.conversionRate).toBeLessThanOrEqual(1);
+    expect(r.arms.treatment.sessions).toBe(5);
+    for (const v of [r.conversionLift.diff, r.conversionLift.ciLow, r.conversionLift.ciHigh]) expect(Number.isFinite(v)).toBe(true);
+  });
+});

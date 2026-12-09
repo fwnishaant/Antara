@@ -225,8 +225,6 @@ export async function handlePaymentFailed(input: {
   const existing = await repo.getOrderByRazorpayOrderId(input.razorpayOrderId);
   if (!existing) throw orderNotFound();
   if (isPaid(existing)) throw new HttpError(409, 'ALREADY_PAID', 'This order has already been paid');
-  if (existing.recovery) return { order: existing, recovery: existing.recovery };
-  if (existing.recoverySkipped) return { order: existing, recovery: null };
 
   const reason = input.errorDescription ?? 'Payment failed at the bank or gateway';
   // Step 1 runs once per failure: skipped when an interrupted recovery is being resumed.
@@ -260,7 +258,12 @@ export async function handlePaymentFailed(input: {
       webhookEventId: input.webhookEventId,
     });
     if (!failed.applied && !failed.duplicate) throw new HttpError(409, 'ALREADY_PAID', 'This order has already been paid');
+    // A link already exists (an earlier failure, or the abandoned sweep): this failure is recorded
+    // above and the same link stands.
     if (failed.order.recovery) return { order: failed.order, recovery: failed.order.recovery };
+    if (failed.order.recoverySkipped) return { order: failed.order, recovery: null };
+  } else if (existing.recovery) {
+    return { order: existing, recovery: existing.recovery };
   }
 
   // Holdout shoppers never see AI, the Recovery Agent included: that is the experiment's control.

@@ -41,6 +41,10 @@ export function streamEvents({ cursor, signal, pollMs = 2000, lifeMs = 50_000, h
 
       const send = (text: string) => controller.enqueue(enc.encode(text));
       send('retry: 3000\n\n');
+      // An id-only message moves the browser's Last-Event-ID without dispatching an event, so a
+      // reconnect after a quiet stream resumes here instead of at "now" (which would skip events).
+      let sentId = cursor;
+      send(`id: ${cursor}\n\n`);
       const started = Date.now();
       let lastBeat = started;
 
@@ -54,6 +58,11 @@ export function streamEvents({ cursor, signal, pollMs = 2000, lifeMs = 50_000, h
             // Exposures are experiment bookkeeping (one per shopper visit), not activity.
             if (e.type === 'EXPERIMENT_EXPOSED') continue;
             send(`id: ${e.seq}\nevent: commerce\ndata: ${JSON.stringify(e)}\n\n`);
+            sentId = cursor;
+          }
+          if (cursor !== sentId) {
+            send(`id: ${cursor}\n\n`);
+            sentId = cursor;
           }
         } catch (err) {
           // A failed poll is retried on the next tick; the stream stays open.

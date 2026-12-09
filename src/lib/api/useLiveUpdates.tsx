@@ -24,12 +24,10 @@ export function LiveUpdatesProvider({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
-    const source = new EventSource('/api/stream');
+    let source: EventSource | null = null;
     let debounce: ReturnType<typeof setTimeout> | undefined;
 
-    source.onopen = () => setStatus('live');
-    source.onerror = () => setStatus('reconnecting');
-    source.addEventListener('commerce', (msg) => {
+    const onCommerce = (msg: Event) => {
       let event: CommerceEvent;
       try {
         event = JSON.parse((msg as MessageEvent<string>).data) as CommerceEvent;
@@ -41,12 +39,31 @@ export function LiveUpdatesProvider({ children }: { children: React.ReactNode })
       debounce = setTimeout(() => {
         void mutate((key) => typeof key === 'string' && key.startsWith('/api/'));
       }, REVALIDATE_DEBOUNCE_MS);
-    });
+    };
+
+    const open = () => {
+      if (source) return;
+      source = new EventSource('/api/stream');
+      source.onopen = () => setStatus('live');
+      source.onerror = () => setStatus('reconnecting');
+      source.addEventListener('commerce', onCommerce);
+    };
+    const close = () => {
+      source?.close();
+      source = null;
+      setStatus('off');
+    };
+
+    // Each open stream keeps a serverless function busy: none for a tab nobody is looking at.
+    // Coming back, SWR revalidates on focus, so nothing missed while hidden stays missing.
+    const onVisibility = () => (document.visibilityState === 'hidden' ? close() : open());
+    document.addEventListener('visibilitychange', onVisibility);
+    if (document.visibilityState !== 'hidden') open();
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
       clearTimeout(debounce);
-      source.close();
-      setStatus('off');
+      close();
     };
   }, [mutate]);
 

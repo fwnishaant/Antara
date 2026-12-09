@@ -14,6 +14,10 @@ import type { Order } from '@/types';
 
 /** Orders handled per run, oldest first; the rest wait for the next run. */
 export const SWEEP_BATCH = 20;
+/** Failed attempts after which an order is flagged and left alone, so it cannot block newer ones. */
+export const MAX_SWEEP_ATTEMPTS = 3;
+/** Older pending orders are not chased (no backfill of checkouts from before the sweep existed). */
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export interface SweepResult {
   checked: number;
@@ -22,22 +26,24 @@ export interface SweepResult {
   errors: { orderId: string; code: string }[];
 }
 
-function isAbandonable(order: Order, cutoff: number): boolean {
+function isAbandonable(order: Order, cutoff: number, oldest: number): boolean {
   return (
     order.status === 'pending' &&
     !order.abandonedAt &&
     !order.recovery &&
     !order.recoveryStatus &&
     !order.recoverySkipped &&
-    Date.parse(order.createdAt) <= cutoff
+    Date.parse(order.createdAt) <= cutoff &&
+    Date.parse(order.createdAt) >= oldest
   );
 }
 
 export async function sweepAbandonedCheckouts(now: Date = new Date()): Promise<SweepResult> {
   const { abandonAfterMinutes } = await repo.getSettings();
   const cutoff = now.getTime() - abandonAfterMinutes * 60_000;
-  const due = (await repo.getOrders())
-    .filter((o) => isAbandonable(o, cutoff))
+  const orders = await repo.getOrders();
+  const due = orders
+    .filter((o) => isAbandonable(o, cutoff, now.getTime() - MAX_AGE_MS))
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
     .slice(0, SWEEP_BATCH);
 
@@ -53,6 +59,20 @@ export async function sweepAbandonedCheckouts(now: Date = new Date()): Promise<S
           metadata: { orderId: order.id, amount: order.totalAmount, idleMinutes: abandonAfterMinutes, ...extra },
         });
 
+      // The shopper started again and paid a later order: chasing this one could charge them twice.
+      const paidLater = orders.some(
+        (o) =>
+          o.id !== order.id &&
+          (o.status === 'completed' || o.status === 'recovered') &&
+          Date.parse(o.createdAt) > Date.parse(order.createdAt) &&
+          (o.customerId === order.customerId || (!!order.sessionId && o.sessionId === order.sessionId)),
+      );
+      if (paidLater) {
+        await repo.updateOrder(order.id, { abandonedAt: now.toISOString(), recoverySkipped: 'superseded' });
+        result.skipped.push(order.id);
+        continue;
+      }
+
       if (order.arm === 'holdout') {
         await repo.updateOrder(order.id, { abandonedAt: now.toISOString(), recoverySkipped: 'holdout' });
         await abandoned({ recoverySkipped: 'holdout' });
@@ -66,7 +86,16 @@ export async function sweepAbandonedCheckouts(now: Date = new Date()): Promise<S
       await abandoned();
       result.recovered.push(order.id);
     } catch (err) {
-      result.errors.push({ orderId: order.id, code: err instanceof HttpError ? err.code : 'INTERNAL' });
+      const code = err instanceof HttpError ? err.code : 'INTERNAL';
+      result.errors.push({ orderId: order.id, code });
+      // Retried next run, up to MAX_SWEEP_ATTEMPTS; then flagged so it stops taking a batch slot.
+      const attempts = (order.recoveryAttempts ?? 0) + 1;
+      await repo
+        .updateOrder(order.id, {
+          recoveryAttempts: attempts,
+          ...(attempts >= MAX_SWEEP_ATTEMPTS ? { abandonedAt: now.toISOString(), recoveryError: code } : {}),
+        })
+        .catch(() => undefined);
     }
   }
   return result;

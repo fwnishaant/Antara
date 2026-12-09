@@ -56,8 +56,11 @@ function orderVariance(a: ArmTotals): number {
 }
 
 export function buildReport(totals: ExperimentTotals, experiment: ExperimentConfig, includeSimulated: boolean): ExperimentReport {
-  const t = totals.treatment;
-  const h = totals.holdout;
+  // A session can convert without a recorded exposure (a tab whose exposure was cached across a
+  // restart): count it as exposed, so a rate is never above 100%.
+  const exposed = (a: ArmTotals): ArmTotals => ({ ...a, sessions: Math.max(a.sessions, a.converted) });
+  const t = exposed(totals.treatment);
+  const h = exposed(totals.holdout);
   const pT = ratio(t.converted, t.sessions);
   const pH = ratio(h.converted, h.sessions);
   const aovT = ratio(t.revenue, t.orders);
