@@ -206,6 +206,37 @@ export class RazorpayService {
     };
   }
 
+  private static async getFromRazorpay<T>(path: string): Promise<T> {
+    try {
+      const res = await fetch(`${API_BASE}${path}`, { headers: { Authorization: this.authHeader() } });
+      if (!res.ok) {
+        console.error(`[razorpay] GET ${path} failed with status ${res.status}`);
+        throw new HttpError(502, 'RAZORPAY_UNAVAILABLE', 'Payment provider is unavailable, please try again');
+      }
+      return (await res.json()) as T;
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      console.error(`[razorpay] GET ${path} request error`, err);
+      throw new HttpError(502, 'RAZORPAY_UNAVAILABLE', 'Payment provider is unavailable, please try again');
+    }
+  }
+
+  /** The payments Razorpay has for one of its orders (used by reconciliation). Throws on API errors. */
+  public static async fetchOrderPayments(orderId: string): Promise<Array<{ id: string; status: string; method?: string }>> {
+    const body = await this.getFromRazorpay<{ items?: Array<{ id: string; status: string; method?: string }> }>(
+      `/orders/${encodeURIComponent(orderId)}/payments`,
+    );
+    return (body.items ?? []).map((p) => ({ id: p.id, status: p.status, method: p.method }));
+  }
+
+  /** A payment link's status and the payment that paid it, if any (used by reconciliation). Throws on API errors. */
+  public static async fetchPaymentLink(id: string): Promise<{ status: string; paymentId: string | null }> {
+    const body = await this.getFromRazorpay<{ status: string; payments?: Array<{ payment_id: string }> | null }>(
+      `/payment_links/${encodeURIComponent(id)}`,
+    );
+    return { status: body.status, paymentId: body.payments?.[0]?.payment_id ?? null };
+  }
+
   /** An unpaid link Razorpay already has for this reference id, or null. Best effort, never throws. */
   private static async findOpenPaymentLink(referenceId: string): Promise<{ id: string; short_url: string; status: RazorpayPaymentLinkResponse['status']; customer: RazorpayPaymentLinkResponse['customer'] } | null> {
     try {
