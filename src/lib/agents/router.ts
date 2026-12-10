@@ -226,38 +226,62 @@ const searchKeywords = [
   'list every',
 ];
 
+// WHOLE-WORD MATCHING
+// A keyword matches only as whole words: 'hi' must not match inside 'something' or 'this'. A
+// boundary applies only at a keyword edge that is a letter or digit, so 'have ₹' still matches
+// 'have ₹500'. Patterns are built once per list.
+const WORDISH = /[\p{L}\p{N}]/u;
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function keywordPattern(keyword: string): RegExp {
+  const kw = keyword.trim();
+  const start = WORDISH.test(kw[0]) ? '(?<![\\p{L}\\p{N}])' : '';
+  const end = WORDISH.test(kw[kw.length - 1]) ? '(?![\\p{L}\\p{N}])' : '';
+  return new RegExp(`${start}${escapeRegExp(kw)}${end}`, 'u');
+}
+
+const patternCache = new Map<readonly string[], RegExp[]>();
+function matchesAny(text: string, keywords: readonly string[]): boolean {
+  let patterns = patternCache.get(keywords);
+  if (!patterns) {
+    patterns = keywords.map(keywordPattern);
+    patternCache.set(keywords, patterns);
+  }
+  return patterns.some((re) => re.test(text));
+}
+
 // DETERMINISTIC PRIORITY CATEGORY CLASSIFICATION
 /** The keyword rules' category for a message (may be a legacy category the router cannot route). */
 export function keywordCategory(query: string): BusinessIntentCategory {
   const qLower = query.toLowerCase().trim();
-  if (recoveryKeywords.some((kw) => qLower.includes(kw))) {
+  if (matchesAny(qLower, recoveryKeywords)) {
     return 'PAYMENT_RECOVERY';
   }
-  if (compareKeywords.some((kw) => qLower.includes(kw))) {
+  if (matchesAny(qLower, compareKeywords)) {
     return 'PRICE_COMPARISON';
   }
-  if (mostExpensiveKeywords.some((kw) => qLower.includes(kw))) {
+  if (matchesAny(qLower, mostExpensiveKeywords)) {
     return 'MOST_EXPENSIVE_PRODUCT';
   }
-  if (cheapestKeywords.some((kw) => qLower.includes(kw))) {
+  if (matchesAny(qLower, cheapestKeywords)) {
     return 'CHEAPEST_PRODUCT';
   }
-  if (generalConversationKeywords.some((kw) => qLower === kw || qLower.includes(kw))) {
+  if (matchesAny(qLower, generalConversationKeywords)) {
     return 'GENERAL_CONVERSATION';
   }
-  if (analyticsKeywords.some((kw) => qLower.includes(kw))) {
+  if (matchesAny(qLower, analyticsKeywords)) {
     return 'MERCHANT_ANALYTICS';
   }
-  if (crossSellKeywords.some((kw) => qLower.includes(kw))) {
+  if (matchesAny(qLower, crossSellKeywords)) {
     return 'CROSS_SELL';
   }
-  if (growthKeywords.some((kw) => qLower.includes(kw))) {
+  if (matchesAny(qLower, growthKeywords)) {
     return 'CART_GROWTH';
   }
-  if (searchKeywords.some((kw) => qLower.includes(kw))) {
+  if (matchesAny(qLower, searchKeywords)) {
     return 'PRODUCT_SEARCH';
   }
-  if (budgetKeywords.some((kw) => qLower.includes(kw)) && extractAmount(qLower) !== null) {
+  if (matchesAny(qLower, budgetKeywords) && extractAmount(qLower) !== null) {
     return 'BUDGET_FILTER';
   }
   if (qLower.length < 15 && (qLower.includes('something good') || qLower.includes('show me something'))) {

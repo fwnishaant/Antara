@@ -58,4 +58,4 @@ export const ROUTER_CASES: RouterCase[] = [
 ];
 
 /** Rules accuracy measured when the set was written. Raise only after a run prints a higher number. */
-export const RULES_BASELINE = 19 / 30; // measured 2026-12-10: 19/30 (63.3%)
+export const RULES_BASELINE = 22 / 30; // measured 2026-12-10: 19/30 (63.3%) → 22/30 (73.3%) after whole-word matching (Phase 7)
