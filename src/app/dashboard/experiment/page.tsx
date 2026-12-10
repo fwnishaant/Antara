@@ -8,6 +8,7 @@ import { ApiError, apiSend } from '@/lib/api/client';
 import { LoadError } from '@/components/common/LoadError';
 import { formatINR } from '@/lib/utils';
 import { splitCheckText } from '@/lib/splitCheck';
+import { intervalText, METHOD_TEXT, verdictText } from '@/lib/liftText';
 import type { Arm, ExperimentReport, LiftEstimate } from '@/types';
 
 const pct = (v: number, digits = 2) => `${(v * 100).toFixed(digits)}%`;
@@ -32,11 +33,11 @@ function Verdict({ report }: { report: ExperimentReport }) {
   }
   return report.conversionLift.significant ? (
     <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
-      Significant: the 95% interval excludes zero
+      {verdictText(true)}
     </span>
   ) : (
     <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
-      Not significant: the 95% interval includes zero
+      {verdictText(false)}
     </span>
   );
 }
@@ -92,10 +93,7 @@ function LiftRow({ label, lift, format }: { label: string; lift: LiftEstimate; f
       <span className="text-xs font-mono text-zinc-900 dark:text-zinc-100">
         {signed(format(lift.diff), lift.diff)}
         {lift.relative !== null && <span className="text-zinc-500"> ({signed(pct(lift.relative, 1), lift.relative)} relative)</span>}
-        <span className="text-zinc-500">
-          {' '}
-          · 95% CI [{format(lift.ciLow)}, {format(lift.ciHigh)}]
-        </span>
+        <span className="text-zinc-500"> · {intervalText(lift, format)}</span>
       </span>
     </div>
   );
@@ -149,8 +147,7 @@ export default function ExperimentPage() {
           </div>
           <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">Measured AI Impact</h1>
           <p className="text-xs text-zinc-500 mt-0.5 max-w-2xl">
-            Holdout shoppers never see AI: no bundles, intent summaries, cart suggestions, assistant or recovery links. Lift = treatment −
-            holdout, with a 95% confidence interval (Wald for conversion, Welch for order value).
+            Holdout shoppers never see AI: no bundles, intent summaries, cart suggestions, assistant or recovery links. {METHOD_TEXT}
           </p>
         </div>
         <label className="flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer select-none">
