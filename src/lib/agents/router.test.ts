@@ -13,8 +13,8 @@ describe('rulesRoute', () => {
     ['how to upsell', 'CART_GROWTH'],
     ['show all speakers', 'PRODUCT_SEARCH'],
     ['headphones under 5000', 'BUDGET_FILTER'],
-    // Quirk kept as-is: 'something' contains the greeting keyword 'hi'. The eval set scores it.
-    ['something good', 'GENERAL_CONVERSATION'],
+    // Phase 7: keywords match whole words, so 'something' no longer contains the greeting 'hi'.
+    ['something good', 'CLARIFICATION_REQUIRED'],
     ['running shoes', 'PRODUCT_RECOMMENDATION'],
     // The rules know CROSS_SELL, which the router cannot route: it falls back to a recommendation.
     ['suggest a bundle', 'PRODUCT_RECOMMENDATION'],
@@ -28,6 +28,33 @@ describe('rulesRoute', () => {
 
   it('only answers routable categories', () => {
     for (const q of ['suggest a bundle', 'xyz', '']) expect(ROUTABLE_CATEGORIES).toContain(rulesRoute(q).category);
+  });
+});
+
+describe('whole-word matching (Phase 7)', () => {
+  it.each([
+    ['this one please', 'PRODUCT_RECOMMENDATION'],
+    ['anything for running', 'PRODUCT_RECOMMENDATION'],
+    ['shipping to delhi', 'PRODUCT_RECOMMENDATION'],
+    ['hi', 'GENERAL_CONVERSATION'],
+    ['hello there', 'GENERAL_CONVERSATION'],
+    ['Hi!', 'GENERAL_CONVERSATION'],
+    ['can you help me', 'GENERAL_CONVERSATION'],
+  ])('%s → %s', (q, expected) => {
+    expect(rulesRoute(q).category).toBe(expected);
+  });
+
+  it('still matches keywords next to symbols, digits and punctuation', () => {
+    expect(rulesRoute('earbuds under ₹2000').category).toBe('BUDGET_FILTER');
+    expect(rulesRoute('what can i get, i have ₹500').category).toBe('BUDGET_FILTER');
+    expect(rulesRoute('aeropulse vs soundmotion?').category).toBe('PRICE_COMPARISON');
+    expect(rulesRoute('cheapest?').category).toBe('CHEAPEST_PRODUCT');
+  });
+
+  it('keeps the category priority order when a message matches two', () => {
+    // recovery beats general conversation; comparison beats cheapest
+    expect(rulesRoute('hi, my payment failed').category).toBe('PAYMENT_RECOVERY');
+    expect(rulesRoute('compare the cheapest two').category).toBe('PRICE_COMPARISON');
   });
 });
 
