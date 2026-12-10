@@ -81,10 +81,13 @@ app's own reset route with `CRON_SECRET` and fills the database with the demo se
    | `NEXT_PUBLIC_APP_URL` | your Vercel URL, e.g. `https://antara.vercel.app` |
    | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay **test** keys (step 6) |
    | `RAZORPAY_WEBHOOK_SECRET` | step 6 |
+   | `DEMO_MODE` | leave unset (or `true`) for this demo; `false` for a store with real data (see 4) |
 
 3. **Deploy**. Then reseed against the live URL once: `npm run db:seed -- https://<your-app>.vercel.app`.
-4. The nightly reset is configured in `vercel.json` (`30 21 * * *` UTC = 03:00 IST). Vercel's
-   free plan runs cron jobs once a day.
+4. The nightly job is configured in `vercel.json` (`30 21 * * *` UTC = 03:00 IST). Vercel's
+   free plan runs cron jobs once a day. In demo mode, which is the default when `DEMO_MODE` is unset,
+   it **erases everything and reseeds the demo data**. For a store with real data, set
+   `DEMO_MODE=false`: the job then never resets and only deletes data past its retention window.
 
 ## 6. Razorpay test mode (real checkout popup)
 
