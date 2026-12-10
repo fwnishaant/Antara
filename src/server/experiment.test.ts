@@ -422,3 +422,63 @@ describe('always-valid confidence sequence', () => {
     expect(found / RUNS).toBeGreaterThan(0.8);
   });
 });
+
+describe('Phase 7 minors', () => {
+  it('never gives an always-valid interval narrower than the fixed one, even with a handful of orders', () => {
+    // 2 and 3 orders an arm: Welch df is tiny, so the t critical value is above 3
+    const r = buildReport(
+      {
+        treatment: totals({ sessions: 200, converted: 3, orders: 3, revenue: 6000, revenueSq: 1000 ** 2 + 2000 ** 2 + 3000 ** 2 }),
+        holdout: totals({ sessions: 200, converted: 2, orders: 2, revenue: 3000, revenueSq: 1000 ** 2 + 2000 ** 2 }),
+      },
+      exp(),
+      true,
+    );
+    for (const l of [r.conversionLift, r.aovLift, r.rpsLift]) {
+      if (l.seqLow === null || l.seqHigh === null) continue;
+      expect(l.seqLow).toBeLessThanOrEqual(l.ciLow);
+      expect(l.seqHigh).toBeGreaterThanOrEqual(l.ciHigh);
+    }
+    expect(r.aovLift.seqLow).not.toBeNull();
+  });
+
+  it('returns null rather than Infinity when the mixing scale underflows', () => {
+    expect(confidenceSequenceHalfWidth(0.01, 1e-200)).toBeNull();
+    expect(confidenceSequenceHalfWidth(1e200, 1)).toBeNull();
+  });
+
+  it('keeps order-value and revenue-per-session false positives at 5% under peeking (A/A)', () => {
+    let seed = 4242;
+    const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+    const RUNS = 300;
+    let aovFalse = 0;
+    let rpsFalse = 0;
+    for (let run = 0; run < RUNS; run++) {
+      const arms = { treatment: totals({}), holdout: totals({}) };
+      let aovHit = false;
+      let rpsHit = false;
+      for (let look = 1; look <= 20; look++) {
+        for (const a of [arms.treatment, arms.holdout]) {
+          for (let i = 0; i < 100; i++) {
+            a.sessions++;
+            if (rand() < 0.1) {
+              const total = 500 + 3000 * rand() * rand(); // skewed order values
+              a.converted++;
+              a.orders++;
+              a.revenue += total;
+              a.revenueSq += total * total;
+            }
+          }
+        }
+        const r = buildReport({ treatment: { ...arms.treatment }, holdout: { ...arms.holdout } }, exp(), true);
+        if (r.aovLift.significant) aovHit = true;
+        if (r.rpsLift.significant) rpsHit = true;
+      }
+      if (aovHit) aovFalse++;
+      if (rpsHit) rpsFalse++;
+    }
+    console.log(`[peeking] A/A order value ${aovFalse}/${RUNS}, revenue per session ${rpsFalse}/${RUNS}`);
+    expect(aovFalse / RUNS).toBeLessThanOrEqual(0.05);
+    expect(rpsFalse / RUNS).toBeLessThanOrEqual(0.05);
+  });
+});

@@ -13,7 +13,7 @@ describe('lift copy', () => {
   });
 
   it('says so when there is no always-valid interval yet', () => {
-    expect(intervalText(lift({ seqLow: null, seqHigh: null }), fmt)).toBe('always-valid interval: no data yet · fixed-sample [0.50%, 3.50%]');
+    expect(intervalText(lift({ seqLow: null, seqHigh: null }), fmt)).toBe('always-valid interval: not enough data or variation yet · fixed-sample [0.50%, 3.50%]');
   });
 
   it('explains that the verdict holds however often the page is checked', () => {
