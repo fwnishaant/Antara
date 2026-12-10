@@ -18,7 +18,8 @@ has a free tier; no card is needed.
    Then do the same with `supabase/migrations/20261210000000_phase4.sql` (Phase 4: experiment
    report, live-stream index, recovery-claim fixes), then
    `supabase/migrations/20261211000000_phase4_minors.sql` (safer number casts in the report, an
-   events index). Both are safe to run again.
+   events index), then `supabase/migrations/20261212000000_phase6.sql` (Phase 6: the
+   `purge_old_data` retention function). All three are safe to run again.
 3. **Keys**: *Project Settings → Data API* (Project URL) and *Project Settings → API Keys*
    (publishable key `sb_publishable_…`, secret key `sb_secret_…`). Put them in `.env.local`:
 
@@ -117,6 +118,10 @@ Vercel's free plan runs cron jobs only once a day, so the 10-minute sweep runs f
 Without the secrets the workflow skips itself; the merchant can still run the sweep from
 *Dashboard → Orders → Run abandoned-checkout sweep*.
 
+`.github/workflows/reconcile.yml` uses the same two secrets: once an hour it asks Razorpay about
+unpaid orders and records any payment Razorpay already captured (a lost webhook). Nothing else to
+set up; the Orders page has a button for the same check. Without Razorpay keys it does nothing.
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |
@@ -129,4 +134,5 @@ Without the secrets the workflow skips itself; the merchant can still run the sw
 | Webhooks rejected | `RAZORPAY_WEBHOOK_SECRET` differs from the one in the Razorpay dashboard. |
 | Experiment page errors, logs say `experiment_totals` not found | The Phase 4 migration (step 1.2) was not run. |
 | Sweep workflow fails with HTTP 401 | The GitHub `CRON_SECRET` differs from Vercel's. |
+| Nightly job logs say `purge_old_data` not found (with `DEMO_MODE=false`) | The Phase 6 migration (step 1.2) was not run. |
 | Dashboard shows "Reconnecting…" all the time | A proxy is buffering `/api/stream`; pages still refresh every 4 s. |
