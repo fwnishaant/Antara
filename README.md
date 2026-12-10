@@ -28,6 +28,10 @@ they actually raise conversion and order value.
   </tr>
 </table>
 
+Every experiment report also runs a split check (a sample-ratio test that flags a broken holdout), the chat
+router is scored against a 30-message eval set, and an hourly job reconciles payments with Razorpay in case
+a webhook was lost.
+
 The banner's numbers come from simulated shoppers, so they show the machinery working, not a
 real result. With real traffic, the same page is the one that tells a merchant whether the AI
 earns its keep.
@@ -152,8 +156,10 @@ CI runs all four on every push. The storage contract runs against both stores; w
 - Recovery links are created and shown to the merchant, not sent to the shopper by email or SMS.
 - One store per deployment.
 - A demo store gets little real traffic, so real experiment results usually read "not enough data". Simulated shoppers fill the gap and are labelled everywhere they appear.
-- The report can be read at any time; there is no correction for peeking yet.
-- Demo data resets every night at 03:00 IST.
+- The report can be read at any time and uses fixed-sample intervals; there is no sequential-testing correction for checking it often.
+- The router eval covers the chat router only; the rules baseline scores 19/30 (63.3%), and Gemini's score is not yet measured.
+- Error tracking (for example Sentry) is not set up.
+- In demo mode the data resets every night at 03:00 IST; with `DEMO_MODE=false` the same job only deletes data past its retention window.
 
 What a real launch needs, and in what order: [docs/ROADMAP.md](docs/ROADMAP.md).
 

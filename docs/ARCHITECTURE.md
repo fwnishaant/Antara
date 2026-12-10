@@ -134,9 +134,47 @@ sequenceDiagram
   - Conversion lift: difference of two proportions with an unpooled Wald 95% interval.
   - Order-value lift: Welch interval for a difference of means, with the Student t critical value at Welch–Satterthwaite degrees of freedom (z would be about 7% too narrow at 10 orders an arm).
   - Below 100 sessions or 10 conversions per arm the report says "not enough data" instead of calling a result.
+  - Revenue per session: revenue over all exposed sessions, with a Welch-style 95% interval. It folds conversion and order value into the one number a merchant pays for.
+- **Split check** (sample-ratio mismatch): a chi-square test of the observed holdout share against the configured one. Below p < 0.001 the Experiment page says the split is broken and the numbers shouldn't be trusted; under 100 sessions it isn't judged. The threshold is strict because the page is read often. Copy: `src/lib/splitCheck.ts`.
 - **Simulated traffic** exists only so the demo has numbers. Every simulated event is marked, excluded by default, kept out of the activity feed and the live stream, and labelled wherever it is shown.
 
 Where to look: `src/server/experiment.ts`, `src/app/api/experiment/`, `supabase/migrations/20261211000000_phase4_minors.sql` (`experiment_totals`).
+
+## Evaluating the router
+
+The chat router (`src/lib/agents/router.ts`) is the one AI decision with a clear right answer, so it
+has an eval set: 30 labelled shopper messages in `src/server/ai/eval/router-cases.ts`.
+
+- `npm run eval` scores the rules router and fails if it drops below its measured baseline, 19/30 (63.3%). Most misses come from short keywords matching inside longer words.
+- With `GEMINI_LIVE_TEST=1` it also scores Gemini, 4 s between calls to stay inside the free tier, and counts rules fallbacks separately so a timeout is never scored as a Gemini answer.
+- **Prompt versions:** every decision records `promptVersion`, a short hash of the task and system prompt (`promptVersion` in `src/server/ai/decision.ts`). Catalog and message are data, not instructions, so they are not in the hash. The explain drawer shows it.
+
+## Payment reconciliation
+
+A safety net for lost webhooks (`src/server/reconcile.ts`). It asks Razorpay about orders our records
+say are unpaid, and repairs only those Razorpay says it already captured, through the same idempotent
+path the webhook uses.
+
+- **Never moves money and never creates recovery links.** A wrongly repaired order is worse than a missed one.
+- **Bounded:** 20 orders a run, oldest first, aged 15 minutes to 7 days; simulated orders are skipped. A Razorpay error counts against one order and never aborts the batch.
+- **Trigger:** `.github/workflows/reconcile.yml` calls `/api/cron/reconcile` hourly with the cron secret, and the Orders page has a button (`/api/reconcile`). Without Razorpay keys it does nothing and says so.
+
+## Data retention
+
+The nightly job (`src/app/api/cron/reset/route.ts`) resets the store only in demo mode. With
+`DEMO_MODE=false` it calls `repo.purgeOldData` instead, which returns counts per kind:
+
+| Data | Kept for |
+|---|---|
+| Simulated events | 7 days |
+| Other events | 90 days |
+| Order, payment, recovery and `EXPERIMENT_EXPOSED` events | Forever (the money and the experiment depend on them) |
+| Processed webhook ids | 30 days (Razorpay retries for about a day) |
+| Rate-limit windows | 1 day |
+
+Orders, payments and customers are never deleted; AI call logs already keep the newest 500. Where to
+look: `RETENTION` and `KEPT_EVENT_TYPES` in `src/server/repo/types.ts`, `purge_old_data` in
+`supabase/migrations/20261212000000_phase6.sql`.
 
 ## Abandoned-checkout sweep
 
@@ -202,6 +240,10 @@ Where to look: `src/server/auth.ts`, `src/server/rate-limit.ts`, `src/middleware
 | Sweep from GitHub Actions | Vercel Hobby cron runs only daily | Depends on a second service |
 | Recovery links shown, not sent | No email/SMS provider in the free tier | The merchant shares the link |
 | Fail closed on half-configured auth | A missing key must not open the dashboard | A misconfigured deploy locks everyone out |
+| Split check at p < 0.001, not judged under 100 sessions | The page is read often; a looser threshold would cry wolf | A small mismatch takes longer to flag |
+| Prompt version as a hash of task + system prompt | Can't be forgotten when a prompt is edited | The hash says a prompt changed, not what changed |
+| Reconcile only payments Razorpay already captured | Repairing an unpaid order is worse than missing a paid one | A payment stuck in another state still needs a person |
+| Retention: 7 / 90 / 30 / 1 days, money and experiment events kept | Free-tier storage without losing what the numbers depend on | Old browsing history is gone after 90 days |
 
 ## Testing
 

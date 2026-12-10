@@ -15,7 +15,7 @@ Each item says what exists today, why it matters for a real launch, and a rough 
 | Live Razorpay keys | Test mode only; live keys are refused by the demo tools | Real money needs KYC, a live account and a settlement flow | M |
 | Refunds and partial refunds | Not supported | Every real store issues refunds; the state machine needs `refunded` states | M |
 | Webhook coverage | `payment.captured`, `payment.failed`, payment link paid | Disputes, refunds and settlement events need handling too | S |
-| Reconciliation job | None | A nightly check that Razorpay and the database agree catches missed webhooks | S |
+| Reconciliation job | **Done (Phase 6):** hourly; repairs only payments Razorpay already captured | Catches missed webhooks | S |
 
 ## Delivering recovery links
 
@@ -48,15 +48,15 @@ Each item says what exists today, why it matters for a real launch, and a rough 
 | Item | Today | Why it matters | Size |
 |---|---|---|---|
 | Spend budget per merchant | A per-minute free-tier budget | Paid usage needs a monthly cap and per-store accounting | S |
-| Evaluation set | Unit tests on schemas and fallback | A fixed set of shopper messages scored on each prompt or model change | M |
-| Prompt versioning | Prompts in code | Each logged decision should name the prompt version that made it | S |
+| Evaluation set | **Done for the chat router (Phase 6):** 30 messages, rules baseline 19/30; other agents not yet | A fixed set of shopper messages scored on each prompt or model change | M |
+| Prompt versioning | **Done (Phase 6):** each decision records a hash of its task and system prompt | Each logged decision should name the prompt version that made it | S |
 | Second provider | One provider behind one interface | A fallback model before falling back to rules | S |
 
 ## Data
 
 | Item | Today | Why it matters | Size |
 |---|---|---|---|
-| Retention | Events kept forever; AI log capped at 500 | Storage cost and privacy law both need a retention window | S |
+| Retention | **Done (Phase 6):** simulated events 7 days, others 90, money and experiment events kept; webhook ids 30 days | Storage cost and privacy law both need a retention window | S |
 | API pagination | Lists page past the 1000-row cap internally but return everything | Large stores need cursor pagination end to end | M |
 | Backups and restore drill | Supabase's default backups | A tested restore is the only backup that counts | S |
 | Personal data handling | Names and emails in documents | Export and delete on request | M |
@@ -66,9 +66,9 @@ Each item says what exists today, why it matters for a real launch, and a rough 
 | Item | Today | Why it matters | Size |
 |---|---|---|---|
 | Peeking | The report can be read at any time | Checking a fixed-sample test repeatedly inflates false positives; sequential testing fixes it | M |
-| Sample-ratio check | None | A 20% holdout that receives 25% of traffic means the split is broken | S |
+| Sample-ratio check | **Done (Phase 6):** chi-square at p < 0.001 on the Experiment page | A 20% holdout that receives 25% of traffic means the split is broken | S |
 | Per-feature experiments | One holdout for all AI at once | Learn which agent earns its keep, not only whether all of them together do | L |
-| Revenue per session | Conversion and order value separately | One metric that combines both is what a merchant actually cares about | S |
+| Revenue per session | **Done (Phase 6):** with a 95% interval | One metric that combines both is what a merchant actually cares about | S |
 
 ## Security review
 
