@@ -51,12 +51,16 @@ The reviewer's own 1,000-run simulations, with τ that depends on the data, gave
 One Important finding was fixed test-first:
 - **Whole-word matching dropped word forms that substring matching used to catch:** "abandonment", "comparison", "comparing", "compared" and "upselling". They are now explicit keywords. Test: `router.test.ts` › "still matches the word forms that substring matching used to catch". The eval is unchanged at 22/30.
 
-## Deferred minors
+## Deferred minors, all closed
 
-1. **With 3 or fewer orders an arm, the order-value and revenue-per-session "always-valid" interval can be narrower than the fixed one.** Welch's t is above 3.04 there. The verdict is unaffected: it uses conversion only, and is gated at 10 conversions an arm. Fix: use `max(half-width, critical·se)`, or show no sequence below `MIN_CONVERSIONS`.
-2. **"no data yet" is shown when there is data but no variance**, for example when both arms are at 0%. Fix: say "not enough variation yet".
-3. **There is no finiteness check on the half-width.** It is practically unreachable.
-4. **The false-positive simulation covers conversion only**, not order value or revenue per session.
+The owner asked for all four to be fixed.
+
+1. **The always-valid interval is never narrower than the fixed one.** Its half-width is now `max(sequence, critical·se)`, which matters when there are only a handful of orders and Student t exceeds 3. Test: `experiment.test.ts` › "never gives an always-valid interval narrower than the fixed one". It failed first.
+2. **Honest copy.** A missing interval now reads "not enough data or variation yet". Test: `liftText.test.ts`. It failed first.
+3. **Finite widths only.** Underflow or overflow returns null instead of Infinity. Test: "returns null rather than Infinity". It failed first.
+4. **A/A simulation for order value and revenue per session**, at 300 runs × 20 looks. Measured false positives: order value 3/300, revenue per session 4/300. The test passed on its first run, because this item was missing coverage, not a bug.
+
+Checks: `npm test` 561 passed, 2 skipped. Type-check, lint and build are clean.
 
 ## Owner steps
 
