@@ -119,3 +119,34 @@ describe('Phase 4 minors migration (deferred #2)', () => {
     expect(minors).toContain('grant execute on all functions in schema public to service_role');
   });
 });
+
+describe('Phase 6 migration: retention', () => {
+  const sql6 = () =>
+    fs.readFileSync(path.resolve(__dirname, '../../../supabase/migrations/20261212000000_phase6.sql'), 'utf8').toLowerCase();
+
+  it('starts by revoking default execute on new functions from the browser roles', () => {
+    const body = sql6()
+      .split(/\r?\n/)
+      .filter((l) => l.trim() && !l.trim().startsWith('--'))
+      .join('\n');
+    expect(body.startsWith('alter default privileges in schema public revoke execute on functions from public, anon, authenticated;')).toBe(true);
+  });
+
+  it('defines purge_old_data as security definer with a pinned search_path', () => {
+    const fn = sql6().split('create or replace function public.purge_old_data(now_ts timestamptz, kept text[]) returns jsonb')[1] ?? '';
+    const header = fn.slice(0, fn.indexOf('$$'));
+    expect(header).toContain('security definer');
+    expect(header).toContain('set search_path = public');
+  });
+
+  it('reads event age from the event timestamp and never touches kept types', () => {
+    const s = sql6();
+    expect(s).toContain("(data->>'timestamp')::timestamptz");
+    expect(s).toContain("data->>'type' = any(kept)");
+  });
+
+  it('keeps the new function away from the browser keys', () => {
+    expect(sql6()).toContain('revoke execute on all functions in schema public from public, anon, authenticated');
+    expect(sql6()).toContain('grant execute on all functions in schema public to service_role');
+  });
+});

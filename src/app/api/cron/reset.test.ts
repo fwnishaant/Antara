@@ -47,4 +47,26 @@ describe('GET /api/cron/reset', () => {
     expect((await repo.getOrders()).length).toBe(SEEDED_ORDERS.length);
     expect(await repo.getSettings()).toEqual(initialSettings());
   });
+
+  it('in live mode (DEMO_MODE=false) keeps the store and only purges old data', async () => {
+    vi.stubEnv('DEMO_MODE', 'false');
+    await dirty();
+    const orders = (await repo.getOrders()).length;
+    const reset = vi.spyOn(repo, 'resetDemoData');
+    const res = await cronReset(get(`Bearer ${SECRET}`));
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(reset).not.toHaveBeenCalled();
+    reset.mockRestore();
+    expect(data).toEqual({
+      purged: {
+        simulatedEvents: expect.any(Number),
+        oldEvents: expect.any(Number),
+        webhookIds: expect.any(Number),
+        rateLimitWindows: expect.any(Number),
+      },
+    });
+    expect((await repo.getOrders()).length).toBe(orders);
+    expect((await repo.getSettings()).merchantName).toBe('Changed by a test');
+  });
 });
