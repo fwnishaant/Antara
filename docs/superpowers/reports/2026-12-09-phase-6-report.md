@@ -4,7 +4,7 @@ Spec: `docs/superpowers/specs/2026-12-09-phase-6-hardening-design.md`
 Plan: `docs/superpowers/plans/2026-12-09-phase-6-hardening.md`
 Commits: `af23bc3..` on `main` (pushed).
 
-**Status: built and pushed; the owner applied the migration on 2026-12-10. Waiting for acceptance.**
+**Status: built and pushed; the owner applied both migrations on 2026-12-10. Waiting for acceptance.**
 
 ## What shipped
 
@@ -80,11 +80,11 @@ The owner asked for all six to be fixed. Each fix has a test that failed first, 
 5. **The activity feed says "repaired by reconciliation".** Test: `eventLabels.test.ts` › "reconciled payments".
 6. **Reconciliation asks only for unpaid orders from the last 7 days**, through the new `repo.getOrdersByStatus` (memory and Supabase, under the shared contract). Tests: `contract.ts` › "getOrdersByStatus…", and `reconcile.test.ts` › "never the whole order list".
 
-Checks: `npm test` 536 passed, 2 skipped. Type-check, lint and build are clean.
+Checks: `npm test` 536 passed, 2 skipped. Type-check, lint and build are clean. CI is green on `4bcebe6`. After the minors migration, the live contract run passed **36/36**, and the impossible-date test that failed before it now passes.
 
 ## Owner steps
 
 1. ~~Paste `supabase/migrations/20261212000000_phase6.sql` into the Supabase SQL editor and run it.~~ Done 2026-12-10.
-2. Paste `supabase/migrations/20261213000000_phase6_minors.sql` into the Supabase SQL editor and run it (fix 1 and 2 above).
+2. ~~Paste `supabase/migrations/20261213000000_phase6_minors.sql` into the Supabase SQL editor and run it.~~ Done 2026-12-10.
 3. Nothing new on GitHub: `reconcile.yml` uses the existing `APP_URL` and `CRON_SECRET`.
 4. Optional: `GEMINI_LIVE_TEST=1 npm run eval` for Gemini's score.
