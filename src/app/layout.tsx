@@ -1,5 +1,11 @@
 import type { Metadata } from 'next';
+import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
+
+// Self-hosted at build time: no render-blocking request to Google Fonts on first paint.
+const sans = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700', '800'], variable: '--font-sans', display: 'swap' });
+const serif = Newsreader({ subsets: ['latin'], style: ['italic'], weight: ['400', '500'], variable: '--font-serif', display: 'swap' });
+const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'ANTARA — The Agent Between Intention and Action',
@@ -14,7 +20,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="light scroll-smooth">
+    <html lang="en" className={`light scroll-smooth ${sans.variable} ${serif.variable} ${mono.variable}`}>
       <body className="min-h-screen bg-[#faf9f6] text-[#111318] antialiased selection:bg-teal-100 selection:text-teal-900">
         {children}
       </body>
