@@ -7,7 +7,7 @@ export const METHOD_TEXT =
 /** The interval part of one lift row: always-valid first, fixed-sample second. */
 export function intervalText(lift: LiftEstimate, format: (v: number) => string): string {
   const fixed = `fixed-sample [${format(lift.ciLow)}, ${format(lift.ciHigh)}]`;
-  if (lift.seqLow === null || lift.seqHigh === null) return `always-valid interval: no data yet · ${fixed}`;
+  if (lift.seqLow === null || lift.seqHigh === null) return `always-valid interval: not enough data or variation yet · ${fixed}`;
   return `always-valid 95% interval [${format(lift.seqLow)}, ${format(lift.seqHigh)}] · ${fixed}`;
 }
 

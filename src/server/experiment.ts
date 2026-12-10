@@ -94,7 +94,9 @@ export function confidenceSequenceHalfWidth(se: number, tau: number, alpha = 0.0
   if (!(se > 0) || !(tau > 0) || !Number.isFinite(se) || !Number.isFinite(tau)) return null;
   const V = se * se;
   const t2 = tau * tau;
-  return Math.sqrt(((V * (V + t2)) / t2) * (2 * Math.log(1 / alpha) + Math.log((V + t2) / V)));
+  const half = Math.sqrt(((V * (V + t2)) / t2) * (2 * Math.log(1 / alpha) + Math.log((V + t2) / V)));
+  // Underflow (τ² = 0) or overflow (huge se) must not reach the API as Infinity or NaN.
+  return Number.isFinite(half) ? half : null;
 }
 
 /**
@@ -105,7 +107,10 @@ function lift(treatment: number, holdout: number, se: number, pooledMean: number
   const diff = treatment - holdout;
   const ciLow = diff - critical * se;
   const ciHigh = diff + critical * se;
-  const half = confidenceSequenceHalfWidth(se, SEQ_TAU_SHARE * Math.abs(pooledMean));
+  const seqHalf = confidenceSequenceHalfWidth(se, SEQ_TAU_SHARE * Math.abs(pooledMean));
+  // With a handful of orders, Student t exceeds the sequence's ~3 se: never show an "always-valid"
+  // interval narrower than the fixed-sample one.
+  const half = seqHalf === null ? null : Math.max(seqHalf, critical * se);
   const seqLow = half === null ? null : diff - half;
   const seqHigh = half === null ? null : diff + half;
   return {
