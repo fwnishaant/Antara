@@ -19,7 +19,7 @@ they actually raise conversion and order value.
     </td>
     <td width="33%" valign="top">
       <b>95% interval</b><br>
-      A holdout group never sees AI. Lift is reported with a confidence interval, not assumed.
+      A holdout group never sees AI. Lift is reported with an always-valid interval, so checking it daily doesn't inflate false positives.
     </td>
     <td width="33%" valign="top">
       <b>0 keys</b><br>
@@ -95,7 +95,7 @@ Every flow, with sequence diagrams and the decisions behind it, is in
 
 > [!NOTE]
 > **Start here if you are reviewing the code.**
-> - [`src/server/experiment.ts`](src/server/experiment.ts): arm assignment and the lift maths (Wald, Welch t)
+> - [`src/server/experiment.ts`](src/server/experiment.ts): arm assignment and the lift maths (Wald, Welch t, always-valid confidence sequences)
 > - [`src/server/payments.ts`](src/server/payments.ts): the payment state machine, idempotent under webhook replays
 > - [`src/server/ai/decision.ts`](src/server/ai/decision.ts): the one door to Gemini, with timeouts, validation and the rules fallback
 > - [`supabase/migrations/`](supabase/migrations/): the schema and the SQL functions that make writes atomic
@@ -156,8 +156,8 @@ CI runs all four on every push. The storage contract runs against both stores; w
 - Recovery links are created and shown to the merchant, not sent to the shopper by email or SMS.
 - One store per deployment.
 - A demo store gets little real traffic, so real experiment results usually read "not enough data". Simulated shoppers fill the gap and are labelled everywhere they appear.
-- The report can be read at any time and uses fixed-sample intervals; there is no sequential-testing correction for checking it often.
-- The router eval covers the chat router only; the rules baseline scores 19/30 (63.3%), and Gemini's score is not yet measured.
+- The verdict uses an always-valid interval, which is valid however often the report is read but needs about 3 standard errors of evidence where a one-off test needs 2.
+- The router eval covers the chat router only; the rules router scores 22/30 (73.3%), and Gemini's score is not yet measured.
 - Error tracking (for example Sentry) is not set up.
 - In demo mode the data resets every night at 03:00 IST; with `DEMO_MODE=false` the same job only deletes data past its retention window.
 

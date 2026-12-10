@@ -48,7 +48,7 @@ Each item says what exists today, why it matters for a real launch, and a rough 
 | Item | Today | Why it matters | Size |
 |---|---|---|---|
 | Spend budget per merchant | A per-minute free-tier budget | Paid usage needs a monthly cap and per-store accounting | S |
-| Evaluation set | **Done for the chat router (Phase 6):** 30 messages, rules baseline 19/30; other agents not yet | A fixed set of shopper messages scored on each prompt or model change | M |
+| Evaluation set | **Done for the chat router (Phase 6):** 30 messages, rules 22/30 after whole-word matching (Phase 7); other agents not yet | A fixed set of shopper messages scored on each prompt or model change | M |
 | Prompt versioning | **Done (Phase 6):** each decision records a hash of its task and system prompt | Each logged decision should name the prompt version that made it | S |
 | Second provider | One provider behind one interface | A fallback model before falling back to rules | S |
 
@@ -65,7 +65,7 @@ Each item says what exists today, why it matters for a real launch, and a rough 
 
 | Item | Today | Why it matters | Size |
 |---|---|---|---|
-| Peeking | The report can be read at any time | Checking a fixed-sample test repeatedly inflates false positives; sequential testing fixes it | M |
+| Peeking | **Done (Phase 7):** the verdict uses an always-valid confidence sequence | Checking a fixed-sample test repeatedly inflates false positives | M |
 | Sample-ratio check | **Done (Phase 6):** chi-square at p < 0.001 on the Experiment page | A 20% holdout that receives 25% of traffic means the split is broken | S |
 | Per-feature experiments | One holdout for all AI at once | Learn which agent earns its keep, not only whether all of them together do | L |
 | Revenue per session | **Done (Phase 6):** with a 95% interval | One metric that combines both is what a merchant actually cares about | S |

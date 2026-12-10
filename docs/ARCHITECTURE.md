@@ -135,6 +135,7 @@ sequenceDiagram
   - Order-value lift: Welch interval for a difference of means, with the Student t critical value at Welch–Satterthwaite degrees of freedom (z would be about 7% too narrow at 10 orders an arm).
   - Below 100 sessions or 10 conversions per arm the report says "not enough data" instead of calling a result.
   - Revenue per session: revenue over all exposed sessions, with a Welch-style 95% interval. It folds conversion and order value into the one number a merchant pays for.
+  - **Always-valid intervals:** the verdict uses a 95% confidence sequence (the normal-mixture boundary of the mixture sequential probability ratio test, Johari et al. 2017), so the merchant can read the page every day and stop the first time it excludes zero. The mixing scale τ is 50% of the metric's pooled mean, which puts the sequence near its narrowest (about 3 standard errors) at a few thousand sessions an arm. A seeded A/A simulation in the tests (400 runs × 20 looks) measured 125 false positives for the fixed interval and 6 for the sequence; power at 10% vs 15% conversion is 192/200. The fixed-sample interval is still returned for reference.
 - **Split check** (sample-ratio mismatch): a chi-square test of the observed holdout share against the configured one. Below p < 0.001 the Experiment page says the split is broken and the numbers shouldn't be trusted; under 100 sessions it isn't judged. The threshold is strict because the page is read often. Copy: `src/lib/splitCheck.ts`.
 - **Simulated traffic** exists only so the demo has numbers. Every simulated event is marked, excluded by default, kept out of the activity feed and the live stream, and labelled wherever it is shown.
 
@@ -145,7 +146,7 @@ Where to look: `src/server/experiment.ts`, `src/app/api/experiment/`, `supabase/
 The chat router (`src/lib/agents/router.ts`) is the one AI decision with a clear right answer, so it
 has an eval set: 30 labelled shopper messages in `src/server/ai/eval/router-cases.ts`.
 
-- `npm run eval` scores the rules router and fails if it drops below its measured baseline, 19/30 (63.3%). Most misses come from short keywords matching inside longer words.
+- `npm run eval` scores the rules router and fails if it drops below its measured baseline, 22/30 (73.3%). It was 19/30 until Phase 7 made keywords match whole words only ("hi" used to match inside "something").
 - With `GEMINI_LIVE_TEST=1` it also scores Gemini, 4 s between calls to stay inside the free tier, and counts rules fallbacks separately so a timeout is never scored as a Gemini answer.
 - **Prompt versions:** every decision records `promptVersion`, a short hash of the task and system prompt (`promptVersion` in `src/server/ai/decision.ts`). Catalog and message are data, not instructions, so they are not in the hash. The explain drawer shows it.
 
@@ -241,6 +242,7 @@ Where to look: `src/server/auth.ts`, `src/server/rate-limit.ts`, `src/middleware
 | Sweep from GitHub Actions | Vercel Hobby cron runs only daily | Depends on a second service |
 | Recovery links shown, not sent | No email/SMS provider in the free tier | The merchant shares the link |
 | Fail closed on half-configured auth | A missing key must not open the dashboard | A misconfigured deploy locks everyone out |
+| Always-valid confidence sequence for the verdict (not group-sequential) | The page can be read any time; no planned number of looks to store | Needs about 3 standard errors of evidence instead of 2 |
 | Split check at p < 0.001, not judged under 100 sessions | The page is read often; a looser threshold would cry wolf | A small mismatch takes longer to flag |
 | Prompt version as a hash of task + system prompt | Can't be forgotten when a prompt is edited | The hash says a prompt changed, not what changed |
 | Reconcile only payments Razorpay already captured | Repairing an unpaid order is worse than missing a paid one | A payment stuck in another state still needs a person |
