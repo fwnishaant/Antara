@@ -4,7 +4,7 @@ Spec: `docs/superpowers/specs/2026-12-09-phase-6-hardening-design.md`
 Plan: `docs/superpowers/plans/2026-12-09-phase-6-hardening.md`
 Commits: `af23bc3..` on `main` (pushed).
 
-**Status: built and pushed; the owner applied both migrations on 2026-12-10. Waiting for acceptance.**
+**Status: accepted by the owner on 2026-12-10.** Both migrations are applied, the live contract run passed 36/36, and CI is green.
 
 ## What shipped
 
