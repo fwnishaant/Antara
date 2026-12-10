@@ -158,6 +158,7 @@ export default function CartPage() {
                           src={product.image}
                           alt={product.name}
                           category={product.category}
+                          sizes="64px"
                           className="w-16 h-16 rounded-xl object-cover border border-zinc-100 shrink-0"
                         />
                         <div>

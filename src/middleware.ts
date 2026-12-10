@@ -26,8 +26,10 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return redirectToLogin(request);
+  // getClaims() checks the login token's signature locally (ES256 keys, cached), so a dashboard
+  // click no longer waits on a round trip to Supabase Auth. It still refreshes an expired session.
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims?.sub) return redirectToLogin(request);
   return response;
 }
 
