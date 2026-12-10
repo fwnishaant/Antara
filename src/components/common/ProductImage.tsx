@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Package, ImageOff } from 'lucide-react';
+import { responsiveSrcSet } from '@/lib/imageSrcSet';
 
 interface ProductImageProps {
   src: string;
   alt: string;
   className?: string;
   category?: string;
+  /** How wide the image is drawn, for picking a download size. Defaults to a product-grid cell. */
+  sizes?: string;
 }
 
 const FALLBACK_IMAGES: Record<string, string> = {
@@ -23,6 +25,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
   alt,
   className = '',
   category = 'Electronics',
+  sizes = '(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw',
 }) => {
   const [imgSrc, setImgSrc] = useState(src);
   const [hasError, setHasError] = useState(false);
@@ -42,6 +45,9 @@ export const ProductImage: React.FC<ProductImageProps> = ({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={imgSrc}
+      srcSet={responsiveSrcSet(imgSrc)}
+      sizes={sizes}
+      decoding="async"
       alt={alt}
       onError={handleError}
       className={className}

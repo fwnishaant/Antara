@@ -140,6 +140,7 @@ export default function ProductDetailPage() {
                 src={product.image}
                 alt={product.name}
                 category={product.category}
+                sizes="(min-width: 1024px) 50vw, 100vw"
                 className="w-full h-full object-cover"
               />
             </div>

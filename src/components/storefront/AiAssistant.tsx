@@ -241,6 +241,7 @@ export const AiShoppingAssistant: React.FC = () => {
                                 src={prod.image}
                                 alt={prod.name}
                                 category={prod.category}
+                                sizes="40px"
                                 className="w-10 h-10 rounded-lg object-cover"
                               />
                               <div>

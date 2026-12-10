@@ -27,3 +27,11 @@ describe('page speed guards', () => {
     }
   });
 });
+
+describe('dashboard navigation guard', () => {
+  it('verifies the login locally (getClaims) instead of calling Supabase Auth on every page click', () => {
+    const mw = read('src/middleware.ts');
+    expect(mw).toMatch(/auth\.getClaims\(\)/);
+    expect(mw).not.toMatch(/auth\.getUser\(\)/);
+  });
+});
