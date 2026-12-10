@@ -4,7 +4,7 @@ Spec: `docs/superpowers/specs/2026-12-10-phase-7-trustworthy-reads-design.md`
 Plan: `docs/superpowers/plans/2026-12-10-phase-7-trustworthy-reads.md`
 Commits: `dcba2c7..` on `main` (pushed). The builder picked the scope; the owner said "just pick the scope and go".
 
-**Status: built and pushed; waiting for the owner's acceptance.** There is no migration and no new secret.
+**Status: accepted by the owner on 2026-12-10.** There is no migration and no new secret; CI is green.
 
 ## What shipped
 
