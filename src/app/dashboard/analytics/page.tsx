@@ -2,22 +2,15 @@
 
 import React from 'react';
 import { LineChart, Sparkles, TrendingUp, Filter, BarChart2, PieChart } from 'lucide-react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart as RePieChart,
-  Pie,
-  Cell,
-} from 'recharts';
+import dynamic from 'next/dynamic';
+import { ChartPlaceholder } from '@/components/charts/ChartPlaceholder';
 import { useApi } from '@/lib/api/hooks';
 import { LoadError } from '@/components/common/LoadError';
 import { formatINR } from '@/lib/utils';
 import { AnalyticsSummary } from '@/types';
+
+// The chart library is large: load it after the page shows, not before.
+const AttributionPieChart = dynamic(() => import('@/components/charts/AttributionPieChart'), { ssr: false, loading: ChartPlaceholder });
 
 const ATTRIBUTION_BREAKDOWN = [
   { name: 'Accessory Bundles', value: 42800, color: '#0f766e' },
@@ -61,24 +54,7 @@ export default function AnalyticsDashboardPage() {
           </p>
 
           <div className="h-64 w-full flex items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <RePieChart>
-                <Pie
-                  data={ATTRIBUTION_BREAKDOWN}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={90}
-                  paddingAngle={5}
-                  dataKey="value"
-                >
-                  {ATTRIBUTION_BREAKDOWN.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value: any) => [formatINR(Number(value)), 'Revenue']} />
-              </RePieChart>
-            </ResponsiveContainer>
+            <AttributionPieChart data={ATTRIBUTION_BREAKDOWN} />
           </div>
 
           <div className="grid grid-cols-3 gap-2 mt-4 text-center">

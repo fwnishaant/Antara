@@ -10,7 +10,9 @@ has a free tier; no card is needed.
 ## 1. Supabase (database + login)
 
 1. Create a project at [supabase.com](https://supabase.com) (sign in with GitHub). Pick the
-   region closest to your users. When asked, keep **Enable Data API** on, leave
+   region closest to your users, and set the same region for the server in `vercel.json`
+   (`"regions": ["bom1"]` matches Supabase's Mumbai region). If they differ, every database query
+   crosses the world and pages feel slow. When asked, keep **Enable Data API** on, leave
    **Grant API access to new tables automatically** off, and turn **Enable RLS on new tables** on.
 2. **Create the tables**: open *SQL Editor → New query*, paste the whole of
    `supabase/migrations/20261205000000_phase3_schema.sql`, click **Run**, and confirm the warning
