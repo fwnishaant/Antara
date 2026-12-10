@@ -239,10 +239,12 @@ export class RazorpayService {
 
   /** A payment link's status and the payment that paid it, if any (used by reconciliation). Throws on API errors. */
   public static async fetchPaymentLink(id: string): Promise<{ status: string; paymentId: string | null }> {
-    const body = await this.getFromRazorpay<{ status: string; payments?: Array<{ payment_id: string }> | null }>(
+    const body = await this.getFromRazorpay<{ status: string; payments?: Array<{ payment_id: string; status?: string }> | null }>(
       `/payment_links/${encodeURIComponent(id)}`,
     );
-    return { status: body.status, paymentId: body.payments?.[0]?.payment_id ?? null };
+    // A link can list failed attempts before the payment that paid it.
+    const captured = (body.payments ?? []).find((p) => p.status === 'captured');
+    return { status: body.status, paymentId: captured?.payment_id ?? null };
   }
 
   /** An unpaid link Razorpay already has for this reference id, or null. Best effort, never throws. */

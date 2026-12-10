@@ -88,6 +88,17 @@ export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): vo
       return { order, t, productId: product.id, stock: product.inventory };
     }
 
+    it('getOrdersByStatus returns only those statuses created since a time, oldest first', async () => {
+      const since = new Date(Date.now() - 60_000).toISOString();
+      const pending = await r.createOrder(newOrder());
+      const failed = await r.createOrder(newOrder({ status: 'failed' }));
+      await r.createOrder(newOrder({ status: 'completed' }));
+      const got = (await r.getOrdersByStatus(['pending', 'failed'], since)).map((o) => o.id);
+      expect(got).toEqual([pending.id, failed.id]);
+      const later = new Date(Date.now() + 60_000).toISOString();
+      expect(await r.getOrdersByStatus(['pending', 'failed'], later)).toEqual([]);
+    });
+
     it('createOrder numbers increase and lists are newest first', async () => {
       const first = await r.createOrder(newOrder());
       const second = await r.createOrder(newOrder());

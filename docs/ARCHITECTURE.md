@@ -174,7 +174,8 @@ The nightly job (`src/app/api/cron/reset/route.ts`) resets the store only in dem
 
 Orders, payments and customers are never deleted; AI call logs already keep the newest 500. Where to
 look: `RETENTION` and `KEPT_EVENT_TYPES` in `src/server/repo/types.ts`, `purge_old_data` in
-`supabase/migrations/20261212000000_phase6.sql`.
+`supabase/migrations/20261213000000_phase6_minors.sql` (one pass over events; an event whose date
+doesn't parse is skipped, never fatal).
 
 ## Abandoned-checkout sweep
 

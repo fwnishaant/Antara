@@ -124,4 +124,16 @@ describe('reconcilePayments', () => {
     expect(r.checked).toBe(RECONCILE_BATCH);
     expect(fetchPayments).toHaveBeenCalledTimes(RECONCILE_BATCH);
   });
+
+  it('asks the store only for unpaid orders from the last 7 days, never the whole order list', async () => {
+    await realPendingOrder('sess_query');
+    useTestKeys();
+    vi.spyOn(RazorpayService, 'fetchOrderPayments').mockResolvedValue([]);
+    const all = vi.spyOn(repo, 'getOrders');
+    const filtered = vi.spyOn(repo, 'getOrdersByStatus');
+    const now = later(20);
+    await reconcilePayments(now);
+    expect(all).not.toHaveBeenCalled();
+    expect(filtered).toHaveBeenCalledWith(['pending', 'failed'], new Date(now.getTime() - 7 * 24 * 60 * MIN).toISOString());
+  });
 });

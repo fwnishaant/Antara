@@ -259,6 +259,18 @@ export class SupabaseRepo implements Repo {
   getOrders() {
     return this.list<Order>('orders');
   }
+  async getOrdersByStatus(statuses: Order['status'][], createdSince: string) {
+    // createdAt is ISO-8601 UTC everywhere, so text order is time order.
+    const { data, error } = await this.db
+      .from('orders')
+      .select('data')
+      .in('data->>status', statuses)
+      .gte('data->>createdAt', createdSince)
+      .order('seq', { ascending: true })
+      .limit(1000);
+    if (error) fail('getOrdersByStatus', error.message);
+    return (data ?? []).map((r: { data: Order }) => r.data);
+  }
   getOrderById(id: string) {
     return this.findBy<Order>('orders', 'id', id);
   }

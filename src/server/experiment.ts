@@ -135,7 +135,8 @@ function orderVariance(a: ArmTotals): number {
 export function buildReport(totals: ExperimentTotals, experiment: ExperimentConfig, includeSimulated: boolean): ExperimentReport {
   // A session can convert without a recorded exposure (a tab whose exposure was cached across a
   // restart): count it as exposed, so a rate is never above 100%.
-  const exposed = (a: ArmTotals): ArmTotals => ({ ...a, sessions: Math.max(a.sessions, a.converted) });
+  // The split check uses the same count (exposedSessions), so every number shares one denominator.
+  const exposed = (a: ArmTotals): ArmTotals => ({ ...a, sessions: exposedSessions(a) });
   const t = exposed(totals.treatment);
   const h = exposed(totals.holdout);
   const pT = ratio(t.converted, t.sessions);

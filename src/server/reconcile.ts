@@ -66,7 +66,8 @@ export async function reconcilePayments(now: Date = new Date()): Promise<Reconci
   if (RazorpayService.getMode() !== 'live') {
     return { checked: 0, repaired: 0, untouched: 0, errors: 0, skippedReason: 'no_razorpay_keys' };
   }
-  const due = (await repo.getOrders())
+  const since = new Date(now.getTime() - RECONCILE_MAX_AGE_MS).toISOString();
+  const due = (await repo.getOrdersByStatus(['pending', 'failed'], since))
     .filter((o) => isCandidate(o, now.getTime()))
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
     .slice(0, RECONCILE_BATCH);

@@ -296,4 +296,24 @@ describe('reconciliation reads', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('takes the captured payment of a paid link, not an earlier failed attempt', async () => {
+    liveEnv();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      status: 'paid',
+      payments: [
+        { payment_id: 'pay_failed_first', status: 'failed' },
+        { payment_id: 'pay_captured', status: 'captured' },
+      ],
+    }), { status: 200 })));
+    expect(await RazorpayService.fetchPaymentLink('plink_x')).toEqual({ status: 'paid', paymentId: 'pay_captured' });
+  });
+
+  it('reports no payment id when a link has no captured payment', async () => {
+    liveEnv();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      status: 'paid', payments: [{ payment_id: 'pay_failed', status: 'failed' }],
+    }), { status: 200 })));
+    expect((await RazorpayService.fetchPaymentLink('plink_y')).paymentId).toBeNull();
+  });
 });
