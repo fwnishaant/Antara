@@ -97,6 +97,7 @@ export function extractAmount(text: string): number | null {
 const recoveryKeywords = [
   'abandoned',
   'abandon',
+  'abandonment',
   'cart abandoned',
   'checkout abandoned',
   'payment failed',
@@ -151,6 +152,9 @@ const mostExpensiveKeywords = [
 
 const compareKeywords = [
   'compare',
+  'compared',
+  'comparing',
+  'comparison',
   'which is cheaper',
   'which costs less',
   'versus',
@@ -198,6 +202,7 @@ const growthKeywords = [
   'falling',
   'drop in sales',
   'upsell',
+  'upselling',
   'growth opportunity',
   'increase retention',
 ];
@@ -205,6 +210,7 @@ const growthKeywords = [
 const crossSellKeywords = [
   'cross sell',
   'bundle',
+  'bundles',
   'what goes with',
   'accessories should i buy',
   'alongside',
