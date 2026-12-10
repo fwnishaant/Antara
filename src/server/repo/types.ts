@@ -7,6 +7,7 @@ import type {
   CommerceEvent,
   Customer,
   CustomerSegment,
+  EventType,
   ExperimentTotals,
   GrowthOpportunity,
   Order,
@@ -16,6 +17,29 @@ import type {
 } from '@/types';
 
 export type NewOrder = Omit<Order, 'id' | 'orderNumber' | 'createdAt'>;
+
+/** How long data is kept (see purgeOldData). Orders and payments are never purged. */
+export const RETENTION = { simulatedDays: 7, eventDays: 90, webhookIdDays: 30, rateLimitDays: 1 } as const;
+
+/** Events kept forever: they are money, attribution or experiment evidence. */
+export const KEPT_EVENT_TYPES: EventType[] = [
+  'CHECKOUT_STARTED',
+  'PAYMENT_CREATED',
+  'PAYMENT_FAILED',
+  'PAYMENT_CAPTURED',
+  'ORDER_COMPLETED',
+  'AI_RECOVERY_TRIGGERED',
+  'AI_RECOVERY_SUCCESS',
+  'EXPERIMENT_EXPOSED',
+];
+
+/** Rows removed by one purgeOldData run. */
+export interface PurgeCounts {
+  simulatedEvents: number;
+  oldEvents: number;
+  webhookIds: number;
+  rateLimitWindows: number;
+}
 export type NewEvent = Omit<CommerceEvent, 'id' | 'timestamp'>;
 export type NewAction = Omit<AgentAction, 'id' | 'timestamp'>;
 export type NewPayment = Omit<PaymentTransaction, 'id' | 'createdAt'>;
@@ -147,4 +171,11 @@ export interface Repo {
 
   /** Seed data back; clears processed webhook events, rate limits and AI logs. */
   resetDemoData(): Promise<void>;
+
+  /**
+   * Applies RETENTION as of `now`: simulated events older than 7 days, other events older than
+   * 90 days (except KEPT_EVENT_TYPES), webhook ids older than 30 days, rate-limit windows older
+   * than 1 day. Orders, payments and kept events are never touched.
+   */
+  purgeOldData(now: Date): Promise<PurgeCounts>;
 }

@@ -17,7 +17,10 @@ import { summarizeAnalytics } from '@/server/repo/analytics';
 import { uniqueId } from '@/server/repo/ids';
 import {
   AI_LOG_LIMIT,
+  KEPT_EVENT_TYPES,
   LIST_LIMIT,
+  RETENTION,
+  type PurgeCounts,
   type NewAction,
   type NewEvent,
   type NewOrder,
@@ -78,7 +81,8 @@ export class MemoryRepo implements Repo {
   private segments: CustomerSegment[] = [];
   private settings: SystemSettings = initialSettings();
   private aiLogs: AiCallLog[] = [];
-  private webhookEvents = new Set<string>();
+  /** Webhook event id → when it was processed (ms). */
+  private webhookEvents = new Map<string, number>();
   private tokens = new Map<string, { windowStart: number; count: number }>();
   private orderSeq = ORDER_NUMBER_BASE;
   /** Never reset, like a Postgres sequence: a stream cursor stays valid across a demo reset. */
@@ -103,7 +107,7 @@ export class MemoryRepo implements Repo {
     this.segments = copy(SEEDED_SEGMENTS);
     this.settings = initialSettings();
     this.aiLogs = [];
-    this.webhookEvents = new Set();
+    this.webhookEvents = new Map();
     this.tokens = new Map();
     this.orderSeq = ORDER_NUMBER_BASE + SEEDED_ORDERS.length;
   }
@@ -282,11 +286,11 @@ export class MemoryRepo implements Repo {
       return { applied: false, duplicate: true, order: copy(current) };
     }
     if (!t.fromStatuses.includes(current.status)) {
-      if (t.webhookEventId) this.webhookEvents.add(t.webhookEventId);
+      if (t.webhookEventId) this.webhookEvents.set(t.webhookEventId, Date.now());
       return { applied: false, duplicate: false, order: copy(current) };
     }
 
-    if (t.webhookEventId) this.webhookEvents.add(t.webhookEventId);
+    if (t.webhookEventId) this.webhookEvents.set(t.webhookEventId, Date.now());
     const order = this.patchOrder(t.orderId, t.orderPatch);
     this.payments.unshift({ ...copy(t.payment), id: uniqueId('pay_tx'), createdAt: new Date().toISOString() });
     for (const line of t.inventory) {
@@ -344,7 +348,7 @@ export class MemoryRepo implements Repo {
   }
   async markWebhookEventProcessed(eventId: string) {
     if (this.webhookEvents.has(eventId)) return false;
-    this.webhookEvents.add(eventId);
+    this.webhookEvents.set(eventId, Date.now());
     return true;
   }
 
@@ -414,5 +418,37 @@ export class MemoryRepo implements Repo {
 
   async resetDemoData() {
     this.seed();
+  }
+
+  async purgeOldData(now: Date): Promise<PurgeCounts> {
+    const DAY = 86_400_000;
+    const t = now.getTime();
+    const counts: PurgeCounts = { simulatedEvents: 0, oldEvents: 0, webhookIds: 0, rateLimitWindows: 0 };
+    this.events = this.events.filter((e) => {
+      if (KEPT_EVENT_TYPES.includes(e.type)) return true;
+      const age = t - Date.parse(e.timestamp);
+      if (e.metadata?.simulated === true && age > RETENTION.simulatedDays * DAY) {
+        counts.simulatedEvents++;
+        return false;
+      }
+      if (age > RETENTION.eventDays * DAY) {
+        counts.oldEvents++;
+        return false;
+      }
+      return true;
+    });
+    for (const [id, at] of Array.from(this.webhookEvents)) {
+      if (t - at > RETENTION.webhookIdDays * DAY) {
+        this.webhookEvents.delete(id);
+        counts.webhookIds++;
+      }
+    }
+    for (const [key, slot] of Array.from(this.tokens)) {
+      if (t - slot.windowStart * 1000 > RETENTION.rateLimitDays * DAY) {
+        this.tokens.delete(key);
+        counts.rateLimitWindows++;
+      }
+    }
+    return counts;
   }
 }

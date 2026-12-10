@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { HttpError } from '@/server/http';
 import { initialSettings } from '@/lib/db/data';
-import type { AiCallLog, Order, SystemSettings } from '@/types';
+import type { AiCallLog, EventType, Order, SystemSettings } from '@/types';
 import type { NewOrder, PaymentTransition, Repo } from '@/server/repo/types';
 
 /*
@@ -421,6 +421,56 @@ export function runRepoContract(name: string, makeRepo: () => Promise<Repo>): vo
       const totals = await r.experimentTotals('exp_bad', false);
       // "yes" is not the boolean true, so that exposure counts as real; "lots" counts as 0.
       expect(totals.treatment).toEqual({ sessions: 2, converted: 1, orders: 2, revenue: 300, revenueSq: 90_000 });
+    });
+
+    describe('purgeOldData', () => {
+      const DAY = 86_400_000;
+      const at = (days: number) => new Date(Date.now() + days * DAY);
+      const ev = (type: EventType, metadata: Record<string, unknown> = {}) =>
+        r.recordEvent({ type, customerId: 'guest', customerName: 'Purge Test', sessionId: 'sess_purge', metadata });
+      const ids = async () => new Set((await r.getEventsAfter(0, 1_000_000)).map((e) => e.id));
+
+      it('drops simulated events after 7 days and other events after 90', async () => {
+        const sim = await ev('PRODUCT_VIEWED', { simulated: true });
+        const real = await ev('PRODUCT_VIEWED');
+        await r.purgeOldData(at(6));
+        expect((await ids()).has(sim.id)).toBe(true);
+        const before = (await ids()).size;
+        const counts = await r.purgeOldData(at(8));
+        expect((await ids()).has(sim.id)).toBe(false);
+        expect(counts.simulatedEvents).toBeGreaterThanOrEqual(1);
+        expect(before - (await ids()).size).toBe(counts.simulatedEvents + counts.oldEvents);
+        await r.purgeOldData(at(89));
+        expect((await ids()).has(real.id)).toBe(true);
+        const counts91 = await r.purgeOldData(at(91));
+        expect((await ids()).has(real.id)).toBe(false);
+        expect(counts91.oldEvents).toBeGreaterThanOrEqual(1);
+      });
+
+      it('keeps money and experiment events forever, even simulated ones', async () => {
+        const kept = await Promise.all([
+          ev('ORDER_COMPLETED'),
+          ev('EXPERIMENT_EXPOSED', { experimentId: 'exp_old', arm: 'holdout' }),
+          ev('PAYMENT_CAPTURED', { simulated: true }),
+        ]);
+        await r.purgeOldData(at(400));
+        const left = await ids();
+        for (const e of kept) expect(left.has(e.id), e.type).toBe(true);
+      });
+
+      it('forgets webhook ids after 30 days and rate-limit windows after 1 day', async () => {
+        await r.markWebhookEventProcessed('evt_purge');
+        await r.takeToken('contract:purge', 1, 60);
+        await r.purgeOldData(at(0.5));
+        expect((await r.takeToken('contract:purge', 1, 60)).ok).toBe(false);
+        const counts29 = await r.purgeOldData(at(29));
+        expect(await r.hasProcessedWebhookEvent('evt_purge')).toBe(true);
+        expect(counts29.rateLimitWindows).toBeGreaterThanOrEqual(1);
+        const counts = await r.purgeOldData(at(31));
+        expect(await r.hasProcessedWebhookEvent('evt_purge')).toBe(false);
+        expect(counts.webhookIds).toBeGreaterThanOrEqual(1);
+        expect((await r.takeToken('contract:purge', 1, 60)).ok).toBe(true);
+      });
     });
 
     it('getSettings fills defaults for fields missing from stored settings', async () => {

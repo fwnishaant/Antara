@@ -18,6 +18,8 @@ import { summarizeAnalytics, type AnalyticsTotals } from '@/server/repo/analytic
 import { uniqueId } from '@/server/repo/ids';
 import {
   LIST_LIMIT,
+  KEPT_EVENT_TYPES,
+  type PurgeCounts,
   type NewAction,
   type NewEvent,
   type NewOrder,
@@ -348,6 +350,10 @@ export class SupabaseRepo implements Repo {
   // --- rate-limit tokens ---
   takeToken(key: string, limit: number, windowSeconds: number) {
     return this.rpc<TokenResult>('take_token', { k: key, lim: limit, window_seconds: windowSeconds });
+  }
+
+  async purgeOldData(now: Date): Promise<PurgeCounts> {
+    return this.rpc<PurgeCounts>('purge_old_data', { now_ts: now.toISOString(), kept: KEPT_EVENT_TYPES });
   }
 
   async resetDemoData() {
