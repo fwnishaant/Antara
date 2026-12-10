@@ -4,7 +4,7 @@ import './globals.css';
 
 // Self-hosted at build time: no render-blocking request to Google Fonts on first paint.
 const sans = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700', '800'], variable: '--font-sans', display: 'swap' });
-const serif = Newsreader({ subsets: ['latin'], style: ['italic'], weight: ['400', '500'], variable: '--font-serif', display: 'swap' });
+const serif = Newsreader({ subsets: ['latin'], style: ['italic'], weight: ['400', '500'], variable: '--font-serif', display: 'swap', adjustFontFallback: false }); // Next has no metrics for Newsreader: without this the build crashes
 const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {

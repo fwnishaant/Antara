@@ -14,6 +14,8 @@ describe('page speed guards', () => {
   it('self-hosts fonts instead of a render-blocking Google Fonts import', () => {
     expect(read('src/app/globals.css')).not.toMatch(/@import\s+url\(['"]?https:\/\/fonts\.googleapis/);
     expect(read('src/app/layout.tsx')).toMatch(/from 'next\/font\/google'/);
+    // Next ships no size metrics for Newsreader; with fallback sizing on, a clean build crashes.
+    expect(read('src/app/layout.tsx')).toMatch(/Newsreader\(\{[^}]*adjustFontFallback: false/);
   });
 
   it('shows a loading screen on dashboard and shop navigation', () => {
