@@ -57,6 +57,9 @@ function paymentsNotConfigured(): HttpError {
   return new HttpError(503, 'PAYMENTS_NOT_CONFIGURED', 'Razorpay keys are not configured and demo mode is disabled');
 }
 
+/** Per-call limit for reconciliation reads: 20 orders a run must fit in the 60 s function limit. */
+export const RAZORPAY_GET_TIMEOUT_MS = 2_500;
+
 export class RazorpayService {
   /** `live` only when real Razorpay keys are configured; otherwise the built-in simulator is used. */
   public static getMode(): 'live' | 'demo' {
@@ -207,8 +210,11 @@ export class RazorpayService {
   }
 
   private static async getFromRazorpay<T>(path: string): Promise<T> {
+    // A hung call must count as one failed order, not stall the whole reconciliation run.
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), RAZORPAY_GET_TIMEOUT_MS);
     try {
-      const res = await fetch(`${API_BASE}${path}`, { headers: { Authorization: this.authHeader() } });
+      const res = await fetch(`${API_BASE}${path}`, { headers: { Authorization: this.authHeader() }, signal: abort.signal });
       if (!res.ok) {
         console.error(`[razorpay] GET ${path} failed with status ${res.status}`);
         throw new HttpError(502, 'RAZORPAY_UNAVAILABLE', 'Payment provider is unavailable, please try again');
@@ -218,6 +224,8 @@ export class RazorpayService {
       if (err instanceof HttpError) throw err;
       console.error(`[razorpay] GET ${path} request error`, err);
       throw new HttpError(502, 'RAZORPAY_UNAVAILABLE', 'Payment provider is unavailable, please try again');
+    } finally {
+      clearTimeout(timer);
     }
   }
 

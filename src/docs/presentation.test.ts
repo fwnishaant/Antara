@@ -117,3 +117,11 @@ describe('Phase 5 docs guard', () => {
     expect(read('README.md')).not.toMatch(/license/i);
   });
 });
+
+describe('Phase 6 docs guard', () => {
+  it('tells a real store to set DEMO_MODE=false, or the nightly job wipes it', () => {
+    const vercel = read('docs/DEPLOY.md').split('## 5. Vercel')[1]?.split('## 6.')[0] ?? '';
+    expect(vercel).toContain('| `DEMO_MODE` |');
+    expect(vercel).toMatch(/DEMO_MODE=false[\s\S]{0,200}(erase|wipe|reset)/i);
+  });
+});

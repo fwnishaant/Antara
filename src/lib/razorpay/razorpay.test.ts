@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RazorpayService } from '@/lib/razorpay';
+import { RAZORPAY_GET_TIMEOUT_MS, RazorpayService } from '@/lib/razorpay';
 
 const hmac = (secret: string, data: string) => crypto.createHmac('sha256', secret).update(data).digest('hex');
 
@@ -273,5 +273,27 @@ describe('createPaymentLink after a crash', () => {
     });
     expect(link).toMatchObject({ id: 'plink_existing', short_url: 'https://rzp.io/i/x', mode: 'live' });
     vi.unstubAllGlobals();
+  });
+});
+
+describe('reconciliation reads', () => {
+  it('gives up on a Razorpay call that never answers, as a 502', async () => {
+    liveEnv();
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const call = RazorpayService.fetchOrderPayments('order_hung');
+      const outcome = expect(call).rejects.toMatchObject({ status: 502, code: 'RAZORPAY_UNAVAILABLE' });
+      await vi.advanceTimersByTimeAsync(RAZORPAY_GET_TIMEOUT_MS + 1);
+      await outcome;
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 });
