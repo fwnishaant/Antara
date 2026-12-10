@@ -76,16 +76,46 @@ export async function currentArm(sessionId: string | undefined): Promise<{ arm: 
 
 const ratio = (a: number, b: number) => (b > 0 ? a / b : 0);
 
-function lift(treatment: number, holdout: number, se: number, critical = Z95): LiftEstimate {
+/**
+ * Mixing scale for the confidence sequence, as a share of the metric's pooled mean. The sequence is
+ * tightest (about 3 standard errors) when τ is about 3 standard errors; at 0.5 that happens at a few
+ * thousand sessions an arm, the scale this store reaches. Smaller shares are much wider there.
+ */
+export const SEQ_TAU_SHARE = 0.5;
+
+/**
+ * Half-width of an always-valid (1 − alpha) confidence sequence for an estimate with standard error
+ * `se`: the normal-mixture boundary of the mixture sequential probability ratio test (Robbins;
+ * Johari et al., "Always valid inference", 2017), with mixing standard deviation `tau`. It holds at
+ * every read at once, so a merchant can check the report daily and stop the first time it excludes
+ * zero without inflating false positives. Null when it is undefined (no variance or no scale).
+ */
+export function confidenceSequenceHalfWidth(se: number, tau: number, alpha = 0.05): number | null {
+  if (!(se > 0) || !(tau > 0) || !Number.isFinite(se) || !Number.isFinite(tau)) return null;
+  const V = se * se;
+  const t2 = tau * tau;
+  return Math.sqrt(((V * (V + t2)) / t2) * (2 * Math.log(1 / alpha) + Math.log((V + t2) / V)));
+}
+
+/**
+ * `pooledMean` sets the confidence sequence's mixing scale (SEQ_TAU_SHARE of it). The verdict uses
+ * the confidence sequence; the fixed-sample interval is kept for reference.
+ */
+function lift(treatment: number, holdout: number, se: number, pooledMean: number, critical = Z95): LiftEstimate {
   const diff = treatment - holdout;
   const ciLow = diff - critical * se;
   const ciHigh = diff + critical * se;
+  const half = confidenceSequenceHalfWidth(se, SEQ_TAU_SHARE * Math.abs(pooledMean));
+  const seqLow = half === null ? null : diff - half;
+  const seqHigh = half === null ? null : diff + half;
   return {
     diff,
     relative: holdout > 0 ? diff / holdout : null,
     ciLow,
     ciHigh,
-    significant: se > 0 && (ciLow > 0 || ciHigh < 0),
+    seqLow,
+    seqHigh,
+    significant: seqLow !== null && seqHigh !== null && (seqLow > 0 || seqHigh < 0),
   };
 }
 
@@ -173,9 +203,9 @@ export function buildReport(totals: ExperimentTotals, experiment: ExperimentConf
       treatment: { ...t, conversionRate: pT, aov: aovT, revenuePerSession: rpsT },
       holdout: { ...h, conversionRate: pH, aov: aovH, revenuePerSession: rpsH },
     },
-    conversionLift: lift(pT, pH, seConversion),
-    aovLift: lift(aovT, aovH, seAov, tAov),
-    rpsLift: lift(rpsT, rpsH, seRps, tRps),
+    conversionLift: lift(pT, pH, seConversion, ratio(t.converted + h.converted, t.sessions + h.sessions)),
+    aovLift: lift(aovT, aovH, seAov, ratio(t.revenue + h.revenue, t.orders + h.orders), tAov),
+    rpsLift: lift(rpsT, rpsH, seRps, ratio(t.revenue + h.revenue, t.sessions + h.sessions), tRps),
     sampleRatio: sampleRatio(totals, experiment.holdoutPercent),
   };
 }

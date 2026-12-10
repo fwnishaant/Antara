@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armFor, buildReport, fnv1a, sampleRatio, tCritical95, welchDf } from '@/server/experiment';
+import { armFor, buildReport, confidenceSequenceHalfWidth, fnv1a, sampleRatio, tCritical95, welchDf } from '@/server/experiment';
 import type { ArmTotals, ExperimentConfig } from '@/types';
 
 const exp = (overrides: Partial<ExperimentConfig> = {}): ExperimentConfig => ({
@@ -78,7 +78,9 @@ describe('buildReport', () => {
     expect(r.conversionLift.diff).toBeCloseTo(0.02, 9);
     expect(r.conversionLift.relative).toBeCloseTo(2 / 3, 4);
     expect(r.conversionLift.ciLow).toBeGreaterThan(0);
-    expect(r.conversionLift.significant).toBe(true);
+    // z ≈ 2.3: the fixed interval excludes zero, but an always-valid one needs about 3 standard
+    // errors, so the verdict waits for more data. That is the price of reading the page anytime.
+    expect(r.conversionLift.significant).toBe(false);
     expect(r.enoughData).toBe(true);
     expect(r.arms.treatment.conversionRate).toBeCloseTo(0.05, 9);
     expect(r.arms.holdout.aov).toBeCloseTo(2200, 6);
@@ -303,5 +305,120 @@ describe('one session denominator', () => {
     expect(t).toBe(420);
     expect(r.arms.treatment.revenuePerSession).toBeCloseTo(420_000 / t);
     expect(r.sampleRatio.observedHoldoutShare).toBeCloseTo(h / (t + h));
+  });
+});
+
+describe('always-valid confidence sequence', () => {
+  it('matches the normal-mixture closed form', () => {
+    // se = 0.01, τ = 0.005: V = 1e-4, τ² = 2.5e-5
+    const V = 1e-4;
+    const t2 = 2.5e-5;
+    const expected = Math.sqrt(((V * (V + t2)) / t2) * (2 * Math.log(1 / 0.05) + Math.log((V + t2) / V)));
+    expect(expected).toBeCloseTo(0.05574, 4);
+    expect(confidenceSequenceHalfWidth(0.01, 0.005)).toBeCloseTo(expected, 10);
+  });
+
+  it('is undefined without a standard error or a mixing scale', () => {
+    expect(confidenceSequenceHalfWidth(0, 0.01)).toBeNull();
+    expect(confidenceSequenceHalfWidth(0.01, 0)).toBeNull();
+  });
+
+  it('shrinks as the estimate gets more precise', () => {
+    const w = [0.04, 0.02, 0.01, 0.005].map((se) => confidenceSequenceHalfWidth(se, 0.01)!);
+    for (let i = 1; i < w.length; i++) expect(w[i]).toBeLessThan(w[i - 1]);
+  });
+
+  it('always contains the fixed-sample interval, and the verdict comes from the sequence', () => {
+    const r = buildReport(
+      {
+        treatment: totals({ sessions: 2000, converted: 260, orders: 260, revenue: 260_000, revenueSq: 300_000_000 }),
+        holdout: totals({ sessions: 500, converted: 50, orders: 50, revenue: 50_000, revenueSq: 60_000_000 }),
+      },
+      exp(),
+      true,
+    );
+    for (const l of [r.conversionLift, r.aovLift, r.rpsLift]) {
+      expect(l.seqLow!).toBeLessThanOrEqual(l.ciLow);
+      expect(l.seqHigh!).toBeGreaterThanOrEqual(l.ciHigh);
+      expect(l.significant).toBe(l.seqLow! > 0 || l.seqHigh! < 0);
+    }
+  });
+
+  it('gives no sequence and no verdict for empty arms', () => {
+    const r = buildReport({ treatment: totals({}), holdout: totals({}) }, exp(), true);
+    for (const l of [r.conversionLift, r.aovLift, r.rpsLift]) {
+      expect(l.seqLow).toBeNull();
+      expect(l.seqHigh).toBeNull();
+      expect(l.significant).toBe(false);
+    }
+  });
+
+  it('keeps the false-positive rate at 5% under peeking, where the fixed interval does not (A/A)', () => {
+    let seed = 12345;
+    const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+    const RUNS = 400;
+    const LOOKS = 20;
+    const PER_LOOK = 50;
+    const P = 0.1;
+    let fixedFalse = 0;
+    let seqFalse = 0;
+    for (let run = 0; run < RUNS; run++) {
+      const conv = { treatment: 0, holdout: 0 };
+      let fixedHit = false;
+      let seqHit = false;
+      for (let look = 1; look <= LOOKS; look++) {
+        for (let i = 0; i < PER_LOOK; i++) {
+          if (rand() < P) conv.treatment++;
+          if (rand() < P) conv.holdout++;
+        }
+        const n = look * PER_LOOK;
+        const arm = (c: number) => totals({ sessions: n, converted: c, orders: c, revenue: c * 1000, revenueSq: c * 1_000_000 });
+        const l = buildReport({ treatment: arm(conv.treatment), holdout: arm(conv.holdout) }, exp(), true).conversionLift;
+        if (l.ciLow > 0 || l.ciHigh < 0) fixedHit = true;
+        if (l.significant) seqHit = true;
+      }
+      if (fixedHit) fixedFalse++;
+      if (seqHit) seqFalse++;
+    }
+    console.log(`[peeking] A/A false positives over ${RUNS} runs × ${LOOKS} looks: fixed ${fixedFalse}, sequence ${seqFalse}`);
+    expect(fixedFalse / RUNS).toBeGreaterThan(0.1);
+    expect(seqFalse / RUNS).toBeLessThanOrEqual(0.05);
+  });
+
+  it('calls the same lift once there is enough evidence (4x the sessions)', () => {
+    const r = buildReport(
+      {
+        treatment: totals({ sessions: 4000, converted: 200, orders: 200, revenue: 480_000, revenueSq: 480_000 ** 2 / 200 }),
+        holdout: totals({ sessions: 4000, converted: 120, orders: 120, revenue: 264_000, revenueSq: 264_000 ** 2 / 120 }),
+      },
+      exp(),
+      false,
+    );
+    expect(r.conversionLift.seqLow!).toBeGreaterThan(0);
+    expect(r.conversionLift.significant).toBe(true);
+  });
+
+  it('still finds a real effect under peeking (10% vs 15%, power above 80%)', () => {
+    let seed = 777;
+    const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+    const RUNS = 200;
+    let found = 0;
+    for (let run = 0; run < RUNS; run++) {
+      const conv = { treatment: 0, holdout: 0 };
+      for (let look = 1; look <= 20; look++) {
+        for (let i = 0; i < 100; i++) {
+          if (rand() < 0.15) conv.treatment++;
+          if (rand() < 0.1) conv.holdout++;
+        }
+        const n = look * 100;
+        const arm = (c: number) => totals({ sessions: n, converted: c, orders: c, revenue: c * 1000, revenueSq: c * 1_000_000 });
+        if (buildReport({ treatment: arm(conv.treatment), holdout: arm(conv.holdout) }, exp(), true).conversionLift.significant) {
+          found++;
+          break;
+        }
+      }
+    }
+    console.log(`[peeking] power at 10% vs 15%, 2000 sessions an arm: ${found}/${RUNS}`);
+    expect(found / RUNS).toBeGreaterThan(0.8);
   });
 });
