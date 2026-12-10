@@ -23,7 +23,9 @@ export function describeEvent(e: CommerceEvent): { label: string; detail: string
   const m = e.metadata ?? {};
   const money = [m.cartTotal, m.amount, m.total, m.price].find((v) => typeof v === 'number');
   const name = m.productName ?? m.query ?? m.productId;
-  const detail = [typeof name === 'string' ? name : '', money !== undefined ? formatINR(money) : '']
+  // Set by the reconciliation job when it recorded a payment whose webhook was lost.
+  const repaired = m.reconciled === true ? 'repaired by reconciliation' : '';
+  const detail = [typeof name === 'string' ? name : '', money !== undefined ? formatINR(money) : '', repaired]
     .filter(Boolean)
     .join(' · ');
   return { label, detail };

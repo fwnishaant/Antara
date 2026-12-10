@@ -125,6 +125,8 @@ export interface Repo {
 
   /** Newest first. */
   getOrders(): Promise<Order[]>;
+  /** Orders in one of these statuses created at or after `createdSince` (ISO), oldest first, at most 1000. */
+  getOrdersByStatus(statuses: Order['status'][], createdSince: string): Promise<Order[]>;
   getOrderById(id: string): Promise<Order | undefined>;
   getOrderByRazorpayOrderId(id: string): Promise<Order | undefined>;
   getOrderByPaymentLinkId(id: string): Promise<Order | undefined>;

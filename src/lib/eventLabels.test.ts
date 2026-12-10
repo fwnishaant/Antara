@@ -35,3 +35,16 @@ describe('describeEvent', () => {
     expect(describeEvent({ ...base, type: 'CHECKOUT_STARTED' }).detail).toBe('');
   });
 });
+
+describe('reconciled payments', () => {
+  const ev = (metadata: Record<string, unknown>) =>
+    ({ id: 'e', type: 'PAYMENT_CAPTURED', customerId: 'c', customerName: 'A', sessionId: 's', timestamp: '2026-12-10T00:00:00.000Z', metadata }) as CommerceEvent;
+
+  it('says when a payment was repaired by reconciliation', () => {
+    expect(describeEvent(ev({ amount: 1500, reconciled: true })).detail).toContain('repaired by reconciliation');
+  });
+
+  it('says nothing extra for a normal payment', () => {
+    expect(describeEvent(ev({ amount: 1500 })).detail).not.toContain('reconciliation');
+  });
+});

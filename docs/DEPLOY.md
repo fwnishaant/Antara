@@ -19,7 +19,8 @@ has a free tier; no card is needed.
    report, live-stream index, recovery-claim fixes), then
    `supabase/migrations/20261211000000_phase4_minors.sql` (safer number casts in the report, an
    events index), then `supabase/migrations/20261212000000_phase6.sql` (Phase 6: the
-   `purge_old_data` retention function). All three are safe to run again.
+   `purge_old_data` retention function), then `supabase/migrations/20261213000000_phase6_minors.sql`
+   (a purge that one malformed date can't stop). All are safe to run again.
 3. **Keys**: *Project Settings → Data API* (Project URL) and *Project Settings → API Keys*
    (publishable key `sb_publishable_…`, secret key `sb_secret_…`). Put them in `.env.local`:
 

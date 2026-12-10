@@ -245,6 +245,15 @@ export class MemoryRepo implements Repo {
   async getOrders() {
     return copy(this.orders);
   }
+  async getOrdersByStatus(statuses: Order['status'][], createdSince: string) {
+    const since = Date.parse(createdSince);
+    return copy(
+      this.orders
+        .filter((o) => statuses.includes(o.status) && Date.parse(o.createdAt) >= since)
+        .reverse()
+        .slice(0, 1000),
+    );
+  }
   async getOrderById(id: string) {
     return copy(this.orders.find((o) => o.id === id));
   }

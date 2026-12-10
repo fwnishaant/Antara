@@ -286,3 +286,22 @@ describe('revenue per session', () => {
     expect(Number.isNaN(r.rpsLift.ciLow)).toBe(false);
   });
 });
+
+describe('one session denominator', () => {
+  it('uses the same exposed-session count for the split check, conversion and revenue per session', () => {
+    // Treatment has more conversions than recorded exposures (a cached exposure across a restart).
+    const r = buildReport(
+      {
+        treatment: totals({ sessions: 300, converted: 420, orders: 420, revenue: 420_000, revenueSq: 420_000_000 }),
+        holdout: totals({ sessions: 100, converted: 10, orders: 10, revenue: 10_000, revenueSq: 10_000_000 }),
+      },
+      exp(),
+      true,
+    );
+    const t = r.arms.treatment.sessions;
+    const h = r.arms.holdout.sessions;
+    expect(t).toBe(420);
+    expect(r.arms.treatment.revenuePerSession).toBeCloseTo(420_000 / t);
+    expect(r.sampleRatio.observedHoldoutShare).toBeCloseTo(h / (t + h));
+  });
+});
