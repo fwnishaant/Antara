@@ -51,6 +51,14 @@ describe('whole-word matching (Phase 7)', () => {
     expect(rulesRoute('cheapest?').category).toBe('CHEAPEST_PRODUCT');
   });
 
+  it('still matches the word forms that substring matching used to catch', () => {
+    expect(rulesRoute('cart abandonment is high').category).toBe('PAYMENT_RECOVERY');
+    expect(rulesRoute('comparison of aeropulse and soundmotion').category).toBe('PRICE_COMPARISON');
+    expect(rulesRoute('comparing these two').category).toBe('PRICE_COMPARISON');
+    expect(rulesRoute('how is it compared to the other').category).toBe('PRICE_COMPARISON');
+    expect(rulesRoute('upselling ideas').category).toBe('CART_GROWTH');
+  });
+
   it('keeps the category priority order when a message matches two', () => {
     // recovery beats general conversation; comparison beats cheapest
     expect(rulesRoute('hi, my payment failed').category).toBe('PAYMENT_RECOVERY');
