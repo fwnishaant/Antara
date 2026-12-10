@@ -69,17 +69,22 @@ Two Important findings were fixed, each test-first:
 - **A Razorpay call that hangs stalled the whole reconciliation run.** Fixed with a per-call timeout. Test: `razorpay.test.ts` › "gives up on a Razorpay call that never answers, as a 502".
 - **A real store with `DEMO_MODE` unset would be wiped every night.** DEPLOY now lists `DEMO_MODE` and warns about it. Test: `presentation.test.ts` › "tells a real store to set DEMO_MODE=false".
 
-## Deferred minors
+## Deferred minors, all closed (`4bcebe6`)
 
-1. **One impossible date can stop the nightly purge.** The purge's regex accepts dates like `2026-02-30T…`, and the cast then aborts the whole run. Fix: a `safe_ts()` with an exception handler.
-2. **The purge scans the events table twice, with no timestamp index.** This is fine at free-tier scale.
-3. **The wrong payment id can be recorded for a paid link.** `fetchPaymentLink` takes the first payment listed, not the captured one, so the order may store a failed attempt's id.
-4. **The split check and revenue per session use different session denominators.**
-5. **The activity feed doesn't show "repaired by reconciliation",** although the events carry `metadata.reconciled`.
-6. **Reconciliation reads every order each hour to pick 20.** It needs a filtered query.
+The owner asked for all six to be fixed. Each fix has a test that failed first, except 4 (see below).
+
+1. **An impossible date can no longer stop the purge.** `safe_ts()` returns null for a date that doesn't parse, and that event is left alone. New migration: `20261213000000_phase6_minors.sql`. Test: `supabase.contract.test.ts` › "purge_old_data survives an event with an impossible date". It failed on the live database with "date/time field value out of range".
+2. **The purge scans events once.** There is one `delete … using` that counts both kinds. No index was added: an index on the cast would need a function marked immutable that isn't. Test: `migration.test.ts` › "deletes events in one pass".
+3. **A paid link records its captured payment**, not an earlier failed attempt. Test: `razorpay.test.ts` › "takes the captured payment of a paid link".
+4. **Session denominators: not a real bug.** A test pinning one shared denominator passed before any change, because the report and the split check both apply the same `max(sessions, converted)`. The test now stays, and both use one helper (`exposedSessions`).
+5. **The activity feed says "repaired by reconciliation".** Test: `eventLabels.test.ts` › "reconciled payments".
+6. **Reconciliation asks only for unpaid orders from the last 7 days**, through the new `repo.getOrdersByStatus` (memory and Supabase, under the shared contract). Tests: `contract.ts` › "getOrdersByStatus…", and `reconcile.test.ts` › "never the whole order list".
+
+Checks: `npm test` 536 passed, 2 skipped. Type-check, lint and build are clean.
 
 ## Owner steps
 
 1. ~~Paste `supabase/migrations/20261212000000_phase6.sql` into the Supabase SQL editor and run it.~~ Done 2026-12-10.
-2. Nothing new on GitHub: `reconcile.yml` uses the existing `APP_URL` and `CRON_SECRET`.
-3. Optional: `GEMINI_LIVE_TEST=1 npm run eval` for Gemini's score.
+2. Paste `supabase/migrations/20261213000000_phase6_minors.sql` into the Supabase SQL editor and run it (fix 1 and 2 above).
+3. Nothing new on GitHub: `reconcile.yml` uses the existing `APP_URL` and `CRON_SECRET`.
+4. Optional: `GEMINI_LIVE_TEST=1 npm run eval` for Gemini's score.
