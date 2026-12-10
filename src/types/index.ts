@@ -275,8 +275,13 @@ export interface ExperimentTotals {
 export interface LiftEstimate {
   diff: number;
   relative: number | null;
+  /** Fixed-sample 95% interval: valid only if the report is read once, at a planned sample size. */
   ciLow: number;
   ciHigh: number;
+  /** Always-valid 95% interval (a confidence sequence): valid however often the report is read. Null without data. */
+  seqLow: number | null;
+  seqHigh: number | null;
+  /** True when the always-valid interval excludes zero. */
   significant: boolean;
 }
 

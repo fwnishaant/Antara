@@ -66,9 +66,11 @@ d ± sqrt( V·(V+τ²)/τ² · ( 2·ln(1/α) + ln((V+τ²)/V) ) ),   α = 0.05
 This interval holds at every read simultaneously, so stopping the first time it excludes zero keeps
 the false-positive rate at or below 5%.
 
-- **τ (builder's call):** 10% of the metric's pooled mean across both arms. It is tuned for detecting
-  roughly 10% relative effects, the size the holdout is meant to find. If the pooled mean is 0, or
-  `se = 0`, there is no interval and the lift is not significant.
+- **τ (builder's call, revised during Task 1):** 50% of the metric's pooled mean across both arms. The
+  sequence is tightest, at about 3 standard errors, when τ is about 3 standard errors. At 50% that
+  happens at a few thousand sessions an arm, which is this store's scale. The first draft said 10%, but
+  that came out about 6 standard errors wide at demo scale. If the pooled mean is 0, or `se = 0`, there
+  is no interval and the lift is not significant.
 - `LiftEstimate` gains `seqLow` and `seqHigh`, and `significant` is computed from the sequence, not the
   fixed interval.
 - The fixed 95% interval stays in the API, so the maths that existed before can still be checked.
