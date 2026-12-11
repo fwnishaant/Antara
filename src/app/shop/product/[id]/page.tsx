@@ -137,6 +137,7 @@ export default function ProductDetailPage() {
           <div className="rounded-3xl bg-white border border-ink/[0.08] p-4 overflow-hidden">
             <div className="aspect-4/3 relative rounded-2xl overflow-hidden bg-zinc-100">
               <ProductImage
+                priority
                 src={product.image}
                 alt={product.name}
                 category={product.category}

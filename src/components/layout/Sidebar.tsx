@@ -18,6 +18,7 @@ import {
   ArrowLeft,
   Store,
 } from 'lucide-react';
+import { prefetchPage } from '@/lib/api/prefetch';
 import { Logo } from '@/components/common/Logo';
 
 const NAV_ITEMS = [
@@ -46,6 +47,8 @@ export const DashboardMobileNav: React.FC = () => {
         <Link
           key={item.href}
           href={item.href}
+          onTouchStart={() => prefetchPage(item.href)}
+          onMouseEnter={() => prefetchPage(item.href)}
           className={`shrink-0 h-9 inline-flex items-center rounded-full px-4 text-[13px] transition-colors ${
             isActiveFor(item.href, pathname) ? 'bg-cream text-ink' : 'text-zinc-400 hover:text-cream'
           }`}
@@ -76,6 +79,8 @@ export const Sidebar: React.FC = () => {
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? 'page' : undefined}
+                onMouseEnter={() => prefetchPage(item.href)}
+                onFocus={() => prefetchPage(item.href)}
                 className={`relative flex h-9 items-center justify-between rounded-xl px-3 text-[14px] transition-colors ${
                   isActive ? 'bg-ink-2 text-cream' : 'text-zinc-400 hover:bg-ink-2/60 hover:text-cream'
                 }`}

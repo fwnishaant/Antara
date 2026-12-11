@@ -89,13 +89,14 @@ export default function StorefrontPage() {
         {data && filteredProducts.length === 0 && <p className="py-6 text-[13px] text-zinc-500">No products match your filters.</p>}
 
         <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {filteredProducts.map((product) => (
+          {filteredProducts.map((product, index) => (
             <Link key={product.id} href={`/shop/product/${product.id}`} className="group flex flex-col">
               <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-stone">
                 <ProductImage
                   src={product.image}
                   alt={product.name}
                   category={product.category}
+                  priority={index < 4}
                   className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.03]"
                 />
                 {product.originalPrice && (
