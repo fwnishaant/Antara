@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Search, Filter, Star, ShoppingBag, ArrowRight } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { trackEvent } from '@/lib/api/track';
 import { formatINR } from '@/lib/utils';
@@ -39,124 +39,84 @@ export default function StorefrontPage() {
   });
 
   return (
-    <div className="min-h-screen bg-paper text-ink font-sans pb-16">
+    <div className="min-h-screen bg-paper text-ink pb-16">
       <Navbar />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Storefront Editorial Hero */}
-        <div className="rounded-3xl bg-zinc-900 text-white p-8 md:p-12 relative overflow-hidden shadow-2xl">
-          <div className="max-w-2xl relative z-10 space-y-4">
-            <span className="text-xs font-mono font-bold text-teal-400 bg-teal-950/80 px-3 py-1 rounded-full border border-teal-500/30">
-              Antara Intelligent Storefront Demo
-            </span>
-            <h1 className="text-3xl md:text-5xl tracking-tight leading-tight">
-              Curated High-Performance Gear & Smart Accessories
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8">
+        <div className="flex flex-col justify-between gap-6 border-b border-ink/[0.08] pb-10 md:flex-row md:items-end">
+          <div>
+            <span className="text-[13px] text-zinc-500">AeroCraft · a demo store</span>
+            <h1 className="mt-3 max-w-3xl text-[40px] font-light leading-[1.05] tracking-[-0.03em] sm:text-[56px]">
+              Gear for runs, desks
+              <br />
+              <span className="text-zinc-400">and long trips.</span>
             </h1>
-            <p className="text-xs md:text-sm text-zinc-300 leading-relaxed font-normal">
-              Experience intent-driven shopping. Every search query and product view is analyzed in real time by Antara's agents to curate hyper-relevant catalog choices and dynamic bundle savings.
-            </p>
           </div>
+          <p className="max-w-sm text-sm leading-relaxed text-zinc-600">
+            Browse as a shopper. Depending on your group, agents may suggest bundles, offers and help at checkout, or leave you
+            alone.
+          </p>
         </div>
 
-        {/* Search & Filter Control Bar */}
-        <div className="bg-white border border-zinc-200 rounded-2xl p-4 shadow-subtle flex flex-col md:flex-row items-center justify-between gap-4">
-          {/* Category Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
+        <div className="sticky top-[104px] z-20 -mx-4 flex flex-col items-center justify-between gap-4 bg-paper px-4 py-4 sm:-mx-6 sm:px-6 md:flex-row lg:-mx-8 lg:px-8">
+          <div className="flex w-full items-center gap-1 overflow-x-auto md:w-auto">
             {categories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                  selectedCategory === cat
-                    ? 'bg-zinc-900 text-white shadow-xs'
-                    : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
+                className={`h-9 whitespace-nowrap rounded-full px-4 text-[13px] transition-colors ${
+                  selectedCategory === cat ? 'bg-ink text-cream' : 'text-zinc-600 hover:bg-stone hover:text-ink'
                 }`}
               >
                 {cat}
               </button>
             ))}
           </div>
-
-          {/* Natural Language Search Input */}
           <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" strokeWidth={1.5} />
             <input
               type="text"
-              placeholder="Search or describe intent (e.g. running shoes)..."
+              placeholder="Search, or describe what you need"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 rounded-xl border border-zinc-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500 bg-zinc-50"
+              className="h-10 w-full rounded-xl bg-stone pl-11 pr-4 text-sm placeholder:text-zinc-400 focus:outline-none"
             />
           </div>
         </div>
 
-        {isLoading && (
-          <p className="text-xs font-mono text-zinc-500">Loading catalog...</p>
-        )}
-        {error && !data && (
-          <p className="text-xs font-bold text-rose-600">Could not load products: {error.message}</p>
-        )}
-        {data && filteredProducts.length === 0 && (
-          <p className="text-xs text-zinc-500">No products match your filters.</p>
-        )}
+        {isLoading && <p className="py-6 text-[13px] text-zinc-500">Loading the catalogue…</p>}
+        {error && !data && <p className="py-6 text-[13px] text-clay-700">Could not load products: {error.message}</p>}
+        {data && filteredProducts.length === 0 && <p className="py-6 text-[13px] text-zinc-500">No products match your filters.</p>}
 
-        {/* Catalog Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
           {filteredProducts.map((product) => (
-            <Link
-              key={product.id}
-              href={`/shop/product/${product.id}`}
-              className="bg-white border border-zinc-200/80 rounded-2xl overflow-hidden shadow-subtle hover:shadow-float hover:border-teal-500 transition-all group flex flex-col justify-between"
-            >
-              <div>
-                <div className="aspect-4/3 relative bg-zinc-100 overflow-hidden">
-                  <ProductImage
-                    src={product.image}
-                    alt={product.name}
-                    category={product.category}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <span className="absolute top-3 left-3 bg-zinc-900/90 text-white font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-                    {product.category}
+            <Link key={product.id} href={`/shop/product/${product.id}`} className="group flex flex-col">
+              <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-stone">
+                <ProductImage
+                  src={product.image}
+                  alt={product.name}
+                  category={product.category}
+                  className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.03]"
+                />
+                {product.originalPrice && (
+                  <span className="absolute left-3 top-3 rounded-full bg-paper px-3 py-1 text-[12px] text-ink">
+                    Save {formatINR(product.originalPrice - product.price)}
                   </span>
-                  {product.originalPrice && (
-                    <span className="absolute top-3 right-3 bg-teal-600 text-white font-mono text-[10px] font-bold px-2 py-0.5 rounded-full">
-                      SAVE {formatINR(product.originalPrice - product.price)}
-                    </span>
-                  )}
-                </div>
-
-                <div className="p-5">
-                  <div className="flex items-center gap-1 text-amber-500 text-xs font-bold mb-1">
-                    <Star className="w-3.5 h-3.5 fill-current" />
-                    <span>{product.rating}</span>
-                    <span className="text-zinc-400 font-normal">({product.reviewsCount})</span>
-                  </div>
-
-                  <h3 className="text-sm text-zinc-900 group-hover:text-teal-700 transition-colors line-clamp-1">
-                    {product.name}
-                  </h3>
-                  <p className="text-xs text-zinc-500 mt-1 line-clamp-2 leading-relaxed">
-                    {product.description}
+                )}
+              </div>
+              <div className="mt-4 flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h3 className="line-clamp-1 text-[15px] font-normal text-ink">{product.name}</h3>
+                  <p className="mt-1 text-[13px] text-zinc-500">
+                    {product.category} · {product.rating} ({product.reviewsCount})
                   </p>
                 </div>
-              </div>
-
-              <div className="p-5 pt-0 border-t border-zinc-100 flex items-center justify-between mt-2">
-                <div>
-                  <span className="text-base text-zinc-900 block">
-                    {formatINR(product.price)}
-                  </span>
+                <div className="shrink-0 text-right">
+                  <span className="block text-[15px] tabular-nums">{formatINR(product.price)}</span>
                   {product.originalPrice && (
-                    <span className="text-xs text-zinc-400 line-through font-mono">
-                      {formatINR(product.originalPrice)}
-                    </span>
+                    <span className="text-[12px] tabular-nums text-zinc-400 line-through">{formatINR(product.originalPrice)}</span>
                   )}
                 </div>
-
-                <span className="p-2 rounded-xl bg-zinc-100 group-hover:bg-teal-700 group-hover:text-white transition-colors">
-                  <ArrowRight className="w-4 h-4" />
-                </span>
               </div>
             </Link>
           ))}

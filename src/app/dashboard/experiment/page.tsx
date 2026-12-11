@@ -22,7 +22,7 @@ const signed = (s: string, v: number) => (v > 0 ? `+${s}` : s);
 
 function SimChip({ show }: { show: boolean }) {
   if (!show) return null;
-  return <span className="ml-2 align-middle font-mono text-[11px] text-honey-700">simulated</span>;
+  return <span className="ml-2 align-middle font-mono text-[12px] text-honey-700">simulated</span>;
 }
 
 function Verdict({ report }: { report: ExperimentReport }) {

@@ -135,19 +135,19 @@ export default function CartPage() {
         {rows.length === 0 ? (
           <div className="bg-white border border-zinc-200 rounded-3xl p-12 text-center space-y-4">
             <ShoppingBag className="w-12 h-12 text-zinc-300 mx-auto" />
-            <h3 className="text-base font-bold text-zinc-900">Your cart is currently empty</h3>
+            <h3 className="text-base font-normal text-zinc-900">Your cart is currently empty</h3>
             <Link
               href="/shop"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-900 text-white font-bold text-xs"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-900 text-white font-normal text-xs"
             >
-              Browse Catalog Products
+              Browse catalog products
             </Link>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
             {/* Left: Cart Items List */}
             <div className="lg:col-span-2 space-y-4">
-              <div className="bg-white border border-zinc-200/80 rounded-2xl divide-y divide-zinc-100 shadow-subtle">
+              <div className="bg-white border border-ink/[0.08] rounded-2xl divide-y divide-ink/[0.06]">
                 {rows.map(({ line, idx, product }) => {
                   const priced = quotedLine(product.id);
                   const unitPrice = priced?.unitPrice ?? product.price;
@@ -159,10 +159,10 @@ export default function CartPage() {
                           alt={product.name}
                           category={product.category}
                           sizes="64px"
-                          className="w-16 h-16 rounded-xl object-cover border border-zinc-100 shrink-0"
+                          className="w-16 h-16 rounded-xl object-cover border border-ink/[0.06] shrink-0"
                         />
                         <div>
-                          <h3 className="text-sm font-bold text-zinc-900 line-clamp-1">{product.name}</h3>
+                          <h3 className="text-sm font-normal text-zinc-900 line-clamp-1">{product.name}</h3>
                           <span className="text-xs font-mono text-zinc-500 block mt-0.5">
                             {formatINR(unitPrice)} each
                             {unitPrice < product.price && (
@@ -170,7 +170,7 @@ export default function CartPage() {
                             )}
                           </span>
                           {line.bundleActionId && (
-                            <span className="text-[10px] font-bold text-teal-700 flex items-center gap-1 mt-0.5">
+                            <span className="text-[12px] font-normal text-teal-700 flex items-center gap-1 mt-0.5">
                               AI bundle item
                             </span>
                           )}
@@ -178,7 +178,7 @@ export default function CartPage() {
                       </div>
 
                       <div className="flex items-center gap-4 shrink-0">
-                        <div className="flex items-center gap-2 border border-zinc-200 rounded-lg p-1 text-xs font-bold">
+                        <div className="flex items-center gap-2 border border-zinc-200 rounded-lg p-1 text-xs font-normal">
                           <button
                             onClick={() => updateQuantity(idx, -1)}
                             aria-label={`Decrease quantity of ${product.name}`}
@@ -225,8 +225,8 @@ export default function CartPage() {
                 growthIntervention.expectedAdditionalRevenue > 0 && (
                 <div className="p-5 rounded-2xl bg-teal-500/10 border border-teal-500/30 text-teal-950 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-teal-700 flex items-center gap-1.5 font-mono">
-                      Revenue Growth Agent Bundle Recommendation
+                    <span className="text-xs font-normal text-teal-700 flex items-center gap-1.5 font-mono">
+                      Revenue growth agent bundle recommendation
                       <SourceBadge source={growthIntervention.decision.source} />
                     </span>
                     <span className="text-xs text-teal-700">
@@ -240,37 +240,37 @@ export default function CartPage() {
             </div>
 
             {/* Right: Order Summary Card */}
-            <div className="bg-white border border-zinc-200/80 rounded-2xl p-6 shadow-subtle space-y-6">
-              <h3 className="text-base text-zinc-900">Order Summary</h3>
+            <div className="bg-white border border-ink/[0.08] rounded-2xl p-6 space-y-6">
+              <h3 className="text-base text-zinc-900">Order summary</h3>
 
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between text-zinc-600">
-                  <span>Items Subtotal</span>
-                  <span className="font-bold text-zinc-900">{quote ? formatINR(quote.subtotal) : '—'}</span>
+                  <span>Items subtotal</span>
+                  <span className="font-normal text-zinc-900">{quote ? formatINR(quote.subtotal) : '—'}</span>
                 </div>
                 {quote && quote.discount > 0 && (
                   <div className="flex items-center justify-between text-zinc-600">
-                    <span>AI Bundle Discount</span>
-                    <span className="font-bold text-emerald-600">−{formatINR(quote.discount)}</span>
+                    <span>AI bundle discount</span>
+                    <span className="font-normal text-emerald-600">−{formatINR(quote.discount)}</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between text-zinc-600">
-                  <span>Estimated Express Delivery</span>
-                  <span className="font-bold text-emerald-600">FREE</span>
+                  <span>Estimated express delivery</span>
+                  <span className="font-normal text-emerald-600">FREE</span>
                 </div>
-                <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-sm text-zinc-900">
-                  <span>Total Amount</span>
+                <div className="pt-3 border-t border-ink/[0.06] flex items-center justify-between text-sm text-zinc-900">
+                  <span>Total amount</span>
                   <span className="text-lg">{quote ? formatINR(quote.total) : '—'}</span>
                 </div>
-                {quoteError && <p className="text-rose-600 font-bold">{quoteError}</p>}
+                {quoteError && <p className="text-rose-600 font-normal">{quoteError}</p>}
               </div>
 
               <button
                 onClick={() => router.push('/checkout')}
                 disabled={!quote || !!quoteError}
-                className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Proceed to Checkout
+                Proceed to checkout
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

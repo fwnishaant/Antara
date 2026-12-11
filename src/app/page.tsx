@@ -128,11 +128,9 @@ export default function LandingPage() {
       <header className="relative flex min-h-screen flex-col justify-end overflow-hidden pb-16">
         <HeroRibbons className="absolute right-[-30%] top-0 h-full w-[120%] opacity-55 md:right-[-4%] md:w-[66%] md:opacity-100" />
         <div className="relative mx-auto w-full max-w-[1312px] px-5 sm:px-8">
-          <h1 className="max-w-[900px] text-[48px] font-light leading-[1.02] tracking-[-0.03em] sm:text-[72px] lg:text-[96px]">
-              Find out if your AI
-              <br />
-              actually sells, <span className="text-zinc-500">or</span>
-              <br />
+          <h1 className="max-w-[900px] text-[44px] font-light leading-[1.04] tracking-[-0.03em] sm:text-[72px] lg:text-[96px]">
+              Find out if your AI <br className="hidden sm:block" />
+              actually sells, <span className="text-zinc-500">or</span> <br className="hidden sm:block" />
               <span className="text-zinc-500">just talks</span>.
           </h1>
           <div className="mt-10 flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
@@ -142,7 +140,7 @@ export default function LandingPage() {
                 that says whether the difference is real.
               </p>
             </Reveal>
-            <Reveal delay={0.16} className="flex gap-3">
+            <Reveal delay={0.16} className="flex flex-wrap gap-3">
               <Button variant="cream" size="lg" href="/demo">
                 Run the demo <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
               </Button>

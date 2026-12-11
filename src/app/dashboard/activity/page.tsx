@@ -25,45 +25,39 @@ export default function ActivityDashboardPage() {
   const [selectedAction, setSelectedAction] = useState<AgentAction | null>(null);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 font-sans pb-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10 space-y-6 pb-12">
       <LoadError error={error} />
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-teal-700 dark:text-teal-400 mb-1">
-            <Activity className="w-4 h-4" />
-            <span>Event Stream & Agent Decisions</span>
-          </div>
-          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
-            Real-Time Agent Activity Timeline
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Chronological audit of customer events, agent decisions, Razorpay payment links, and revenue attribution.
+          <h1 className="text-[28px] sm:text-4xl font-light leading-tight tracking-[-0.02em] text-ink">Activity</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600">
+            What shoppers did and what the agents decided, newest first.
           </p>
         </div>
       </div>
 
       {/* Customer events — live rows arrive over the stream */}
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-subtle">
-        <div className="p-4 border-b border-zinc-100 dark:border-zinc-800">
-          <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Customer Events</h3>
+      <div className="bg-white border border-ink/[0.08] rounded-2xl overflow-hidden">
+        <div className="p-4 border-b border-ink/[0.06]">
+          <h3 className="text-sm font-normal text-zinc-900">Customer events</h3>
         </div>
         {events.length === 0 ? (
           <p className="p-5 text-xs text-zinc-500">No customer events yet.</p>
         ) : (
-          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800 max-h-96 overflow-y-auto">
+          <ul className="divide-y divide-ink/[0.06] max-h-96 overflow-y-auto">
             {events.slice(0, 50).map((e) => {
               const { label, detail } = describeEvent(e);
               return (
                 <li key={e.id} className="px-5 py-3 flex items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{label}</span>
+                    <span className="text-xs font-normal text-zinc-900">{label}</span>
                     {detail && <span className="text-xs text-zinc-500 ml-2 truncate">{detail}</span>}
-                    <span className="block text-[10px] text-zinc-400 font-mono truncate">
+                    <span className="block text-[12px] text-zinc-400 font-mono truncate">
                       {e.customerName ?? e.customerId ?? 'guest'} · {e.sessionId}
                     </span>
                   </div>
-                  <span className="text-[10px] text-zinc-400 font-mono shrink-0">{formatDate(e.timestamp)}</span>
+                  <span className="text-[12px] text-zinc-400 font-mono shrink-0">{formatDate(e.timestamp)}</span>
                 </li>
               );
             })}
@@ -72,14 +66,14 @@ export default function ActivityDashboardPage() {
       </div>
 
       {/* Activity Timeline List */}
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-subtle">
-        <div className="p-4 border-b border-zinc-100 dark:border-zinc-800">
-          <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-            Log Activity Feed
+      <div className="bg-white border border-ink/[0.08] rounded-2xl overflow-hidden">
+        <div className="p-4 border-b border-ink/[0.06]">
+          <h3 className="text-sm font-normal text-zinc-900">
+            Log activity feed
           </h3>
         </div>
 
-        <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        <div className="divide-y divide-ink/[0.06]">
           {actions.map((act) => (
             <div
               key={act.id}
@@ -92,10 +86,10 @@ export default function ActivityDashboardPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-zinc-900 dark:text-zinc-100">
+                    <span className="text-xs text-zinc-900">
                       {act.title}
                     </span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600">
+                    <span className="text-[12px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600">
                       {act.agentName}
                     </span>
                     <SourceBadge source={act.decision?.source} />
@@ -110,11 +104,11 @@ export default function ActivityDashboardPage() {
                 {act.attributedRevenue > 0 ? (
                   <span className="text-sm text-emerald-600 block">+{formatINR(act.attributedRevenue)}</span>
                 ) : (
-                  <span className="text-xs font-semibold text-zinc-500 block" title="Expected, not yet earned">
+                  <span className="text-xs font-normal text-zinc-500 block" title="Expected, not yet earned">
                     exp. {formatINR(act.expectedRevenue)}
                   </span>
                 )}
-                <span className="text-[10px] text-zinc-400 font-mono block mt-0.5">
+                <span className="text-[12px] text-zinc-400 font-mono block mt-0.5">
                   {formatDate(act.timestamp)}
                 </span>
               </div>

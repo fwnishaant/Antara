@@ -3,7 +3,8 @@
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShoppingBag, LayoutDashboard, Terminal, ArrowRight } from 'lucide-react';
+import { ShoppingBag } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { Logo } from '@/components/common/Logo';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { recordExposure } from '@/lib/api/arm';
@@ -22,78 +23,41 @@ export const Navbar: React.FC = () => {
     if (isStorePage) void recordExposure(getSessionId());
   }, [isStorePage]);
 
+  const links = [
+    { href: '/', label: 'Home', on: pathname === '/' },
+    { href: '/shop', label: 'Shop', on: !!pathname?.startsWith('/shop') },
+    { href: '/dashboard', label: 'Dashboard', on: !!isMerchantDashboard },
+    { href: '/demo', label: 'Demo', on: pathname === '/demo' },
+  ];
+
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 font-sans">
+    <header className="sticky top-0 z-40 w-full border-b border-ink/[0.08] bg-paper">
       <DemoBanner />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Brand Logo */}
+      <div className="max-w-7xl mx-auto grid h-16 grid-cols-[1fr_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] lg:px-8">
         <Logo />
-
-        {/* Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/80 p-1 rounded-full border border-zinc-200/60 dark:border-zinc-800">
-          <Link
-            href="/"
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
-              pathname === '/'
-                ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900'
-            }`}
-          >
-            Overview
-          </Link>
-          <Link
-            href="/shop"
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${
-              pathname?.startsWith('/shop')
-                ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900'
-            }`}
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            Storefront
-          </Link>
-          <Link
-            href="/dashboard"
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${
-              isMerchantDashboard
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900'
-            }`}
-          >
-            <LayoutDashboard className="w-3.5 h-3.5" />
-            Merchant Dashboard
-          </Link>
-          <Link
-            href="/demo"
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${
-              pathname === '/demo'
-                ? 'bg-amber-500 text-white shadow-xs'
-                : 'text-amber-700 dark:text-amber-400 hover:text-amber-900'
-            }`}
-          >
-            <Terminal className="w-3.5 h-3.5" />
-            Demo Control
-          </Link>
+        <nav className="hidden items-center gap-8 text-sm md:flex">
+          {links.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              aria-current={l.on ? 'page' : undefined}
+              className={`transition-colors ${l.on ? 'text-ink' : 'text-zinc-500 hover:text-ink'}`}
+            >
+              {l.label}
+            </Link>
+          ))}
         </nav>
-
-        {/* CTA Buttons */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-end gap-2">
           <Link
             href="/cart"
-            className="p-2.5 rounded-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 transition-colors relative"
-            title="View Shopping Cart"
+            aria-label="Cart"
+            className="grid h-10 w-10 place-items-center rounded-full text-zinc-600 transition-colors hover:bg-stone hover:text-ink"
           >
-            <ShoppingBag className="w-4 h-4" />
+            <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.5} />
           </Link>
-
-          <Link
-            href="/dashboard"
-            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-sm transition-all"
-          >
-            Launch Dashboard
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          <Button variant="ink" href="/dashboard" className="hidden sm:inline-flex">
+            Open the dashboard
+          </Button>
         </div>
       </div>
     </header>

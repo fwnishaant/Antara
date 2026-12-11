@@ -11,20 +11,14 @@ export default function PaymentsDashboardPage() {
   const { data: payments = [], error } = useApi<PaymentTransaction[]>('/api/payments');
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 font-sans pb-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10 space-y-6 pb-12">
       <LoadError error={error} />
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-teal-700 dark:text-teal-400 mb-1">
-            <CreditCard className="w-4 h-4" />
-            <span>Razorpay Gateway Integration & Recovery Audit</span>
-          </div>
-          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
-            Razorpay Transaction Logs
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Real-time webhook events, payment captures, failure diagnostics, and payment link recoveries.
+          <h1 className="text-[28px] sm:text-4xl font-light leading-tight tracking-[-0.02em] text-ink">Payments</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600">
+            Razorpay webhook events, captures, failures and recovery links.
           </p>
         </div>
 
@@ -34,14 +28,14 @@ export default function PaymentsDashboardPage() {
       </div>
 
       {/* Transactions List */}
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-subtle">
-        <div className="p-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+      <div className="bg-white border border-ink/[0.08] rounded-2xl overflow-hidden">
+        <div className="p-4 border-b border-ink/[0.06] flex items-center justify-between">
+          <h3 className="text-sm font-normal text-zinc-900">
             Payment Event Stream ({payments.length})
           </h3>
         </div>
 
-        <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        <div className="divide-y divide-ink/[0.06]">
           {payments.map((pay) => (
             <div key={pay.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
@@ -57,11 +51,11 @@ export default function PaymentsDashboardPage() {
 
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                    <span className="font-mono text-xs font-normal text-zinc-900">
                       {pay.razorpayPaymentId}
                     </span>
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                      className={`text-[12px] font-normal px-2 py-0.5 rounded ${
                         pay.status === 'captured'
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-rose-100 text-rose-800'
@@ -70,13 +64,13 @@ export default function PaymentsDashboardPage() {
                       {pay.status}
                     </span>
                     {pay.isRecovery && (
-                      <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-amber-100 text-amber-800 flex items-center gap-1">
-                        Recovered Payment Link
+                      <span className="text-[12px] font-normal font-mono px-2 py-0.5 rounded bg-amber-100 text-amber-800 flex items-center gap-1">
+                        Recovered payment link
                       </span>
                     )}
                     {pay.simulated && (
                     <span
-                      className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200"
+                      className="text-[12px] font-normal font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200"
                       title="Recorded by the built-in payment simulator (demo scenario), not by Razorpay"
                     >
                       Simulated
@@ -97,10 +91,10 @@ export default function PaymentsDashboardPage() {
               </div>
 
               <div className="text-right shrink-0">
-                <span className="text-base text-zinc-900 dark:text-zinc-100 block">
+                <span className="text-base text-zinc-900 block">
                   {formatINR(pay.amount)}
                 </span>
-                <span className="text-[10px] text-zinc-400 font-mono block mt-0.5">
+                <span className="text-[12px] text-zinc-400 font-mono block mt-0.5">
                   {formatDate(pay.createdAt)}
                 </span>
               </div>

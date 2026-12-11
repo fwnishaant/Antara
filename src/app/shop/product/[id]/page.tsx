@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Star, ShoppingBag, ArrowLeft, Tag } from 'lucide-react';
+import { Star, ShoppingBag, ArrowLeft } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
 import { trackEvent } from '@/lib/api/track';
@@ -75,7 +75,7 @@ export default function ProductDetailPage() {
 
   if (isLoading && !product) {
     return (
-      <div className="min-h-screen bg-paper font-sans">
+      <div className="min-h-screen bg-paper">
         <Navbar />
         <p className="max-w-md mx-auto py-24 text-center text-xs font-mono text-zinc-500">Loading product...</p>
       </div>
@@ -84,14 +84,14 @@ export default function ProductDetailPage() {
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-paper flex flex-col justify-between font-sans">
+      <div className="min-h-screen bg-paper flex flex-col justify-between">
         <Navbar />
         <div className="max-w-md mx-auto py-24 text-center">
-          <p className="text-sm font-bold text-zinc-600">
+          <p className="text-sm font-normal text-zinc-600">
             {error && error.status !== 404 ? `Could not load this product: ${error.message}` : 'Product item not found.'}
           </p>
-          <button onClick={() => router.push('/shop')} className="mt-4 text-xs font-bold text-teal-700 underline">
-            Return to Storefront
+          <button onClick={() => router.push('/shop')} className="mt-4 text-xs font-normal text-teal-700 underline">
+            Return to storefront
           </button>
         </div>
       </div>
@@ -126,15 +126,15 @@ export default function ProductDetailPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <button
           onClick={() => router.push('/shop')}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-600 hover:text-zinc-900 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-normal text-zinc-600 hover:text-zinc-900 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Storefront
+          Back to storefront
         </button>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
           {/* Left: Product Image */}
-          <div className="rounded-3xl bg-white border border-zinc-200/80 p-4 shadow-subtle overflow-hidden">
+          <div className="rounded-3xl bg-white border border-ink/[0.08] p-4 overflow-hidden">
             <div className="aspect-4/3 relative rounded-2xl overflow-hidden bg-zinc-100">
               <ProductImage
                 src={product.image}
@@ -149,7 +149,7 @@ export default function ProductDetailPage() {
           {/* Right: Product Details & AI Interventions */}
           <div className="space-y-6">
             <div>
-              <span className="text-xs font-mono font-bold text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
+              <span className="text-xs font-mono font-normal text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
                 {product.category}
               </span>
 
@@ -158,7 +158,7 @@ export default function ProductDetailPage() {
               </h1>
 
               <div className="flex items-center gap-2 mt-2 text-xs text-zinc-500 font-medium">
-                <div className="flex items-center gap-1 text-amber-500 font-bold">
+                <div className="flex items-center gap-1 text-amber-500 font-normal">
                   <Star className="w-4 h-4 fill-current" />
                   <span>{product.rating}</span>
                 </div>
@@ -166,14 +166,14 @@ export default function ProductDetailPage() {
                 <span>{product.reviewsCount} Verified Reviews</span>
                 <span>•</span>
                 {inStock ? (
-                  <span className="text-emerald-600 font-bold">In Stock ({product.inventory} units)</span>
+                  <span className="text-emerald-600 font-normal">In Stock ({product.inventory} units)</span>
                 ) : (
-                  <span className="text-rose-600 font-bold">Out of Stock</span>
+                  <span className="text-rose-600 font-normal">Out of stock</span>
                 )}
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white border border-zinc-200 shadow-subtle space-y-2">
+            <div className="p-4 rounded-2xl bg-white border border-zinc-200 space-y-2">
               <div className="flex items-baseline gap-3">
                 <span className="text-3xl text-zinc-900">
                   {formatINR(product.price)}
@@ -190,8 +190,8 @@ export default function ProductDetailPage() {
             {/* AI Intent Intelligence Note */}
             {aiReason && (
               <div className="p-4 rounded-2xl bg-teal-500/10 border border-teal-500/30 text-xs text-teal-900 space-y-1">
-                <span className="font-bold text-[10px] text-teal-700 flex items-center gap-1.5">
-                  AI Intent Agent Rationale
+                <span className="font-normal text-[12px] text-teal-700 flex items-center gap-1.5">
+                  AI intent agent rationale
                   <SourceBadge source={aiReason.source} className="ml-1" />
                 </span>
                 <p className="leading-relaxed font-medium">{aiReason.text}</p>
@@ -200,38 +200,36 @@ export default function ProductDetailPage() {
 
             {/* AI Dynamic Bundle Cross-Sell Card */}
             {bundle && inStock && (
-              <div className="p-5 rounded-2xl bg-zinc-900 text-white shadow-xl space-y-4">
+              <div className="p-6 rounded-3xl bg-stone text-ink space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono font-bold text-teal-400 flex items-center gap-1.5">
-                    <Tag className="w-4 h-4" />
-                    AI Revenue Growth Bundle Offer (15% OFF)
-                  </span>
+                  <span className="text-sm text-ink">Bundle it and save 15%</span>
+                  <span className="text-[12px] text-zinc-500">Suggested by the recommendation agent</span>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs text-zinc-300 font-medium">
+                  <div className="text-[13px] text-zinc-600">
                     Combine <strong>{product.name}</strong> with complementary accessories:
                   </div>
                   {bundle.companions.map((b) => (
-                    <div key={b.id} className="p-2.5 rounded-xl bg-zinc-800 flex items-center justify-between text-xs">
+                    <div key={b.id} className="px-4 py-3 rounded-xl bg-paper flex items-center justify-between text-[13px]">
                       <span className="truncate">{b.name}</span>
-                      <span className="font-bold text-teal-300 shrink-0 ml-2">{formatINR(b.price)}</span>
+                      <span className="shrink-0 ml-2 tabular-nums text-zinc-600">{formatINR(b.price)}</span>
                     </div>
                   ))}
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
+                <div className="flex items-center justify-between pt-4 border-t border-ink/10">
                   <div>
-                    <span className="text-xs text-zinc-400 block font-mono">Bundle Special:</span>
-                    <span className="text-xl text-emerald-400">{formatINR(bundle.bundlePrice)}</span>
+                    <span className="text-[12px] text-zinc-500 block">Bundle price</span>
+                    <span className="text-2xl font-light tabular-nums">{formatINR(bundle.bundlePrice)}</span>
                     <span className="text-xs text-zinc-500 line-through ml-2 font-mono">{formatINR(bundle.totalBefore)}</span>
                   </div>
 
                   <button
                     onClick={() => handleAddToCart(true)}
-                    className="px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-zinc-950 text-xs transition-all shadow-md"
+                    className="h-10 px-5 rounded-xl bg-ink hover:bg-ink-2 text-cream text-sm transition-colors"
                   >
-                    Add Complete Bundle
+                    Add the bundle
                   </button>
                 </div>
               </div>
@@ -241,7 +239,7 @@ export default function ProductDetailPage() {
             <button
               onClick={() => handleAddToCart(false)}
               disabled={isAdded || !inStock}
-              className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ShoppingBag className="w-4 h-4" />
               {isAdded ? 'Added to cart' : inStock ? 'Add to cart' : 'Out of stock'}

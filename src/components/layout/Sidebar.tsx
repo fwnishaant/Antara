@@ -85,7 +85,7 @@ export const Sidebar: React.FC = () => {
                   <Icon className="h-[17px] w-[17px]" strokeWidth={1.5} />
                   {item.name}
                 </span>
-                {item.badge && <span className="font-mono text-[11px] text-zinc-500">{item.badge}</span>}
+                {item.badge && <span className="font-mono text-[12px] text-zinc-500">{item.badge}</span>}
               </Link>
             );
           })}
@@ -94,7 +94,7 @@ export const Sidebar: React.FC = () => {
 
       <div className="space-y-1 border-t border-cream/[0.08] px-3 py-4">
         <div className="px-3 pb-2">
-          <div className="text-[13px] text-cream">AeroCraft Store</div>
+          <div className="text-[13px] text-cream">AeroCraft store</div>
           <div className="text-[12px] text-zinc-500">Demo store · agents on level 2</div>
         </div>
         <Link href="/shop" className="flex h-9 items-center gap-3 rounded-xl px-3 text-[14px] text-zinc-400 transition-colors hover:bg-ink-2/60 hover:text-cream">

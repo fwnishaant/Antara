@@ -36,7 +36,7 @@ export function ReportPreview() {
         <span className="h-2.5 w-2.5 rounded-full bg-cream/15" />
         <span className="h-2.5 w-2.5 rounded-full bg-cream/15" />
         <span className="h-2.5 w-2.5 rounded-full bg-cream/15" />
-        <span className="ml-4 font-mono text-[12px] text-zinc-500">antara / dashboard / experiment</span>
+        <span className="ml-4 hidden font-mono text-[12px] text-zinc-500 sm:inline">antara / dashboard / experiment</span>
       </div>
       <div className="rounded-2xl bg-paper p-6 text-ink sm:p-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
