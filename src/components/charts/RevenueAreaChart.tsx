@@ -2,6 +2,7 @@
 
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatINR } from '@/lib/utils';
+import { CHART } from './theme';
 
 export interface RevenuePoint {
   day: string;
@@ -13,26 +14,19 @@ export interface RevenuePoint {
 export default function RevenueAreaChart({ data }: { data: RevenuePoint[] }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+      <AreaChart data={data} margin={{ top: 10, right: 4, left: -16, bottom: 0 }}>
         <defs>
-          <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#18181b" stopOpacity={0.15} />
-            <stop offset="95%" stopColor="#18181b" stopOpacity={0} />
-          </linearGradient>
-          <linearGradient id="colorAi" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#0f766e" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#0f766e" stopOpacity={0} />
+          <linearGradient id="fillAi" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={CHART.ai} stopOpacity={0.55} />
+            <stop offset="100%" stopColor={CHART.ai} stopOpacity={0.05} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-        <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-        <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} tickFormatter={(v) => `₹${v / 1000}k`} />
-        <Tooltip
-          formatter={(value: any) => [formatINR(Number(value)), '']}
-          contentStyle={{ borderRadius: '12px', borderColor: '#e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
-        />
-        <Area type="monotone" dataKey="totalRevenue" stroke="#18181b" strokeWidth={2.5} fillOpacity={1} fill="url(#colorTotal)" />
-        <Area type="monotone" dataKey="aiAttributed" stroke="#0f766e" strokeWidth={2.5} fillOpacity={1} fill="url(#colorAi)" />
+        <CartesianGrid vertical={false} stroke={CHART.grid} />
+        <XAxis dataKey="day" axisLine={false} tickLine={false} tick={CHART.tick} dy={8} />
+        <YAxis axisLine={false} tickLine={false} tick={CHART.tick} tickFormatter={(v) => `₹${v / 1000}k`} />
+        <Tooltip formatter={(value: any) => [formatINR(Number(value)), '']} {...CHART.tooltip} />
+        <Area type="monotone" dataKey="totalRevenue" name="All revenue" stroke={CHART.ink} strokeWidth={1.75} fill="none" />
+        <Area type="monotone" dataKey="aiAttributed" name="From agents" stroke="#cf9748" strokeWidth={1.75} fill="url(#fillAi)" />
       </AreaChart>
     </ResponsiveContainer>
   );

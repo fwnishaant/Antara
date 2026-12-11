@@ -13,9 +13,9 @@ import { AnalyticsSummary } from '@/types';
 const AttributionPieChart = dynamic(() => import('@/components/charts/AttributionPieChart'), { ssr: false, loading: ChartPlaceholder });
 
 const ATTRIBUTION_BREAKDOWN = [
-  { name: 'Accessory Bundles', value: 42800, color: '#0f766e' },
-  { name: 'Razorpay Payment Links', value: 31450, color: '#f59e0b' },
-  { name: 'Cross-Sell Addons', value: 13070, color: '#6366f1' },
+  { name: 'Accessory Bundles', value: 42800, color: '#f4cb8d' },
+  { name: 'Razorpay Payment Links', value: 31450, color: '#131311' },
+  { name: 'Cross-Sell Addons', value: 13070, color: '#c58a79' },
 ];
 
 export default function AnalyticsDashboardPage() {

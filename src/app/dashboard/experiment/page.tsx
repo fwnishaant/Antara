@@ -1,7 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { FlaskConical, Info, RotateCcw, Users } from 'lucide-react';
+import { RotateCcw, Users } from 'lucide-react';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Status } from '@/components/ui/Status';
+import { Segmented } from '@/components/ui/Segmented';
+import { intervalGeometry } from '@/lib/intervalGeometry';
 import { useApi } from '@/lib/api/hooks';
 import { useRole } from '@/lib/api/useRole';
 import { ApiError, apiSend } from '@/lib/api/client';
@@ -16,44 +22,50 @@ const signed = (s: string, v: number) => (v > 0 ? `+${s}` : s);
 
 function SimChip({ show }: { show: boolean }) {
   if (!show) return null;
-  return (
-    <span className="ml-1.5 text-[9px] font-bold font-mono px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-      simulated
-    </span>
-  );
+  return <span className="ml-2 align-middle font-mono text-[11px] text-honey-700">simulated</span>;
 }
 
 function Verdict({ report }: { report: ExperimentReport }) {
   if (!report.enoughData) {
-    return (
-      <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-zinc-100 text-zinc-700 border border-zinc-200">
-        Not enough data yet (needs ≥100 sessions and ≥10 conversions per group)
-      </span>
-    );
+    return <Status tone="idle">Not enough data yet (needs ≥100 sessions and ≥10 conversions per group)</Status>;
   }
-  return report.conversionLift.significant ? (
-    <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
-      {verdictText(true)}
-    </span>
-  ) : (
-    <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
-      {verdictText(false)}
-    </span>
+  const sig = report.conversionLift.significant;
+  return <Status tone={sig ? 'good' : 'warn'}>{verdictText(sig)}</Status>;
+}
+
+/** The sentence at the top: what happened to conversion, in words. */
+function Headline({ report }: { report: ExperimentReport }) {
+  const l = report.conversionLift;
+  if (!report.enoughData) {
+    return <>Not enough shoppers yet to say whether the AI group converts better than the holdout.</>;
+  }
+  const pts = Math.abs(l.diff * 100).toFixed(2);
+  const lo = l.seqLow ?? l.ciLow;
+  const hi = l.seqHigh ?? l.ciHigh;
+  return (
+    <>
+      AI shoppers convert{' '}
+      <span className="bg-[linear-gradient(transparent_62%,#f4cb8d_62%)]">
+        {pts} points {l.diff >= 0 ? 'better' : 'worse'}
+      </span>{' '}
+      than the holdout. The 95% interval runs from {(lo * 100).toFixed(2)} to {(hi * 100).toFixed(2)} points
+      {l.significant ? ', so the lift is real.' : ', which still includes zero.'}
+    </>
   );
 }
 
 function ArmCard({ arm, report }: { arm: Arm; report: ExperimentReport }) {
   const a = report.arms[arm];
   const sim = report.includeSimulated;
-  const title = arm === 'treatment' ? 'Treatment: sees AI' : 'Holdout: never sees AI';
+  const title = arm === 'treatment' ? 'AI group' : 'Holdout, never sees AI';
   const share = arm === 'holdout' ? report.experiment.holdoutPercent : 100 - report.experiment.holdoutPercent;
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-subtle">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{title}</h3>
-        <span className="text-[10px] font-mono text-zinc-500">{share}% of shoppers</span>
+    <Card tone="stone" className="p-6">
+      <div className="mb-5 flex items-center justify-between">
+        <h3 className="text-base font-normal">{title}</h3>
+        <span className="font-mono text-[12px] text-zinc-500">{share}% of shoppers</span>
       </div>
-      <dl className="grid grid-cols-2 gap-4 text-xs">
+      <dl className="grid grid-cols-2 gap-5">
         {[
           ['Sessions', a.sessions.toLocaleString('en-IN')],
           ['Conversion', pct(a.conversionRate)],
@@ -61,15 +73,15 @@ function ArmCard({ arm, report }: { arm: Arm; report: ExperimentReport }) {
           ['Revenue', formatINR(Math.round(a.revenue))],
         ].map(([label, value]) => (
           <div key={label}>
-            <dt className="text-zinc-500">{label}</dt>
-            <dd className="text-lg text-zinc-900 dark:text-zinc-100">
+            <dt className="text-[13px] text-zinc-600">{label}</dt>
+            <dd className="mt-1 text-[24px] font-light leading-none tracking-[-0.02em] tabular-nums">
               {value}
               <SimChip show={sim} />
             </dd>
           </div>
         ))}
       </dl>
-    </div>
+    </Card>
   );
 }
 
@@ -78,22 +90,37 @@ function SplitCheck({ report }: { report: ExperimentReport }) {
   const line = splitCheckText(report.sampleRatio);
   if (!line) return null;
   return line.tone === 'alarm' ? (
-    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
-      {line.text}
+    <div role="alert" className="rounded-2xl bg-clay-50 px-5 py-4 text-sm text-clay-800">
+      <Status tone="bad">{line.text}</Status>
     </div>
   ) : (
-    <p className="text-[11px] font-mono text-zinc-500">{line.text}</p>
+    <Status tone="good" className="text-zinc-600">
+      {line.text}
+    </Status>
   );
 }
 
 function LiftRow({ label, lift, format }: { label: string; lift: LiftEstimate; format: (v: number) => string }) {
+  const lo = lift.seqLow ?? lift.ciLow;
+  const hi = lift.seqHigh ?? lift.ciHigh;
+  const g = intervalGeometry({ lo, hi, est: lift.diff });
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 py-3">
-      <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">{label}</span>
-      <span className="text-xs font-mono text-zinc-900 dark:text-zinc-100">
-        {signed(format(lift.diff), lift.diff)}
-        {lift.relative !== null && <span className="text-zinc-500"> ({signed(pct(lift.relative, 1), lift.relative)} relative)</span>}
-        <span className="text-zinc-500"> · {intervalText(lift, format)}</span>
+    <div className="grid grid-cols-1 items-center gap-3 py-5 lg:grid-cols-[200px_1fr_minmax(0,320px)] lg:gap-6">
+      <span className="text-sm">{label}</span>
+      <div className="relative h-7" aria-hidden>
+        <span className="absolute inset-x-0 top-1/2 h-px bg-ink/15" />
+        <span className="absolute bottom-0.5 top-0.5 w-px bg-ink" style={{ left: `${g.zero}%` }} />
+        <span
+          className="absolute top-[9px] h-2.5 rounded-full transition-[left,width] duration-700"
+          style={{ left: `${g.left}%`, width: `${g.width}%`, background: g.clearsZero ? '#1d3a2c' : '#f4cb8d' }}
+        />
+        <span className="absolute top-[7px] -ml-[7px] h-3.5 w-3.5 rounded-full bg-ink transition-[left] duration-700" style={{ left: `${g.dot}%` }} />
+      </div>
+      <span className="font-mono text-[12px] leading-relaxed text-zinc-600 lg:text-right">
+        <span className="text-[13px] text-ink">{signed(format(lift.diff), lift.diff)}</span>
+        {lift.relative !== null && <> ({signed(pct(lift.relative, 1), lift.relative)} relative)</>}
+        <br />
+        {intervalText(lift, format)}
       </span>
     </div>
   );
@@ -114,7 +141,7 @@ export default function ExperimentPage() {
       setMessage(await fn());
       await mutate();
     } catch (err) {
-      setMessage(err instanceof ApiError ? err.message : 'Something went wrong — please try again.');
+      setMessage(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -137,61 +164,61 @@ export default function ExperimentPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 font-sans pb-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10 space-y-3 pb-16">
       <LoadError error={error} />
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-teal-700 dark:text-teal-400 mb-1">
-            <FlaskConical className="w-4 h-4" />
-            <span>A/B holdout experiment</span>
-          </div>
-          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">Measured AI Impact</h1>
-          <p className="text-xs text-zinc-500 mt-0.5 max-w-2xl">
-            Holdout shoppers never see AI: no bundles, intent summaries, cart suggestions, assistant or recovery links. {METHOD_TEXT}
-          </p>
-        </div>
-        <label className="flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer select-none">
-          <input type="checkbox" checked={includeSimulated} onChange={(e) => setIncludeSimulated(e.target.checked)} className="accent-teal-600" />
-          Include simulated traffic
-        </label>
-      </div>
+      <PageHeader
+        title="Experiment"
+        description="Holdout shoppers never see AI: no bundles, intent summaries, cart suggestions, assistant or recovery links."
+        actions={
+          <Segmented
+            value={includeSimulated ? 'sim' : 'real'}
+            onChange={(v) => setIncludeSimulated(v === 'sim')}
+            options={[
+              { value: 'real', label: 'Real shoppers' },
+              { value: 'sim', label: 'With simulated' },
+            ]}
+          />
+        }
+      />
 
       {report && (
         <>
-          <div className="flex flex-wrap items-center gap-3">
-            <Verdict report={report} />
-            <span className="text-[11px] font-mono text-zinc-500">
-              Experiment {report.experiment.id} · started {new Date(report.experiment.startedAt).toLocaleDateString('en-IN')}
-            </span>
-            {report.includeSimulated && (
-              <span className="text-[11px] font-semibold text-amber-700">Numbers include simulated shoppers. They are not real results.</span>
-            )}
-          </div>
+          <Card className="p-6 sm:p-10">
+            <div className="text-[13px] text-zinc-600">
+              Experiment {report.experiment.id} · started {new Date(report.experiment.startedAt).toLocaleDateString('en-IN')} · holdout{' '}
+              {report.experiment.holdoutPercent}%
+            </div>
+            <p className="mt-4 max-w-4xl text-[24px] font-light leading-snug tracking-[-0.01em] sm:text-[32px]">
+              <Headline report={report} />
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
+              <Verdict report={report} />
+              {report.includeSimulated && <span className="text-honey-700">Includes simulated shoppers. These are not real results.</span>}
+            </div>
 
-          <SplitCheck report={report} />
+            <div className="mt-8 rounded-2xl bg-stone px-6 py-1 divide-y divide-ink/10">
+              <LiftRow label="Conversion rate (points)" lift={report.conversionLift} format={(v) => `${(v * 100).toFixed(2)} pp`} />
+              <LiftRow label="Average order value" lift={report.aovLift} format={(v) => formatINR(Math.round(v))} />
+              <LiftRow label="Revenue per session" lift={report.rpsLift} format={(v) => formatINR(Math.round(v))} />
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-zinc-600">
+              <SplitCheck report={report} />
+              <span className="inline-flex items-center gap-2"><span className="h-2 w-4 rounded-full bg-forest" aria-hidden /> clears zero</span>
+              <span className="inline-flex items-center gap-2"><span className="h-2 w-4 rounded-full bg-honey" aria-hidden /> includes zero</span>
+            </div>
+            <p className="mt-6 max-w-3xl text-[13px] leading-relaxed text-zinc-500">{METHOD_TEXT}</p>
+          </Card>
 
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="grid gap-3 md:grid-cols-2">
             <ArmCard arm="treatment" report={report} />
             <ArmCard arm="holdout" report={report} />
           </div>
 
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-subtle">
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mb-1">
-              Lift from AI
-              <SimChip show={report.includeSimulated} />
-            </h3>
-            <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              <LiftRow label="Conversion rate (percentage points)" lift={report.conversionLift} format={(v) => `${(v * 100).toFixed(2)} pp`} />
-              <LiftRow label="Average order value" lift={report.aovLift} format={(v) => formatINR(Math.round(v))} />
-              <LiftRow label="Revenue per session" lift={report.rpsLift} format={(v) => formatINR(Math.round(v))} />
-            </div>
-          </div>
-
           {!isViewer && (
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-subtle space-y-4">
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Merchant controls</h3>
+            <Card className="p-6 sm:p-8 space-y-5">
+              <h2 className="text-lg font-normal tracking-[-0.01em]">Merchant controls</h2>
               <div className="flex flex-wrap items-center gap-3">
-                <label className="text-xs text-zinc-600 dark:text-zinc-400 flex items-center gap-2">
+                <label className="flex items-center gap-3 text-[13px] text-zinc-600">
                   Holdout %
                   <input
                     type="number"
@@ -199,31 +226,22 @@ export default function ExperimentPage() {
                     max={50}
                     value={holdout ?? report.experiment.holdoutPercent}
                     onChange={(e) => setHoldout(Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))))}
-                    className="w-16 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-transparent font-mono"
+                    className="h-10 w-20 rounded-xl border border-ink/10 bg-paper px-3 font-mono text-ink"
                   />
                 </label>
-                <button
-                  onClick={restart}
-                  disabled={busy}
-                  className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> Restart experiment
-                </button>
-                <button
-                  onClick={simulate}
-                  disabled={busy}
-                  className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 disabled:opacity-50"
-                >
-                  <Users className="w-3.5 h-3.5" /> Simulate 200 shoppers
-                </button>
+                <Button variant="ink" onClick={restart} disabled={busy}>
+                  <RotateCcw className="h-4 w-4" strokeWidth={1.5} /> Restart experiment
+                </Button>
+                <Button variant="line" onClick={simulate} disabled={busy}>
+                  <Users className="h-4 w-4" strokeWidth={1.5} /> Simulate 200 shoppers
+                </Button>
               </div>
-              <p className="flex items-start gap-1.5 text-[11px] text-zinc-500">
-                <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <p className="max-w-3xl text-[13px] leading-relaxed text-zinc-500">
                 Restarting reshuffles every shopper into new groups and starts the numbers from zero. Simulated shoppers use assumed
                 rates (4.5% vs 3.5% conversion) and are always labelled.
               </p>
-              {message && <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">{message}</p>}
-            </div>
+              {message && <p className="text-[13px] text-forest-700">{message}</p>}
+            </Card>
           )}
         </>
       )}
