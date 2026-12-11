@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Package, Plus, Search, Filter, Edit, Trash2, CheckCircle2, Sparkles } from 'lucide-react';
+import { Package, Plus, Search, Filter, Edit, Trash2, CheckCircle2 } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
 import { useRole } from '@/lib/api/useRole';
@@ -88,7 +88,7 @@ export default function ProductsDashboardPage() {
             <Package className="w-4 h-4" />
             <span>Catalog Management & Affinity Mapping</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
             Merchant Product Catalog
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -152,7 +152,7 @@ export default function ProductsDashboardPage() {
                   category={product.category}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
-                <span className="absolute top-3 left-3 bg-zinc-900/90 text-white font-mono text-[10px] font-bold px-2 py-0.5 rounded-full backdrop-blur-xs">
+                <span className="absolute top-3 left-3 bg-zinc-900/90 text-white font-mono text-[10px] font-bold px-2 py-0.5 rounded-full">
                   {product.category}
                 </span>
                 <span className="absolute top-3 right-3 bg-emerald-500 text-white font-mono text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
@@ -169,7 +169,7 @@ export default function ProductsDashboardPage() {
                 </p>
 
                 <div className="mt-4 flex items-baseline gap-2">
-                  <span className="text-lg font-black text-zinc-900 dark:text-zinc-100">
+                  <span className="text-lg text-zinc-900 dark:text-zinc-100">
                     {formatINR(product.price)}
                   </span>
                   {product.originalPrice && (
@@ -200,7 +200,7 @@ export default function ProductsDashboardPage() {
 
       {/* Modal: Add Product */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 mb-4">
               Add New Product to Catalog

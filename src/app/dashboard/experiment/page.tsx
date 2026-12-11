@@ -17,7 +17,7 @@ const signed = (s: string, v: number) => (v > 0 ? `+${s}` : s);
 function SimChip({ show }: { show: boolean }) {
   if (!show) return null;
   return (
-    <span className="ml-1.5 text-[9px] font-bold font-mono uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+    <span className="ml-1.5 text-[9px] font-bold font-mono px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
       simulated
     </span>
   );
@@ -62,7 +62,7 @@ function ArmCard({ arm, report }: { arm: Arm; report: ExperimentReport }) {
         ].map(([label, value]) => (
           <div key={label}>
             <dt className="text-zinc-500">{label}</dt>
-            <dd className="text-lg font-black text-zinc-900 dark:text-zinc-100">
+            <dd className="text-lg text-zinc-900 dark:text-zinc-100">
               {value}
               <SimChip show={sim} />
             </dd>
@@ -145,7 +145,7 @@ export default function ExperimentPage() {
             <FlaskConical className="w-4 h-4" />
             <span>A/B holdout experiment</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">Measured AI Impact</h1>
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">Measured AI Impact</h1>
           <p className="text-xs text-zinc-500 mt-0.5 max-w-2xl">
             Holdout shoppers never see AI: no bundles, intent summaries, cart suggestions, assistant or recovery links. {METHOD_TEXT}
           </p>

@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import {
   BrainCircuit,
-  Sparkles,
   TrendingUp,
   ShieldAlert,
   LineChart,
@@ -12,6 +11,7 @@ import {
   Sliders,
   ArrowRight,
   Info,
+  PackageCheck,
 } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
@@ -46,7 +46,7 @@ export default function AgentsDashboardPage() {
       case 'intent-agent':
         return BrainCircuit;
       case 'recommendation-agent':
-        return Sparkles;
+        return PackageCheck;
       case 'growth-agent':
         return TrendingUp;
       case 'recovery-agent':
@@ -73,16 +73,16 @@ export default function AgentsDashboardPage() {
             <BrainCircuit className="w-4 h-4" />
             <span>Multi-Agent Architecture Monitoring</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
             AI Agent Command Center
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
-            5 specialized autonomous commerce agents working in unison to maximize merchant revenue.
+            Five agents, one job each. Each acts only on the AI group of the experiment.
           </p>
         </div>
 
         <div className="flex items-center gap-2 font-mono text-xs px-3 py-1.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200">
-          <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-teal-500" />
           5 / 5 Specialized Agents Active
         </div>
       </div>
@@ -96,7 +96,7 @@ export default function AgentsDashboardPage() {
               Responsible AI Autonomy Governance Level
             </h3>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Control the boundary between autonomous execution and required human approval
+              Choose what agents may do on their own and what needs your approval
             </p>
           </div>
         </div>
@@ -166,12 +166,12 @@ export default function AgentsDashboardPage() {
                     <Icon className="w-6 h-6 stroke-[2]" />
                   </div>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     Active
                   </span>
                 </div>
 
-                <h3 className="text-base font-extrabold text-zinc-900 dark:text-zinc-100">
+                <h3 className="text-base text-zinc-900 dark:text-zinc-100">
                   {ag.name}
                 </h3>
                 <span className="text-xs text-teal-700 dark:text-teal-400 font-semibold block mt-0.5">
@@ -185,26 +185,26 @@ export default function AgentsDashboardPage() {
 
               <div className="mt-6 pt-4 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-3 gap-2 text-center">
                 <div>
-                  <span className="text-[10px] text-zinc-400 uppercase font-bold block">
+                  <span className="text-[10px] text-zinc-400 font-bold block">
                     Confidence
                   </span>
-                  <span className="text-sm font-black text-teal-600 mt-0.5 block">
+                  <span className="text-sm text-teal-600 mt-0.5 block">
                     {ag.confidence}%
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400 uppercase font-bold block">
+                  <span className="text-[10px] text-zinc-400 font-bold block">
                     Decisions
                   </span>
-                  <span className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100 mt-0.5 block">
+                  <span className="text-sm text-zinc-900 dark:text-zinc-100 mt-0.5 block">
                     {ag.totalDecisions.toLocaleString('en-IN')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400 uppercase font-bold block">
+                  <span className="text-[10px] text-zinc-400 font-bold block">
                     Attributed Rev
                   </span>
-                  <span className="text-sm font-extrabold text-emerald-600 mt-0.5 block">
+                  <span className="text-sm text-emerald-600 mt-0.5 block">
                     {formatINR(ag.attributedRevenue)}
                   </span>
                 </div>
@@ -219,10 +219,10 @@ export default function AgentsDashboardPage() {
         <div className="p-6 rounded-2xl bg-zinc-900 text-white border border-zinc-800 shadow-xl">
           <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
             <div>
-              <span className="text-xs font-mono text-teal-400 uppercase tracking-widest font-bold">
+              <span className="text-xs font-mono text-teal-400 font-bold">
                 Agent Architecture Specs
               </span>
-              <h3 className="text-lg font-black mt-0.5">{selectedAgent.name}</h3>
+              <h3 className="text-lg mt-0.5">{selectedAgent.name}</h3>
             </div>
             <span className="text-xs font-mono px-3 py-1 rounded-full bg-zinc-800 text-zinc-300">
               Confidence Benchmark: {selectedAgent.confidence}%
@@ -231,7 +231,7 @@ export default function AgentsDashboardPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
             <div>
-              <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider block mb-2">
+              <span className="text-xs font-bold text-zinc-400 block mb-2">
                 Primary Tool Capability Set
               </span>
               <ul className="space-y-1.5 text-xs text-zinc-300 font-mono">
@@ -251,7 +251,7 @@ export default function AgentsDashboardPage() {
             </div>
 
             <div>
-              <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider block mb-2">
+              <span className="text-xs font-bold text-zinc-400 block mb-2">
                 Input Signals Processed
               </span>
               <p className="text-xs text-zinc-300 leading-relaxed">
@@ -260,10 +260,10 @@ export default function AgentsDashboardPage() {
             </div>
 
             <div>
-              <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider block mb-2">
+              <span className="text-xs font-bold text-zinc-400 block mb-2">
                 Attributed Revenue Contribution
               </span>
-              <span className="text-2xl font-black text-emerald-400 block">
+              <span className="text-2xl text-emerald-400 block">
                 {formatINR(selectedAgent.attributedRevenue)}
               </span>
               <span className="text-xs text-zinc-400 mt-1 block">

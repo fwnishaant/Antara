@@ -38,7 +38,7 @@ export function DashboardSessionBar() {
   };
 
   return (
-    <div className="border-b border-zinc-200/80 bg-white/80 backdrop-blur-sm">
+    <div className="border-b border-zinc-200/80 bg-white/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center justify-end gap-3 font-sans">
         <LiveDot />
         {signedIn &&

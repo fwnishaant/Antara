@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CreditCard, ShieldCheck, AlertCircle, ArrowUpRight, Sparkles } from 'lucide-react';
+import { CreditCard, ShieldCheck, AlertCircle, ArrowUpRight } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
@@ -20,7 +20,7 @@ export default function PaymentsDashboardPage() {
             <CreditCard className="w-4 h-4" />
             <span>Razorpay Gateway Integration & Recovery Audit</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
             Razorpay Transaction Logs
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -61,7 +61,7 @@ export default function PaymentsDashboardPage() {
                       {pay.razorpayPaymentId}
                     </span>
                     <span
-                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded ${
                         pay.status === 'captured'
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-rose-100 text-rose-800'
@@ -71,7 +71,6 @@ export default function PaymentsDashboardPage() {
                     </span>
                     {pay.isRecovery && (
                       <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-amber-100 text-amber-800 flex items-center gap-1">
-                        <Sparkles className="w-3 h-3 text-amber-600" />
                         Recovered Payment Link
                       </span>
                     )}
@@ -98,7 +97,7 @@ export default function PaymentsDashboardPage() {
               </div>
 
               <div className="text-right shrink-0">
-                <span className="text-base font-black text-zinc-900 dark:text-zinc-100 block">
+                <span className="text-base text-zinc-900 dark:text-zinc-100 block">
                   {formatINR(pay.amount)}
                 </span>
                 <span className="text-[10px] text-zinc-400 font-mono block mt-0.5">

@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  Sparkles,
   X,
   Send,
   Bot,
@@ -14,6 +13,7 @@ import {
   ArrowRight,
   ShieldCheck,
   BrainCircuit,
+  MessageCircle,
 } from 'lucide-react';
 import { Product, type Arm, type DecisionSource } from '@/types';
 import { formatINR } from '@/lib/utils';
@@ -88,7 +88,7 @@ export const AiShoppingAssistant: React.FC = () => {
     {
       id: 'msg_1',
       sender: 'ai',
-      text: 'Hello! I am ANTARA, your Autonomous AI Commerce Assistant. Ask me anything — e.g. "I need headphones under ₹5,000" or "A customer abandoned a ₹2,000 purchase, what should I do?"',
+      text: 'Hi, I am the Antara shopping assistant. Ask me anything — e.g. "I need headphones under ₹5,000" or "A customer abandoned a ₹2,000 purchase, what should I do?"',
       agentName: 'Agent Orchestrator',
     },
   ]);
@@ -137,7 +137,7 @@ export const AiShoppingAssistant: React.FC = () => {
           text: limited
             ? "You're sending messages quickly — please wait a few seconds."
             : 'The assistant is unavailable right now — please try again.',
-          agentName: 'ANTARA Assistant',
+          agentName: 'Antara Assistant',
         },
       ]);
     } finally {
@@ -155,16 +155,16 @@ export const AiShoppingAssistant: React.FC = () => {
         className="fixed bottom-6 right-6 z-50 p-4 rounded-full bg-zinc-900 text-white shadow-2xl hover:bg-zinc-800 transition-all flex items-center gap-2 border border-zinc-700 font-sans group"
       >
         <div className="p-1 rounded-full bg-teal-500 text-zinc-950 group-hover:scale-110 transition-transform">
-          <Sparkles className="w-4 h-4" />
+          <MessageCircle className="w-4 h-4" />
         </div>
         <span className="text-xs font-bold tracking-tight pr-1 hidden sm:inline">
-          ANTARA AI Assistant
+          Antara AI Assistant
         </span>
       </button>
 
       {/* Assistant Modal Drawer */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-end p-4 sm:p-6 bg-black/40 backdrop-blur-xs font-sans">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-end p-4 sm:p-6 bg-black/40 font-sans">
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl w-full max-w-lg h-[620px] shadow-2xl flex flex-col justify-between overflow-hidden">
             {/* Header */}
             <div className="p-4 bg-zinc-900 text-white flex items-center justify-between">
@@ -173,9 +173,9 @@ export const AiShoppingAssistant: React.FC = () => {
                   <Bot className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold tracking-tight">ANTARA AI Orchestrator</h3>
+                  <h3 className="text-sm font-bold tracking-tight">Antara AI Orchestrator</h3>
                   <span className="text-[10px] text-teal-400 font-mono flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
                     Server-Side Multi-Agent Pipeline Active
                   </span>
                 </div>
@@ -202,7 +202,7 @@ export const AiShoppingAssistant: React.FC = () => {
                     {msg.sender === 'ai' && (
                       <div className="flex items-center justify-between pb-2 border-b border-zinc-100 dark:border-zinc-800 text-[10px]">
                         <span className="font-bold text-teal-600 dark:text-teal-400 font-mono">
-                          ● {msg.agentName || 'ANTARA Agent'}
+                          ● {msg.agentName || 'Antara Agent'}
                         </span>
                         {msg.source && (
                           <span className="font-mono px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
@@ -248,7 +248,7 @@ export const AiShoppingAssistant: React.FC = () => {
                                 <span className="font-bold text-zinc-900 dark:text-zinc-100 block text-xs line-clamp-1">
                                   {prod.name}
                                 </span>
-                                <span className="font-extrabold text-teal-600 block text-[11px]">
+                                <span className="text-teal-600 block text-[11px]">
                                   {formatINR(prod.price)}
                                 </span>
                               </div>
@@ -333,7 +333,7 @@ export const AiShoppingAssistant: React.FC = () => {
 
               {isProcessing && (
                 <div className="flex justify-start">
-                  <div className="p-3 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-teal-600 font-mono animate-pulse">
+                  <div className="p-3 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-teal-600 font-mono">
                     Orchestrator classifying intent & selecting specialized agent...
                   </div>
                 </div>

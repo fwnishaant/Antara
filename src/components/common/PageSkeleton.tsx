@@ -1,7 +1,7 @@
 /** Placeholder shown instantly while a page's code and data load, so navigation never looks frozen. */
 export function PageSkeleton({ cards = 4, rows = 5 }: { cards?: number; rows?: number }) {
   return (
-    <div role="status" aria-label="Loading" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 animate-pulse">
+    <div role="status" aria-label="Loading" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
       <div className="space-y-3 border-b border-zinc-200/80 pb-5">
         <div className="h-3 w-24 rounded bg-zinc-200" />
         <div className="h-7 w-64 rounded bg-zinc-200" />

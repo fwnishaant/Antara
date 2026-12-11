@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Activity, BrainCircuit, Sparkles, UserCheck, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { Activity, BrainCircuit, UserCheck, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { useLiveEvents } from '@/lib/api/useLiveUpdates';
 import { LoadError } from '@/components/common/LoadError';
@@ -34,7 +34,7 @@ export default function ActivityDashboardPage() {
             <Activity className="w-4 h-4" />
             <span>Event Stream & Agent Decisions</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
             Real-Time Agent Activity Timeline
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -92,7 +92,7 @@ export default function ActivityDashboardPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100">
+                    <span className="text-xs text-zinc-900 dark:text-zinc-100">
                       {act.title}
                     </span>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600">
@@ -108,7 +108,7 @@ export default function ActivityDashboardPage() {
 
               <div className="text-right shrink-0">
                 {act.attributedRevenue > 0 ? (
-                  <span className="text-sm font-black text-emerald-600 block">+{formatINR(act.attributedRevenue)}</span>
+                  <span className="text-sm text-emerald-600 block">+{formatINR(act.attributedRevenue)}</span>
                 ) : (
                   <span className="text-xs font-semibold text-zinc-500 block" title="Expected, not yet earned">
                     exp. {formatINR(act.expectedRevenue)}

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Sparkles, Star, ShoppingBag, ArrowLeft, Tag } from 'lucide-react';
+import { Star, ShoppingBag, ArrowLeft, Tag } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
 import { trackEvent } from '@/lib/api/track';
@@ -75,16 +75,16 @@ export default function ProductDetailPage() {
 
   if (isLoading && !product) {
     return (
-      <div className="min-h-screen bg-[#faf9f6] font-sans">
+      <div className="min-h-screen bg-paper font-sans">
         <Navbar />
-        <p className="max-w-md mx-auto py-24 text-center text-xs font-mono text-zinc-500 animate-pulse">Loading product...</p>
+        <p className="max-w-md mx-auto py-24 text-center text-xs font-mono text-zinc-500">Loading product...</p>
       </div>
     );
   }
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-[#faf9f6] flex flex-col justify-between font-sans">
+      <div className="min-h-screen bg-paper flex flex-col justify-between font-sans">
         <Navbar />
         <div className="max-w-md mx-auto py-24 text-center">
           <p className="text-sm font-bold text-zinc-600">
@@ -120,7 +120,7 @@ export default function ProductDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
+    <div className="min-h-screen bg-paper text-ink font-sans pb-16">
       <Navbar />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -149,11 +149,11 @@ export default function ProductDetailPage() {
           {/* Right: Product Details & AI Interventions */}
           <div className="space-y-6">
             <div>
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
+              <span className="text-xs font-mono font-bold text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
                 {product.category}
               </span>
 
-              <h1 className="text-2xl sm:text-3xl font-black text-zinc-900 tracking-tight mt-3">
+              <h1 className="text-2xl sm:text-3xl text-zinc-900 tracking-tight mt-3">
                 {product.name}
               </h1>
 
@@ -175,7 +175,7 @@ export default function ProductDetailPage() {
 
             <div className="p-4 rounded-2xl bg-white border border-zinc-200 shadow-subtle space-y-2">
               <div className="flex items-baseline gap-3">
-                <span className="text-3xl font-black text-zinc-900">
+                <span className="text-3xl text-zinc-900">
                   {formatINR(product.price)}
                 </span>
                 {product.originalPrice && (
@@ -190,8 +190,7 @@ export default function ProductDetailPage() {
             {/* AI Intent Intelligence Note */}
             {aiReason && (
               <div className="p-4 rounded-2xl bg-teal-500/10 border border-teal-500/30 text-xs text-teal-900 space-y-1">
-                <span className="font-bold uppercase text-[10px] tracking-wider text-teal-700 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
+                <span className="font-bold text-[10px] text-teal-700 flex items-center gap-1.5">
                   AI Intent Agent Rationale
                   <SourceBadge source={aiReason.source} className="ml-1" />
                 </span>
@@ -203,7 +202,7 @@ export default function ProductDetailPage() {
             {bundle && inStock && (
               <div className="p-5 rounded-2xl bg-zinc-900 text-white shadow-xl space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono font-bold uppercase tracking-widest text-teal-400 flex items-center gap-1.5">
+                  <span className="text-xs font-mono font-bold text-teal-400 flex items-center gap-1.5">
                     <Tag className="w-4 h-4" />
                     AI Revenue Growth Bundle Offer (15% OFF)
                   </span>
@@ -224,13 +223,13 @@ export default function ProductDetailPage() {
                 <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
                   <div>
                     <span className="text-xs text-zinc-400 block font-mono">Bundle Special:</span>
-                    <span className="text-xl font-black text-emerald-400">{formatINR(bundle.bundlePrice)}</span>
+                    <span className="text-xl text-emerald-400">{formatINR(bundle.bundlePrice)}</span>
                     <span className="text-xs text-zinc-500 line-through ml-2 font-mono">{formatINR(bundle.totalBefore)}</span>
                   </div>
 
                   <button
                     onClick={() => handleAddToCart(true)}
-                    className="px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-zinc-950 font-extrabold text-xs transition-all shadow-md"
+                    className="px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-zinc-950 text-xs transition-all shadow-md"
                   >
                     Add Complete Bundle
                   </button>
@@ -242,10 +241,10 @@ export default function ProductDetailPage() {
             <button
               onClick={() => handleAddToCart(false)}
               disabled={isAdded || !inStock}
-              className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ShoppingBag className="w-4 h-4" />
-              {isAdded ? 'Added to Cart!' : inStock ? 'Add Single Item to Cart' : 'Out of Stock'}
+              {isAdded ? 'Added to cart' : inStock ? 'Add to cart' : 'Out of stock'}
             </button>
           </div>
         </div>

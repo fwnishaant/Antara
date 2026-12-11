@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ShoppingBag, CheckCircle2, AlertTriangle, Sparkles, CreditCard, ArrowUpRight, Clock, RefreshCw } from 'lucide-react';
+import { ShoppingBag, CheckCircle2, AlertTriangle, CreditCard, ArrowUpRight, Clock, RefreshCw } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { useRole } from '@/lib/api/useRole';
 import { ApiError, apiSend } from '@/lib/api/client';
@@ -55,7 +55,7 @@ export default function OrdersDashboardPage() {
             <ShoppingBag className="w-4 h-4" />
             <span>Commerce Order Audit & Attribution</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
             Merchant Order Stream
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -100,11 +100,11 @@ export default function OrdersDashboardPage() {
             <div key={ord.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-3">
-                  <span className="font-mono font-extrabold text-sm text-zinc-900 dark:text-zinc-100">
+                  <span className="font-mono text-sm text-zinc-900 dark:text-zinc-100">
                     {ord.orderNumber}
                   </span>
                   <span
-                    className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                       ord.status === 'completed'
                         ? 'bg-emerald-100 text-emerald-800'
                         : ord.status === 'recovered'
@@ -117,7 +117,6 @@ export default function OrdersDashboardPage() {
 
                   {ord.isAiAttributed && (
                     <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 text-teal-600" />
                       AI Attributed ({ord.attributionType})
                     </span>
                   )}
@@ -169,7 +168,7 @@ export default function OrdersDashboardPage() {
               </div>
 
               <div className="text-right shrink-0">
-                <span className="text-lg font-black text-zinc-900 dark:text-zinc-100 block">
+                <span className="text-lg text-zinc-900 dark:text-zinc-100 block">
                   {formatINR(ord.totalAmount)}
                 </span>
                 {ord.aiInfluencedAmount > 0 && (

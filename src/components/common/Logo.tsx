@@ -10,8 +10,8 @@ interface LogoProps {
 export const Logo: React.FC<LogoProps> = ({ className = '', size = 'md', showTagline = false }) => {
   const sizeClasses = {
     sm: 'text-lg font-bold tracking-tight',
-    md: 'text-xl font-extrabold tracking-tight',
-    lg: 'text-2xl font-black tracking-tight',
+    md: 'text-xl tracking-tight',
+    lg: 'text-2xl tracking-tight',
   };
 
   const iconSizes = {
@@ -34,10 +34,10 @@ export const Logo: React.FC<LogoProps> = ({ className = '', size = 'md', showTag
 
       <div className="flex flex-col">
         <span className={`font-sans tracking-tight text-zinc-900 dark:text-zinc-100 ${sizeClasses[size]}`}>
-          ANTARA
+          Antara
         </span>
         {showTagline && (
-          <span className="text-[10px] uppercase font-semibold tracking-widest text-zinc-500 font-sans -mt-1">
+          <span className="text-[10px] font-semibold text-zinc-500 font-sans -mt-1">
             Agentic Commerce
           </span>
         )}

@@ -70,14 +70,14 @@ export const Sidebar: React.FC = () => {
             className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-zinc-900 transition-colors group"
           >
             <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-teal-600" />
-            <span>Back to ANTARA</span>
+            <span>Back to Antara</span>
           </Link>
           <Logo showTagline={true} />
         </div>
 
         {/* Navigation Section */}
         <div className="space-y-1">
-          <span className="px-3 text-[10px] font-extrabold uppercase tracking-widest text-zinc-400 block mb-2">
+          <span className="px-3 text-[10px] text-zinc-400 block mb-2">
             Merchant Engine
           </span>
           {NAV_ITEMS.map((item) => {
