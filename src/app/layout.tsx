@@ -1,17 +1,17 @@
 import type { Metadata } from 'next';
-import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from 'next/font/google';
+import { JetBrains_Mono, Poppins } from 'next/font/google';
 import './globals.css';
 
 // Self-hosted at build time: no render-blocking request to Google Fonts on first paint.
-const sans = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700', '800'], variable: '--font-sans', display: 'swap' });
-const serif = Newsreader({ subsets: ['latin'], style: ['italic'], weight: ['400', '500'], variable: '--font-serif', display: 'swap', adjustFontFallback: false }); // Next has no metrics for Newsreader: without this the build crashes
-const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono', display: 'swap' });
+const sans = Poppins({ subsets: ['latin'], weight: ['300', '400'], variable: '--font-sans', display: 'swap' });
+const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'ANTARA — The Agent Between Intention and Action',
-  description: 'Autonomous AI growth engine & agentic commerce platform for online merchants. Convert intent into revenue with 5 specialized AI agents.',
-  keywords: ['ANTARA', 'Agentic Commerce', 'AI Growth Engine', 'Razorpay', 'Payment Link Recovery', 'Fintech AI'],
-  authors: [{ name: 'ANTARA Team' }],
+  title: 'Antara: find out if your AI actually sells',
+  description:
+    'Shopping agents on one side of a store, a holdout that never sees them on the other, and an always-valid interval that says whether the difference is real.',
+  keywords: ['Antara', 'A/B holdout', 'AI shopping agents', 'always-valid confidence interval', 'Razorpay'],
+  authors: [{ name: 'Nishant Tubnani' }],
 };
 
 export default function RootLayout({
@@ -20,10 +20,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`light scroll-smooth ${sans.variable} ${serif.variable} ${mono.variable}`}>
-      <body className="min-h-screen bg-[#faf9f6] text-[#111318] antialiased selection:bg-teal-100 selection:text-teal-900">
-        {children}
-      </body>
+    <html lang="en" className={`scroll-smooth ${sans.variable} ${mono.variable}`}>
+      <body className="min-h-screen bg-paper text-ink font-light antialiased">{children}</body>
     </html>
   );
 }

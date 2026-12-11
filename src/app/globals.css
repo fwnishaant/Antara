@@ -1,95 +1,65 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* The redesign's tokens (docs/superpowers/specs/2026-12-11-strata-redesign-design.md). */
 :root {
-  --bg-primary: #faf9f6;
-  --bg-card: #ffffff;
-  --text-primary: #111318;
-  --text-secondary: #525866;
-  --text-muted: #8c95a6;
-  --border-subtle: #eae7e1;
-  --border-card: #e5e0d8;
-  --accent-antara: #0f766e;
-  --accent-gold: #c29b38;
-}
-
-.dark {
-  --bg-primary: #0b0d12;
-  --bg-card: #13161f;
-  --text-primary: #f3f4f6;
-  --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
-  --border-subtle: #1f2430;
-  --border-card: #272d3d;
-  --accent-antara: #14b8a6;
-  --accent-gold: #fbbf24;
+  --ink: #131311;
+  --ink-2: #2b2b27;
+  --paper: #ffffff;
+  --stone: #f2f1ec;
+  --cream: #f1f0ec;
+  --honey: #f4cb8d;
+  --forest: #1d3a2c;
+  --clay: #c58a79;
+  --rust: #8e4f42;
+  --sand: #e0cfa5;
+  --line: rgba(19, 19, 17, 0.08);
+  --line-dark: rgba(241, 240, 236, 0.08);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body {
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-  font-family: var(--font-sans), 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans), Poppins, -apple-system, 'Segoe UI', sans-serif;
+  font-weight: 300;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-.font-editorial {
-  font-family: var(--font-serif), 'Newsreader', Georgia, serif;
-  font-style: italic;
+h1, h2, h3 {
+  font-weight: 300;
+  letter-spacing: -0.02em;
 }
 
-.bg-sand-pattern {
-  background-image: radial-gradient(rgba(17, 19, 24, 0.04) 1px, transparent 1px);
-  background-size: 24px 24px;
+::selection {
+  background: var(--honey);
+  color: var(--ink);
 }
 
-/* Custom Scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
-}
-.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+:focus-visible {
+  outline: 2px solid var(--honey);
+  outline-offset: 3px;
 }
 
-/* Custom Glass Accent (Subtle & Intentional) */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(229, 225, 215, 0.7);
-}
-.dark .glass-panel {
-  background: rgba(19, 22, 31, 0.85);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(39, 45, 61, 0.7);
-}
+/* Numbers line up in tables and metrics. */
+.font-mono, .tabular { font-variant-numeric: tabular-nums; }
 
-/* Pulse animation for active AI status */
-@keyframes soft-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.6; transform: scale(1.08); }
-}
-.animate-soft-pulse {
-  animation: soft-pulse 2.5s infinite ease-in-out;
-}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d3d0c6; border-radius: 9999px; }
 
-/* Page transitions: each page fades in when you navigate to it (see app/template.tsx). */
+/* Page transitions: each dashboard page fades in when you navigate to it (see dashboard/template.tsx). */
 @keyframes page-enter {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 .page-enter {
-  animation: page-enter 220ms ease-out both;
+  animation: page-enter 420ms var(--ease) both;
 }
+
 @media (prefers-reduced-motion: reduce) {
   .page-enter { animation: none; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
