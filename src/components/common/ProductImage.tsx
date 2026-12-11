@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { responsiveSrcSet } from '@/lib/imageSrcSet';
 
 interface ProductImageProps {
@@ -10,6 +10,8 @@ interface ProductImageProps {
   category?: string;
   /** How wide the image is drawn, for picking a download size. Defaults to a product-grid cell. */
   sizes?: string;
+  /** Above the fold: fetch now at high priority instead of waiting to scroll into view. */
+  priority?: boolean;
 }
 
 const FALLBACK_IMAGES: Record<string, string> = {
@@ -26,9 +28,16 @@ export const ProductImage: React.FC<ProductImageProps> = ({
   className = '',
   category = 'Electronics',
   sizes = '(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw',
+  priority = false,
 }) => {
   const [imgSrc, setImgSrc] = useState(src);
   const [hasError, setHasError] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  // A cached image can finish before React attaches onLoad; check once after mount.
+  useEffect(() => {
+    if (ref.current?.complete && ref.current.naturalWidth > 0) setLoaded(true);
+  }, [imgSrc]);
 
   const handleError = () => {
     if (!hasError) {
@@ -50,8 +59,12 @@ export const ProductImage: React.FC<ProductImageProps> = ({
       decoding="async"
       alt={alt}
       onError={handleError}
-      className={className}
-      loading="lazy"
+      onLoad={() => setLoaded(true)}
+      ref={ref}
+      className={`${className} transition-opacity duration-500 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+      loading={priority ? 'eager' : 'lazy'}
+      // React 18 passes the lower-case attribute through unchanged.
+      {...{ fetchpriority: priority ? 'high' : 'auto' }}
     />
   );
 };
