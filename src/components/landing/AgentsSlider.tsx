@@ -72,13 +72,18 @@ export function AgentsSlider({ agents, heading }: { agents: SliderAgent[]; headi
       });
 
     let wasWide = false;
+    let placed = NaN;
     const tick = () => {
       const wide = window.innerWidth > 900;
       if (wide) {
         const t = target();
         cur += (t - cur) * (reduce ? 1 : 0.085);
         if (Math.abs(t - cur) < 0.0004) cur = t;
-        place(cur);
+        // Write styles only when the position moved (or after a resize back to wide).
+        if (cur !== placed || !wasWide) {
+          place(cur);
+          placed = cur;
+        }
       } else if (wasWide) clear();
       wasWide = wide;
       frame = requestAnimationFrame(tick);
@@ -97,10 +102,15 @@ export function AgentsSlider({ agents, heading }: { agents: SliderAgent[]; headi
         toCard(Math.max(0, Math.round(cur) - 1));
       }
     };
+    const onResize = () => {
+      placed = NaN;
+    };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
     };
     // toCard only reads refs; the effect runs once.
     // eslint-disable-next-line react-hooks/exhaustive-deps

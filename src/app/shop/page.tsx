@@ -58,7 +58,7 @@ export default function StorefrontPage() {
           </p>
         </div>
 
-        <div className="sticky top-[104px] z-20 -mx-4 flex flex-col items-center justify-between gap-4 bg-paper px-4 py-4 sm:-mx-6 sm:px-6 md:flex-row lg:-mx-8 lg:px-8">
+        <div className="z-20 -mx-4 md:sticky md:top-[104px] flex flex-col items-center justify-between gap-4 bg-paper px-4 py-4 sm:-mx-6 sm:px-6 md:flex-row lg:-mx-8 lg:px-8">
           <div className="flex w-full items-center gap-1 overflow-x-auto md:w-auto">
             {categories.map((cat) => (
               <button
