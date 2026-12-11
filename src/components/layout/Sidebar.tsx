@@ -72,7 +72,7 @@ export const Sidebar: React.FC = () => {
             <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-teal-600" />
             <span>Back to Antara</span>
           </Link>
-          <Logo showTagline={true} />
+          <Logo tone="dark" href="/dashboard" />
         </div>
 
         {/* Navigation Section */}
