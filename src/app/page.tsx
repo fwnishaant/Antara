@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Reveal } from '@/components/ui/Reveal';
 import { LandingNav } from '@/components/landing/LandingNav';
-import { ARCHITECTURE_URL, REPO_URL } from '@/lib/links';
+import { ARCHITECTURE_URL, EMAIL, LINKEDIN_URL, REPO_URL } from '@/lib/links';
 import { HeroRibbons } from '@/components/landing/HeroRibbons';
 import { Contours } from '@/components/landing/Contours';
 import { Statement } from '@/components/landing/Statement';
@@ -223,7 +223,7 @@ export default function LandingPage() {
             </Reveal>
             <Reveal delay={0.08}>
               <p className="mt-6 max-w-[460px] leading-relaxed text-zinc-400">
-                From the statistics to the payment webhooks. Read the code, or start with the architecture notes.
+                From the statistics to the payment webhooks. Read the code, start with the architecture notes, or get in touch.
               </p>
             </Reveal>
             <Reveal delay={0.16} className="mt-12 grid justify-items-start gap-3">
@@ -235,7 +235,20 @@ export default function LandingPage() {
               >
                 github.com/fwnishaant/Antara <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />
               </a>
-              <span className="text-sm text-zinc-500">Email and LinkedIn coming soon</span>
+              <a
+                href={LINKEDIN_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 border-b border-cream/15 pb-1 transition-colors hover:border-cream"
+              >
+                linkedin.com/in/nishant310806 <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />
+              </a>
+              <a
+                href={`mailto:${EMAIL}`}
+                className="inline-flex items-center gap-2 border-b border-cream/15 pb-1 transition-colors hover:border-cream"
+              >
+                {EMAIL}
+              </a>
             </Reveal>
           </div>
           <Reveal delay={0.08} className="rounded-3xl border border-cream/[0.08] bg-[#1a1a18] px-8 pb-8 pt-2">
@@ -267,9 +280,12 @@ export default function LandingPage() {
               <a href={ARCHITECTURE_URL} target="_blank" rel="noreferrer" className="transition-colors hover:text-cream">
                 Architecture
               </a>
-              <Link href="/dashboard" className="transition-colors hover:text-cream">
-                Dashboard
-              </Link>
+              <a href={LINKEDIN_URL} target="_blank" rel="noreferrer" className="transition-colors hover:text-cream">
+                LinkedIn
+              </a>
+              <a href={`mailto:${EMAIL}`} className="transition-colors hover:text-cream">
+                Email
+              </a>
             </span>
           </div>
         </div>
