@@ -2,6 +2,7 @@
 
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { formatINR } from '@/lib/utils';
+import { CHART } from './theme';
 
 export interface AttributionSlice {
   name: string;
@@ -20,14 +21,15 @@ export default function AttributionPieChart({ data }: { data: AttributionSlice[]
           cy="50%"
           innerRadius={60}
           outerRadius={90}
-          paddingAngle={5}
+          paddingAngle={2}
+          stroke="none"
           dataKey="value"
         >
           {data.map((entry, index) => (
             <Cell key={`cell-${index}`} fill={entry.color} />
           ))}
         </Pie>
-        <Tooltip formatter={(value: any) => [formatINR(Number(value)), 'Revenue']} />
+        <Tooltip formatter={(value: any) => [formatINR(Number(value)), 'Revenue']} {...CHART.tooltip} />
       </PieChart>
     </ResponsiveContainer>
   );

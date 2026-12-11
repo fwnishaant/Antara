@@ -168,7 +168,7 @@ export default function CheckoutPage() {
           name: 'Antara Store',
           description: 'Order payment',
           prefill: { name: customer.name, email: customer.email, contact: customer.phone },
-          theme: { color: '#0f766e' },
+          theme: { color: '#131311' },
           handler: (payment) => {
             verifyAndFinish(payment).catch((err) => {
               setError(errorMessage(err));

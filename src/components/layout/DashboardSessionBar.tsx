@@ -13,10 +13,10 @@ function LiveDot() {
   const live = status === 'live';
   return (
     <span
-      className={`inline-flex items-center gap-1.5 text-xs font-semibold ${live ? 'text-emerald-700' : 'text-amber-700'}`}
+      className="inline-flex items-center gap-2 text-[13px] text-ink"
       title={live ? 'New activity appears as it happens' : 'Connection dropped; reconnecting. Pages still refresh every few seconds.'}
     >
-      <span className={`w-2 h-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+      <span className={`h-2 w-2 rounded-full ${live ? 'bg-forest-500' : 'bg-honey-500'}`} />
       {live ? 'Live' : 'Reconnecting…'}
     </span>
   );
@@ -38,21 +38,21 @@ export function DashboardSessionBar() {
   };
 
   return (
-    <div className="border-b border-zinc-200/80 bg-white/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center justify-end gap-3 font-sans">
+    <div className="border-b border-ink/[0.08] bg-paper">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-end gap-5">
         <LiveDot />
         {signedIn &&
           (isViewer ? (
             <span
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold"
+              className="inline-flex items-center gap-2 text-[13px] text-zinc-600"
               title="You are viewing a read-only demo. Changes are disabled."
             >
-              <Eye className="w-3.5 h-3.5" />
-              Demo · read-only
+              <Eye className="h-4 w-4" strokeWidth={1.5} />
+              Read-only demo
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700">
-              <ShieldCheck className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-2 text-[13px] text-zinc-600">
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.5} />
               Merchant
             </span>
           ))}
@@ -60,9 +60,9 @@ export function DashboardSessionBar() {
           <button
             type="button"
             onClick={signOut}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
+            className="inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] text-zinc-600 transition-colors hover:bg-stone hover:text-ink"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="h-4 w-4" strokeWidth={1.5} />
             Sign out
           </button>
         )}
