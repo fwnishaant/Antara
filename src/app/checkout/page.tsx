@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CreditCard, Lock, AlertTriangle, ShoppingBag } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Status } from '@/components/ui/Status';
+import { Segmented } from '@/components/ui/Segmented';
 import { Navbar } from '@/components/layout/Navbar';
 import { useApi } from '@/lib/api/hooks';
 import { ApiError, apiGet, apiSend } from '@/lib/api/client';
@@ -237,14 +240,15 @@ export default function CheckoutPage() {
 
   if (lines !== null && lines.length === 0) {
     return (
-      <div className="min-h-screen bg-paper text-ink font-sans pb-16">
+      <div className="min-h-screen bg-paper text-ink pb-16">
         <Navbar />
-        <main className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-          <ShoppingBag className="w-12 h-12 text-zinc-300 mx-auto" />
-          <h1 className="text-base font-normal text-zinc-900">Your cart is empty</h1>
-          <Link href="/shop" className="inline-flex px-5 py-2.5 rounded-xl bg-zinc-900 text-white font-normal text-xs">
-            Browse catalog products
-          </Link>
+        <main className="mx-auto max-w-md px-4 py-24 text-center">
+          <ShoppingBag className="mx-auto h-8 w-8 text-zinc-300" strokeWidth={1.5} />
+          <h1 className="mt-4 text-2xl font-light tracking-[-0.02em]">Your cart is empty</h1>
+          <p className="mt-2 text-sm text-zinc-600">Add something from the shop to check out.</p>
+          <Button variant="ink" href="/shop" className="mt-6">
+            Browse the shop
+          </Button>
         </main>
       </div>
     );
@@ -252,7 +256,7 @@ export default function CheckoutPage() {
 
   const field = (key: keyof Customer, label: string, type: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div>
-      <label htmlFor={`checkout-${key}`} className="text-zinc-400 block mb-1">
+      <label htmlFor={`checkout-${key}`} className="mb-2 block text-[13px] text-zinc-600">
         {label}
       </label>
       <input
@@ -260,175 +264,130 @@ export default function CheckoutPage() {
         type={type}
         value={customer[key]}
         onChange={(e) => setCustomer((c) => ({ ...c, [key]: e.target.value }))}
-        className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50 font-normal text-zinc-900"
+        className="h-11 w-full rounded-xl border border-ink/10 bg-paper px-4 text-sm text-ink transition-colors focus:border-ink/30 focus:outline-none"
         {...extra}
       />
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-paper text-ink font-sans pb-16">
+    <div className="min-h-screen bg-paper text-ink pb-16">
       <Navbar />
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+        <div className="flex flex-col justify-between gap-4 pb-2 sm:flex-row sm:items-end">
           <div>
-            <span className="text-xs font-mono font-normal text-teal-700">
-              Razorpay Secured Checkout {liveMode === false && '· Demo Mode'}
-            </span>
-            <h1 className="text-2xl text-zinc-900 tracking-tight">Review & payment authorization</h1>
+            <span className="text-[13px] text-zinc-500">Checkout{liveMode === false && ' · demo mode'}</span>
+            <h1 className="mt-2 text-[32px] font-light leading-tight tracking-[-0.02em] sm:text-[40px]">Review and pay</h1>
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500 font-medium">
-            <Lock className="w-4 h-4 text-emerald-600" />
-            <span>Signature-verified payments</span>
-          </div>
+          <span className="inline-flex items-center gap-2 text-[13px] text-zinc-600">
+            <Lock className="h-4 w-4" strokeWidth={1.5} />
+            Payments go through Razorpay and are signature-checked
+          </span>
         </div>
 
         {error && (
-          <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-normal text-rose-700">
+          <div role="alert" className="rounded-2xl bg-clay-50 px-5 py-4 text-sm text-clay-800">
             {error}
           </div>
         )}
-        {notice && !recovery && (
-          <div className="p-3 rounded-xl bg-zinc-100 border border-zinc-200 text-xs font-medium text-zinc-700">{notice}</div>
-        )}
+        {notice && !recovery && <div className="rounded-2xl bg-stone px-5 py-4 text-sm text-zinc-700">{notice}</div>}
 
-        {/* Payment Failure Recovery Panel */}
         {recovery && (
-          <div className="p-6 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-amber-800 font-mono flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
-                Payment failed — recovery agent activated
-              </span>
-              <span className="text-xs font-normal text-amber-800 font-mono">Intent Score: {recovery.info.intentScore}%</span>
+          <Card tone="stone" className="space-y-4 p-6 sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Status tone="warn">The payment did not go through</Status>
+              <span className="font-mono text-[12px] text-zinc-500">intent {recovery.info.intentScore}%</span>
             </div>
-
-            <p className="text-xs text-amber-900 leading-relaxed font-medium">
-              The payment did not go through. The Antara revenue recovery agent created a Razorpay payment link (
-              {recovery.info.paymentLinkId}) for this order{liveMode ? ' and sent it to your email and phone' : ''}.
+            <p className="max-w-2xl text-sm leading-relaxed text-zinc-700">
+              The recovery agent made a Razorpay payment link ({recovery.info.paymentLinkId}) for this order
+              {liveMode ? ' and sent it to your email and phone' : ''}.
             </p>
-
-            <div className="p-3.5 rounded-xl bg-white border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex flex-col justify-between gap-4 rounded-2xl bg-paper p-5 sm:flex-row sm:items-center">
               <div className="min-w-0">
-                <span className="font-normal text-zinc-900 block">{recovery.info.incentiveOffer}</span>
-                <span className="text-zinc-500 font-mono break-all">{recovery.info.paymentUrl}</span>
+                <span className="block text-sm text-ink">{recovery.info.incentiveOffer}</span>
+                <span className="mt-1 block break-all font-mono text-[12px] text-zinc-500">{recovery.info.paymentUrl}</span>
               </div>
-
               {liveMode ? (
-                <a
-                  href={recovery.info.paymentUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs hover:bg-emerald-700 text-center shrink-0"
-                >
-                  Open payment link
-                </a>
+                <Button variant="ink" href={recovery.info.paymentUrl} className="shrink-0">
+                  Open the payment link
+                </Button>
               ) : (
-                <button
-                  onClick={handlePayRecoveryLink}
-                  disabled={isProcessing}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs hover:bg-emerald-700 disabled:opacity-50 shrink-0"
-                >
-                  Pay via recovery link (simulated)
-                </button>
+                <Button variant="ink" onClick={handlePayRecoveryLink} disabled={isProcessing} className="shrink-0">
+                  Pay through the link (simulated)
+                </Button>
               )}
             </div>
-          </div>
+          </Card>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
-          {/* Customer Details & Payment Options */}
-          <div className="md:col-span-2 space-y-6">
-            <div className="bg-white border border-ink/[0.08] rounded-2xl p-6 space-y-4">
-              <h3 className="text-sm font-normal text-zinc-900">Customer delivery information</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-medium">
-                {field('name', 'Full Name', 'text', { autoComplete: 'name' })}
-                {field('email', 'Email Address', 'email', { autoComplete: 'email' })}
-                {field('phone', 'Mobile Number (10 digits)', 'tel', { autoComplete: 'tel-national', inputMode: 'numeric', maxLength: 10 })}
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[1fr_380px]">
+          <div className="space-y-3">
+            <Card className="space-y-5 p-6 sm:p-8">
+              <h2 className="text-lg font-normal tracking-[-0.01em]">Delivery details</h2>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {field('name', 'Full name', 'text', { autoComplete: 'name' })}
+                {field('email', 'Email', 'email', { autoComplete: 'email' })}
+                {field('phone', 'Mobile number (10 digits)', 'tel', { autoComplete: 'tel-national', inputMode: 'numeric', maxLength: 10 })}
               </div>
               {liveMode === false && (
-                <p className="text-[12px] text-zinc-500">Demo mode: details are prefilled; no real payment is taken.</p>
+                <p className="text-[13px] text-zinc-500">Demo mode: the details are filled in for you and no real payment is taken.</p>
               )}
-            </div>
+            </Card>
 
-            {/* Payment Method Selector */}
-            <div className="bg-white border border-ink/[0.08] rounded-2xl p-6 space-y-4">
-              <h3 className="text-sm font-normal text-zinc-900">Preferred payment method</h3>
-
-              <div className="grid grid-cols-3 gap-3">
-                {[
-                  { id: 'upi', label: 'Razorpay UPI Instant' },
-                  { id: 'card', label: 'Credit / Debit Card' },
-                  { id: 'netbanking', label: 'NetBanking' },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    onClick={() => setPaymentMethod(m.id as typeof paymentMethod)}
-                    className={`p-3 rounded-xl border text-xs font-normal transition-colors text-center ${
-                      paymentMethod === m.id
-                        ? 'border-teal-600 bg-teal-50 text-teal-900'
-                        : 'border-zinc-200 text-zinc-600 hover:border-zinc-300'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[12px] text-zinc-500">You can switch method inside the Razorpay window.</p>
-            </div>
+            <Card className="space-y-5 p-6 sm:p-8">
+              <h2 className="text-lg font-normal tracking-[-0.01em]">Payment method</h2>
+              <Segmented
+                value={paymentMethod}
+                onChange={(v) => setPaymentMethod(v)}
+                options={[
+                  { value: 'upi', label: 'UPI' },
+                  { value: 'card', label: 'Card' },
+                  { value: 'netbanking', label: 'Net banking' },
+                ]}
+              />
+              <p className="text-[13px] text-zinc-500">You can switch method inside the Razorpay window.</p>
+            </Card>
           </div>
 
-          {/* Right Summary & Payment Execution Buttons */}
-          <div className="bg-white border border-ink/[0.08] rounded-2xl p-6 space-y-6">
-            <h3 className="text-sm text-zinc-900">Order items</h3>
-
-            <div className="space-y-2 text-xs">
-              {!quote && <p className="font-mono text-zinc-500">Calculating total...</p>}
+          <Card tone="stone" className="space-y-6 p-6 sm:p-8 lg:sticky lg:top-[128px]">
+            <h2 className="text-lg font-normal tracking-[-0.01em]">Your order</h2>
+            <div className="space-y-3 text-sm">
+              {!quote && <p className="text-[13px] text-zinc-500">Working out the total…</p>}
               {quote?.lines.map((line) => (
-                <div key={line.productId} className="flex items-center justify-between text-zinc-700">
-                  <span className="truncate pr-2">
-                    {productName(line.productId)} (x{line.quantity})
+                <div key={line.productId} className="flex items-start justify-between gap-4">
+                  <span className="text-zinc-700">
+                    {productName(line.productId)}
+                    {line.quantity > 1 && <span className="text-zinc-500"> ×{line.quantity}</span>}
                   </span>
-                  <span className="font-normal shrink-0">{formatINR(line.lineTotal)}</span>
+                  <span className="shrink-0 tabular-nums">{formatINR(line.lineTotal)}</span>
                 </div>
               ))}
-
               {quote && quote.discount > 0 && (
-                <div className="flex items-center justify-between text-emerald-700 font-normal">
-                  <span>AI bundle discount</span>
-                  <span>−{formatINR(quote.discount)}</span>
+                <div className="flex items-center justify-between text-forest-700">
+                  <span>Bundle discount</span>
+                  <span className="tabular-nums">−{formatINR(quote.discount)}</span>
                 </div>
               )}
-
-              <div className="pt-3 border-t border-ink/[0.06] flex items-center justify-between text-sm text-zinc-900">
-                <span>Total amount</span>
-                <span>{quote ? formatINR(quote.total) : '—'}</span>
+              <div className="flex items-baseline justify-between border-t border-ink/10 pt-4">
+                <span>Total</span>
+                <span className="text-2xl font-light tabular-nums">{quote ? formatINR(quote.total) : '—'}</span>
               </div>
             </div>
 
-            <div className="space-y-3">
-              <button
-                onClick={handlePay}
-                disabled={isProcessing || !quote}
-                className="w-full py-3.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <CreditCard className="w-4 h-4" />
-                {isProcessing ? 'Processing Payment...' : quote ? `Pay ${formatINR(quote.total)}` : 'Pay'}
-              </button>
-
+            <div className="space-y-2">
+              <Button variant="ink" size="lg" onClick={handlePay} disabled={isProcessing || !quote} className="w-full">
+                <CreditCard className="h-4 w-4" strokeWidth={1.5} />
+                {isProcessing ? 'Processing payment…' : quote ? `Pay ${formatINR(quote.total)}` : 'Pay'}
+              </Button>
               {liveMode === false && (
-                <button
-                  onClick={handleSimulateFailure}
-                  disabled={isProcessing || !quote}
-                  className="w-full py-2.5 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 font-normal text-xs border border-amber-500/30 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
-                >
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                  Simulate payment failure & recovery
-                </button>
+                <Button variant="line" onClick={handleSimulateFailure} disabled={isProcessing || !quote} className="w-full">
+                  <AlertTriangle className="h-4 w-4" strokeWidth={1.5} />
+                  Fail this payment, then recover it
+                </Button>
               )}
             </div>
-          </div>
+          </Card>
         </div>
       </main>
     </div>
