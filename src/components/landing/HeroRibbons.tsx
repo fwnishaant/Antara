@@ -9,8 +9,8 @@ import React, { useEffect, useRef } from 'react';
  * drawn once and left still for people who turn motion off.
  */
 const FAMILIES = [
-  { n: 20, mu: 0.34, sig: 0.12, amp: 0.3, alpha: 0.55, fill: 0.018 }, // holdout: behind, lower, dimmer
-  { n: 30, mu: 0.56, sig: 0.11, amp: 0.44, alpha: 1, fill: 0.03 }, // AI: in front and taller
+  { n: 20, mu: 0.42, sig: 0.15, amp: 0.3, alpha: 0.55, fill: 0.018 }, // holdout: behind, lower, dimmer
+  { n: 30, mu: 0.62, sig: 0.13, amp: 0.44, alpha: 1, fill: 0.03 }, // AI: in front and taller
 ];
 const STEPS = 72;
 
@@ -93,8 +93,8 @@ export function HeroRibbons({ className = '' }: { className?: string }) {
       aria-hidden
       className={className}
       style={{
-        WebkitMaskImage: 'radial-gradient(ellipse 70% 62% at 58% 46%, #000 48%, transparent 100%)',
-        maskImage: 'radial-gradient(ellipse 70% 62% at 58% 46%, #000 48%, transparent 100%)',
+        WebkitMaskImage: 'radial-gradient(ellipse 85% 75% at 55% 46%, #000 60%, transparent 100%)',
+        maskImage: 'radial-gradient(ellipse 85% 75% at 55% 46%, #000 60%, transparent 100%)',
       }}
     />
   );

@@ -126,7 +126,7 @@ export default function LandingPage() {
 
       {/* Hero */}
       <header className="relative flex min-h-screen flex-col justify-end overflow-hidden pb-16">
-        <HeroRibbons className="absolute right-[-30%] top-0 h-full w-[120%] opacity-55 md:right-[-4%] md:w-[66%] md:opacity-100" />
+        <HeroRibbons className="absolute inset-0 h-full w-full opacity-55 md:opacity-100" />
         <div className="relative mx-auto w-full max-w-[1312px] px-5 sm:px-8">
           <h1 className="max-w-[900px] text-[44px] font-light leading-[1.04] tracking-[-0.03em] sm:text-[72px] lg:text-[96px]">
               Find out if your AI <br className="hidden sm:block" />
