@@ -8,7 +8,6 @@ import {
   LineChart,
   ShieldCheck,
   CheckCircle2,
-  Sliders,
   ArrowRight,
   Info,
   PackageCheck,
@@ -59,41 +58,34 @@ export default function AgentsDashboardPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 font-sans pb-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10 space-y-6 pb-12">
       <LoadError error={agentsError ?? settingsError} />
       {saveError && (
-        <div role="alert" className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs font-semibold">
+        <div role="alert" className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs font-normal">
           Could not save autonomy level: {saveError}
         </div>
       )}
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-teal-700 dark:text-teal-400 mb-1">
-            <BrainCircuit className="w-4 h-4" />
-            <span>Multi-Agent Architecture Monitoring</span>
-          </div>
-          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
-            AI Agent Command Center
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <h1 className="text-[28px] sm:text-4xl font-light leading-tight tracking-[-0.02em] text-ink">Agents</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600">
             Five agents, one job each. Each acts only on the AI group of the experiment.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-xs px-3 py-1.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200">
-          <span className="w-2 h-2 rounded-full bg-teal-500" />
-          5 / 5 Specialized Agents Active
-        </div>
+        <span className="inline-flex items-center gap-2 text-[13px] text-zinc-600">
+          <span className="h-2 w-2 rounded-full bg-forest-500" aria-hidden />
+          5 of 5 running
+        </span>
       </div>
 
       {/* Responsible AI Human-in-the-Loop Autonomy Selector */}
-      <div className="p-6 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-subtle">
-        <div className="flex items-center justify-between mb-4">
+      <div className="p-6 sm:p-8 rounded-3xl bg-stone">
+        <div className="flex items-center justify-between mb-5">
           <div>
-            <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-teal-600" />
-              Responsible AI Autonomy Governance Level
+            <h3 className="text-base font-normal text-zinc-900 tracking-tight flex items-center gap-2">
+              How much the agents may do alone
             </h3>
             <p className="text-xs text-zinc-500 mt-0.5">
               Choose what agents may do on their own and what needs your approval
@@ -105,17 +97,17 @@ export default function AgentsDashboardPage() {
           {[
             {
               level: 1 as const,
-              title: 'Level 1: Recommendation Only',
+              title: 'Level 1: suggest only',
               desc: 'AI agents calculate decisions & show recommendations in dashboard. No actions execute without manual approval.',
             },
             {
               level: 2 as const,
-              title: 'Level 2: Recommend + Merchant Approval',
+              title: 'Level 2: suggest, you approve',
               desc: 'AI prepares campaigns & Razorpay links automatically. High-value actions require 1-click merchant confirmation.',
             },
             {
               level: 3 as const,
-              title: 'Level 3: Full Low-Risk Autonomy',
+              title: 'Level 3: act on low-risk steps',
               desc: 'AI automatically executes low-risk cart recovery & accessory bundles. High-risk campaigns remain gated.',
             },
           ].map((item) => {
@@ -125,14 +117,14 @@ export default function AgentsDashboardPage() {
                 key={item.level}
                 onClick={() => handleAutonomyChange(item.level)}
                 disabled={!settings || saving}
-                className={`p-4 rounded-xl border text-left transition-all ${
+                className={`p-4 rounded-xl border text-left transition-colors ${
                   isSelected
-                    ? 'border-teal-600 bg-teal-50/40 dark:bg-teal-950/20 ring-2 ring-teal-500/20'
-                    : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 hover:border-zinc-300'
+                    ? 'border-teal-600 bg-teal-50/40 ring-2 ring-teal-500/20'
+                    : 'border-zinc-200 bg-zinc-50/50 hover:border-zinc-300'
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                  <span className="text-xs font-normal text-zinc-900">
                     {item.title}
                   </span>
                   {isSelected && <CheckCircle2 className="w-4 h-4 text-teal-600" />}
@@ -154,27 +146,27 @@ export default function AgentsDashboardPage() {
             <div
               key={ag.id}
               onClick={() => setSelectedAgentId(ag.id)}
-              className={`p-6 rounded-2xl bg-white dark:bg-zinc-900 border transition-all cursor-pointer shadow-subtle flex flex-col justify-between ${
+              className={`p-6 rounded-2xl bg-white border transition-colors cursor-pointer flex flex-col justify-between ${
                 isSelected
                   ? 'border-teal-500 ring-2 ring-teal-500/20 scale-[1.01]'
-                  : 'border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-400'
+                  : 'border-ink/[0.08] hover:border-zinc-400'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <div className="p-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100">
+                  <div className="p-3 rounded-xl bg-zinc-100 text-zinc-900">
                     <Icon className="w-6 h-6 stroke-[2]" />
                   </div>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-normal bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     Active
                   </span>
                 </div>
 
-                <h3 className="text-base text-zinc-900 dark:text-zinc-100">
+                <h3 className="text-base text-zinc-900">
                   {ag.name}
                 </h3>
-                <span className="text-xs text-teal-700 dark:text-teal-400 font-semibold block mt-0.5">
+                <span className="text-xs text-teal-700 font-normal block mt-0.5">
                   {ag.role}
                 </span>
 
@@ -183,9 +175,9 @@ export default function AgentsDashboardPage() {
                 </p>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-3 gap-2 text-center">
+              <div className="mt-6 pt-4 border-t border-ink/[0.06] grid grid-cols-3 gap-2 text-center">
                 <div>
-                  <span className="text-[10px] text-zinc-400 font-bold block">
+                  <span className="text-[12px] text-zinc-400 font-normal block">
                     Confidence
                   </span>
                   <span className="text-sm text-teal-600 mt-0.5 block">
@@ -193,16 +185,16 @@ export default function AgentsDashboardPage() {
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400 font-bold block">
+                  <span className="text-[12px] text-zinc-400 font-normal block">
                     Decisions
                   </span>
-                  <span className="text-sm text-zinc-900 dark:text-zinc-100 mt-0.5 block">
+                  <span className="text-sm text-zinc-900 mt-0.5 block">
                     {ag.totalDecisions.toLocaleString('en-IN')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400 font-bold block">
-                    Attributed Rev
+                  <span className="text-[12px] text-zinc-400 font-normal block">
+                    Attributed rev
                   </span>
                   <span className="text-sm text-emerald-600 mt-0.5 block">
                     {formatINR(ag.attributedRevenue)}
@@ -216,11 +208,11 @@ export default function AgentsDashboardPage() {
 
       {/* Selected Agent Specifications Deep Dive */}
       {selectedAgent && (
-        <div className="p-6 rounded-2xl bg-zinc-900 text-white border border-zinc-800 shadow-xl">
+        <div className="p-6 rounded-2xl bg-zinc-900 text-white border border-zinc-800">
           <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
             <div>
-              <span className="text-xs font-mono text-teal-400 font-bold">
-                Agent Architecture Specs
+              <span className="text-xs font-mono text-teal-400 font-normal">
+                Agent architecture specs
               </span>
               <h3 className="text-lg mt-0.5">{selectedAgent.name}</h3>
             </div>
@@ -231,8 +223,8 @@ export default function AgentsDashboardPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
             <div>
-              <span className="text-xs font-bold text-zinc-400 block mb-2">
-                Primary Tool Capability Set
+              <span className="text-xs font-normal text-zinc-400 block mb-2">
+                Primary tool capability set
               </span>
               <ul className="space-y-1.5 text-xs text-zinc-300 font-mono">
                 <li className="flex items-center gap-2">
@@ -251,8 +243,8 @@ export default function AgentsDashboardPage() {
             </div>
 
             <div>
-              <span className="text-xs font-bold text-zinc-400 block mb-2">
-                Input Signals Processed
+              <span className="text-xs font-normal text-zinc-400 block mb-2">
+                Input signals processed
               </span>
               <p className="text-xs text-zinc-300 leading-relaxed">
                 Natural language query semantics, session view duration, cart value tier, historical purchase frequency, price sensitivity, and gateway timeout logs.
@@ -260,8 +252,8 @@ export default function AgentsDashboardPage() {
             </div>
 
             <div>
-              <span className="text-xs font-bold text-zinc-400 block mb-2">
-                Attributed Revenue Contribution
+              <span className="text-xs font-normal text-zinc-400 block mb-2">
+                Attributed revenue contribution
               </span>
               <span className="text-2xl text-emerald-400 block">
                 {formatINR(selectedAgent.attributedRevenue)}

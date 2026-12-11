@@ -37,8 +37,8 @@ function LoginForm() {
   };
 
   return (
-    <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-      <h1 className="text-lg font-bold text-zinc-900">Merchant sign in</h1>
+    <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6">
+      <h1 className="text-lg font-normal text-zinc-900">Merchant sign in</h1>
       <p className="mt-1 text-xs text-zinc-500">The dashboard shows live orders, AI decisions and revenue.</p>
 
       <form
@@ -49,7 +49,7 @@ function LoginForm() {
         }}
       >
         <label className="block">
-          <span className="text-xs font-semibold text-zinc-700">Email</span>
+          <span className="text-xs font-normal text-zinc-700">Email</span>
           <input
             type="email"
             required
@@ -60,7 +60,7 @@ function LoginForm() {
           />
         </label>
         <label className="block">
-          <span className="text-xs font-semibold text-zinc-700">Password</span>
+          <span className="text-xs font-normal text-zinc-700">Password</span>
           <input
             type="password"
             required
@@ -73,14 +73,14 @@ function LoginForm() {
         <button
           type="submit"
           disabled={busy !== null}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-normal text-white hover:bg-teal-800 disabled:opacity-60"
         >
           {busy === 'merchant' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
           Sign in
         </button>
       </form>
 
-      <div className="my-5 flex items-center gap-3 text-[11px] font-semibold text-zinc-400">
+      <div className="my-5 flex items-center gap-3 text-[12px] font-normal text-zinc-400">
         <span className="h-px flex-1 bg-zinc-200" />
         or
         <span className="h-px flex-1 bg-zinc-200" />
@@ -90,12 +90,12 @@ function LoginForm() {
         type="button"
         onClick={() => void go('demo')}
         disabled={busy !== null}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-normal text-amber-900 hover:bg-amber-100 disabled:opacity-60"
       >
         {busy === 'demo' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
         Try the demo (read-only)
       </button>
-      <p className="mt-2 text-center text-[11px] text-zinc-500">No password needed. You can look at everything but change nothing.</p>
+      <p className="mt-2 text-center text-[12px] text-zinc-500">No password needed. You can look at everything but change nothing.</p>
 
       {error && (
         <p role="alert" className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">

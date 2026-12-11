@@ -20,7 +20,7 @@ function OrderSuccessContent() {
     return (
       <div className="space-y-4">
         <h1 className="text-xl text-zinc-900">We couldn&apos;t find that order</h1>
-        <Link href="/shop" className="text-xs font-bold text-teal-700 underline">
+        <Link href="/shop" className="text-xs font-normal text-teal-700 underline">
           Return to the store
         </Link>
       </div>
@@ -35,7 +35,7 @@ function OrderSuccessContent() {
 
   return (
     <div className="space-y-6">
-      <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-md">
+      <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
         <CheckCircle2 className="w-10 h-10 stroke-[2.5]" />
       </div>
 
@@ -54,21 +54,21 @@ function OrderSuccessContent() {
             <span className="truncate pr-2">
               {item.product.name} (x{item.quantity})
             </span>
-            <span className="font-bold shrink-0">{formatINR((item.unitPrice ?? item.product.price) * item.quantity)}</span>
+            <span className="font-normal shrink-0">{formatINR((item.unitPrice ?? item.product.price) * item.quantity)}</span>
           </div>
         ))}
-        <div className="pt-2 border-t border-zinc-100 flex items-center justify-between text-sm text-zinc-900">
-          <span>Total Paid</span>
+        <div className="pt-2 border-t border-ink/[0.06] flex items-center justify-between text-sm text-zinc-900">
+          <span>Total paid</span>
           <span>{formatINR(order.totalAmount)}</span>
         </div>
       </div>
 
       {order.isAiAttributed && (
         <div className="p-4 rounded-2xl bg-teal-500/10 border border-teal-500/30 text-teal-950 text-xs text-left space-y-1 max-w-md mx-auto">
-          <div className="flex items-center gap-1.5 font-bold text-teal-800 font-mono">
-            AI Revenue Attribution Logged
+          <div className="flex items-center gap-1.5 font-normal text-teal-800 font-mono">
+            AI revenue attribution logged
           </div>
-          <p className="text-[11px] text-teal-900 leading-relaxed font-medium">
+          <p className="text-[12px] text-teal-900 leading-relaxed font-medium">
             {order.status === 'recovered'
               ? `The Recovery Agent recovered this ${formatINR(order.totalAmount)} order after a failed payment.`
               : `${formatINR(order.aiInfluencedAmount)} of this order came from an AI bundle recommendation.`}{' '}
@@ -80,18 +80,18 @@ function OrderSuccessContent() {
       <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
         <Link
           href="/shop"
-          className="w-full sm:w-auto px-6 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm"
+          className="w-full sm:w-auto px-6 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-normal text-xs flex items-center justify-center gap-2"
         >
           <ShoppingBag className="w-4 h-4" />
-          Continue Shopping
+          Continue shopping
         </Link>
 
         <Link
           href="/dashboard"
-          className="w-full sm:w-auto px-6 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm"
+          className="w-full sm:w-auto px-6 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-normal text-xs flex items-center justify-center gap-2"
         >
           <LayoutDashboard className="w-4 h-4" />
-          View Merchant Dashboard Impact
+          View merchant dashboard impact
         </Link>
       </div>
     </div>

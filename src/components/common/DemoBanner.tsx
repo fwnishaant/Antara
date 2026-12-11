@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Play, RotateCcw, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { Play, RotateCcw, AlertTriangle } from 'lucide-react';
 import { resetDemoData, runDemoScenario } from '@/lib/demo/client';
 import { useRole } from '@/lib/api/useRole';
 
@@ -24,12 +24,12 @@ export const DemoBanner: React.FC = () => {
 
   const runScenario = async (scenario: 'growth' | 'recovery') => {
     setIsRunningDemo(true);
-    setStatusMsg(scenario === 'growth' ? 'Running AI Growth Scenario...' : 'Simulating Payment Failure & Recovery...');
+    setStatusMsg(scenario === 'growth' ? 'Running the growth scenario…' : 'Failing a payment, then recovering it…');
     try {
       await runDemoScenario(scenario, (step) => {
         setStatusMsg(`Step ${step.stepIndex}/${step.totalSteps}: ${step.title}${step.agentName ? ` (${step.agentName})` : ''}`);
       });
-      finish(scenario === 'growth' ? 'Growth run finished. Dashboard updated.' : 'Recovery run finished. Recovered Revenue updated.');
+      finish(scenario === 'growth' ? 'Growth run finished. The dashboard is updated.' : 'Recovery run finished. Recovered revenue is updated.');
     } catch (err) {
       finish(`Demo failed: ${err instanceof Error ? err.message : 'unknown error'}`);
     }
@@ -38,66 +38,51 @@ export const DemoBanner: React.FC = () => {
   const handleResetData = async () => {
     try {
       await resetDemoData();
-      setStatusMsg('Demo Data Reset to Initial Seed State');
+      setStatusMsg('Demo data is back to the starting seed');
     } catch (err) {
       setStatusMsg(`Reset failed: ${err instanceof Error ? err.message : 'unknown error'}`);
     }
     setTimeout(() => setStatusMsg(''), 3000);
   };
 
+  const btn =
+    'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] text-zinc-300 transition-colors hover:bg-ink-2 hover:text-cream disabled:opacity-50';
   return (
-    <div className="bg-zinc-900 text-zinc-100 px-4 py-2 text-xs border-b border-zinc-800 flex flex-wrap items-center justify-between gap-3 font-sans">
-      <div className="flex items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-400 font-medium border border-teal-500/20">
-          AI Demo Mode Active
-        </span>
-        <span className="hidden sm:inline text-zinc-400">
-          Zero-config deterministic AI & Razorpay test simulation
-        </span>
-      </div>
+    <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-ink px-4 py-1.5 text-[12px] text-zinc-400 sm:px-6 lg:px-8">
+      <span className="inline-flex items-center gap-2">
+        <span className="h-1.5 w-1.5 rounded-full bg-honey" aria-hidden />
+        <span className="text-cream">Demo store</span>
+        <span className="hidden sm:inline">· simulated payments and shoppers</span>
+      </span>
 
       {statusMsg && (
-        <div className="text-amber-400 font-mono font-medium text-xs">
+        <span role="status" className="font-mono text-honey">
           {statusMsg}
-        </div>
+        </span>
       )}
 
-      <div className="flex items-center gap-2">
-        <button
-          onClick={() => runScenario('growth')}
-          disabled={isRunningDemo}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-teal-600 hover:bg-teal-500 text-white font-medium transition-colors disabled:opacity-50"
-        >
-          <Play className="w-3 h-3 fill-current" />
-          Run Growth Demo
+      <div className="flex items-center gap-1">
+        <button onClick={() => runScenario('growth')} disabled={isRunningDemo} className={btn}>
+          <Play className="h-3 w-3" strokeWidth={1.5} />
+          Run the growth demo
         </button>
-
-        <button
-          onClick={() => runScenario('recovery')}
-          disabled={isRunningDemo}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-amber-600/90 hover:bg-amber-500 text-white font-medium transition-colors disabled:opacity-50"
-        >
-          <AlertTriangle className="w-3 h-3" />
-          Simulate Payment Failure
+        <button onClick={() => runScenario('recovery')} disabled={isRunningDemo} className={btn}>
+          <AlertTriangle className="h-3 w-3" strokeWidth={1.5} />
+          Fail a payment
         </button>
-
         {canReset && (
           <button
             onClick={handleResetData}
             disabled={isRunningDemo}
-            title="Reset Demo Data"
+            title="Reset demo data"
             aria-label="Reset demo data"
-            className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200 transition-colors"
+            className="grid h-7 w-7 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-ink-2 hover:text-cream"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
           </button>
         )}
-
-        <Link
-          href="/demo"
-          className="underline text-zinc-400 hover:text-white transition-colors ml-1"
-        >
-          Control Panel →
+        <Link href="/demo" className="ml-2 text-zinc-400 underline decoration-cream/20 underline-offset-4 transition-colors hover:text-cream">
+          Control panel
         </Link>
       </div>
     </div>

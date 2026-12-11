@@ -137,7 +137,7 @@ export function AgentsSlider({ agents, heading }: { agents: SliderAgent[]; headi
                   <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden>
                     {a.art}
                   </svg>
-                  <span className="absolute bottom-4 left-8 text-[56px] font-normal leading-none tracking-[-0.045em] min-[901px]:text-[clamp(56px,6.4vw,104px)]">
+                  <span className="absolute bottom-4 left-6 text-[44px] sm:left-8 sm:text-[56px] font-normal leading-none tracking-[-0.045em] min-[901px]:text-[clamp(56px,6.4vw,104px)]">
                     {a.name}
                   </span>
                 </div>

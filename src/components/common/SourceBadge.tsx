@@ -19,7 +19,7 @@ export function SourceBadge({ source, className = '' }: { source: DecisionSource
   return (
     <span
       title={llm ? 'Decided by Gemini' : 'Decided by the built-in rules (Gemini off or unavailable)'}
-      className={`inline-flex items-center font-mono text-[11px] px-2 py-0.5 rounded-full ${
+      className={`inline-flex items-center font-mono text-[12px] px-2 py-0.5 rounded-full ${
         llm ? 'bg-honey-100 text-honey-800' : 'bg-stone text-zinc-600'
       } ${className}`}
     >
