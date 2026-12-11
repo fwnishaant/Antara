@@ -1,15 +1,31 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Settings, ShieldCheck, Sliders, Key, CreditCard, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Status } from '@/components/ui/Status';
+import useSWR from 'swr';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
 import { useRole } from '@/lib/api/useRole';
 import { LoadError } from '@/components/common/LoadError';
 import { SystemSettings } from '@/types';
 
+const REASON: Record<string, string> = { no_key: 'no Gemini key', switched_off: 'switched to rules only' };
+
+/** The part of /api/health this page reads. */
+interface HealthMode {
+  mode: { ai: 'live' | 'off'; aiReason?: string | null; aiModel?: string | null; razorpayLive: boolean; llmConnected: boolean; supabaseConnected: boolean };
+}
+
 export default function SettingsDashboardPage() {
   const { data: settings, error, mutate } = useApi<SystemSettings>('/api/settings');
+  // /api/health is a public status endpoint without the { data } envelope, so it is read directly.
+  const { data: mode } = useSWR<HealthMode>('/api/health', (p: string) => fetch(p, { cache: 'no-store' }).then((r) => r.json()), {
+    refreshInterval: 60_000,
+  });
   const [savedMsg, setSavedMsg] = useState('');
   const [saving, setSaving] = useState(false);
   const { isViewer } = useRole();
@@ -34,106 +50,89 @@ export default function SettingsDashboardPage() {
     void saveSettings({ aiMode: newMode }, newMode === 'live' ? 'Live AI switched on' : 'Switched to rules only');
   };
 
-  const handleAutonomyChange = (level: 1 | 2 | 3) => {
-    void saveSettings({ autonomyLevel: level }, `Autonomy set to Level ${level}`);
-  };
+  const health = mode?.mode;
+  const failed = savedMsg.startsWith('Save failed');
+  const live = settings?.aiMode === 'live';
 
   return (
-    <div className="max-w-4xl px-4 sm:px-6 lg:px-8 py-6 lg:py-10 space-y-6 pb-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10 space-y-3 pb-12">
       <LoadError error={error} />
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4">
-        <div>
-          <h1 className="text-[28px] sm:text-4xl font-light leading-tight tracking-[-0.02em] text-ink">Settings</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600">
-            How much the agents may do on their own, and how payments connect.
-          </p>
-        </div>
+      <PageHeader
+        title="Settings"
+        description="How the agents decide, and what the store is connected to."
+        actions={savedMsg ? <Status tone={failed ? 'bad' : 'good'}>{savedMsg}</Status> : undefined}
+      />
 
-        {savedMsg && (
-          <span
-            className={`text-xs font-mono font-normal px-3 py-1 rounded-lg border ${
-              savedMsg.startsWith('Save failed')
-                ? 'text-red-700 bg-red-50 border-red-200'
-                : 'text-teal-600 bg-teal-50 border-teal-200'
-            }`}
-          >
-            {savedMsg}
-          </span>
-        )}
-      </div>
-
-      {/* AI Operating Mode */}
-      <div className="p-6 rounded-2xl bg-white border border-ink/[0.08] space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-normal text-zinc-900 flex items-center gap-2">
-              AI agent execution mode
-            </h3>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Live AI asks Gemini for each agent decision and falls back to the built-in rules if it is slow or
-              unavailable. Rules only never calls Gemini. Live AI needs GEMINI_API_KEY in .env.local.
+      <Card className="p-6 sm:p-8">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-start">
+          <div className="max-w-2xl">
+            <h2 className="text-lg font-normal tracking-[-0.01em]">How the agents decide</h2>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+              Live AI asks Gemini for each decision and falls back to the built-in rules when Gemini is slow or unavailable.
+              Rules only never calls Gemini. Live AI needs <span className="font-mono text-[13px]">GEMINI_API_KEY</span> on the
+              server.
             </p>
+            <div className="mt-4">
+              <Status tone={settings ? (live ? 'good' : 'idle') : 'idle'}>
+                {settings ? (live ? 'Live AI (Gemini)' : 'Rules only') : 'Loading…'}
+              </Status>
+            </div>
           </div>
-
-          <button
+          <Button
+            variant="line"
             onClick={handleToggleMode}
             disabled={!settings || saving || isViewer}
             title={isViewer ? 'Read-only demo' : undefined}
-            className={`px-4 py-2 rounded-xl text-xs font-normal font-mono transition-colors flex items-center gap-2 ${
-              settings?.aiMode === 'demo'
-                ? 'bg-amber-500 text-white'
-                : 'bg-teal-700 text-white'
-            }`}
+            className="shrink-0"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            {settings ? (settings.aiMode === 'live' ? 'Live AI (Gemini)' : 'Rules only') : '…'}
-          </button>
+            <RefreshCw className="h-4 w-4" strokeWidth={1.5} />
+            {live ? 'Switch to rules only' : 'Switch to live AI'}
+          </Button>
         </div>
-      </div>
+      </Card>
 
-      {/* Integration Credentials Status */}
-      <div className="p-6 rounded-2xl bg-white border border-ink/[0.08] space-y-4">
-        <h3 className="text-base font-normal text-zinc-900 flex items-center gap-2">
-          <Key className="w-4 h-4 text-teal-600" />
-          Integration credentials & health status
-        </h3>
-
-        <div className="space-y-3 text-xs">
-          <div className="p-4 rounded-xl border border-zinc-200 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <CreditCard className="w-5 h-5 text-teal-600" />
-              <div>
-                <span className="font-normal text-zinc-900 block">
-                  Razorpay integration (Test mode)
-                </span>
-                <span className="text-zinc-500 font-mono text-[12px]">
-                  Key ID: rzp_test_antara_demo_key
-                </span>
-              </div>
+      <Card className="p-6 sm:p-8">
+        <h2 className="text-lg font-normal tracking-[-0.01em]">Connections</h2>
+        <p className="mt-2 text-sm text-zinc-600">Read from the server just now.</p>
+        <dl className="mt-6 divide-y divide-ink/[0.06]">
+          {[
+            {
+              name: 'Payments',
+              detail: 'Razorpay',
+              tone: health ? (health.razorpayLive ? 'good' : 'warn') : 'idle',
+              value: health ? (health.razorpayLive ? 'Live keys' : 'Test simulator') : '…',
+            },
+            {
+              name: 'Gemini key',
+              detail: 'Used by live AI',
+              tone: health ? (health.llmConnected ? 'good' : 'idle') : 'idle',
+              value: health ? (health.llmConnected ? 'Set' : 'Not set, rules only') : '…',
+            },
+            {
+              name: 'AI right now',
+              detail: health?.aiModel ?? 'Model in use',
+              tone: health ? (health.ai === 'live' ? 'good' : 'idle') : 'idle',
+              value: health ? (health.ai === 'live' ? 'Live' : `Off, ${REASON[health.aiReason ?? ''] ?? 'rules only'}`) : '…',
+            },
+            {
+              name: 'Database',
+              detail: 'Where orders and events are stored',
+              tone: health ? (health.supabaseConnected ? 'good' : 'warn') : 'idle',
+              value: health ? (health.supabaseConnected ? 'Supabase' : 'In memory, resets on restart') : '…',
+            },
+          ].map((row) => (
+            <div key={row.name} className="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center">
+              <dt>
+                <span className="block text-sm text-ink">{row.name}</span>
+                <span className="text-[13px] text-zinc-500">{row.detail}</span>
+              </dt>
+              <dd>
+                <Status tone={row.tone as 'good' | 'warn' | 'idle'}>{row.value}</Status>
+              </dd>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-mono font-normal text-[12px] border border-emerald-200">
-              ● Connected (Test Simulator Active)
-            </span>
-          </div>
-
-          <div className="p-4 rounded-xl border border-zinc-200 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div>
-                <span className="font-normal text-zinc-900 block">
-                  LLM provider credentials
-                </span>
-                <span className="text-zinc-500 font-mono text-[12px]">
-                  Gemini / openAI API key status
-                </span>
-              </div>
-            </div>
-            <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-mono font-normal text-[12px] border border-amber-200">
-              ● Demo Fallback Active (Zero Config)
-            </span>
-          </div>
-        </div>
-      </div>
+          ))}
+        </dl>
+      </Card>
     </div>
   );
 }
