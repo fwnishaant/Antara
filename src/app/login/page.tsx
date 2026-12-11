@@ -20,11 +20,12 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null);
 
   // A first visit otherwise pays a serverless cold start for the sign-in and again for each
-  // dashboard read. Wake those functions and load the dashboard's code while the visitor reads.
+  // dashboard read. Wake those functions while the visitor reads. (No router.prefetch of the
+  // dashboard here: signed out, it caches the middleware's redirect back to /login, and the
+  // router then replays that redirect after sign-in, leaving the button spinning.)
   useEffect(() => {
-    router.prefetch(next);
     void fetch('/api/auth/demo', { cache: 'no-store' }).catch(() => undefined);
-  }, [router, next]);
+  }, []);
 
   const go = async (kind: 'merchant' | 'demo') => {
     setBusy(kind);
