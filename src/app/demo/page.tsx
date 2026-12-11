@@ -2,14 +2,14 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Terminal, Play, AlertTriangle, RotateCcw, Sparkles, CheckCircle2, LayoutDashboard, ArrowRight } from 'lucide-react';
+import { Terminal, Play, AlertTriangle, RotateCcw, CheckCircle2, LayoutDashboard, ArrowRight } from 'lucide-react';
 import { runDemoScenario, resetDemoData } from '@/lib/demo/client';
 import { useRole } from '@/lib/api/useRole';
 import { Navbar } from '@/components/layout/Navbar';
 
 export default function DemoControlPanelPage() {
   const [logs, setLogs] = useState<string[]>([
-    'ANTARA Demo Control Panel initialized.',
+    'Antara Demo Control Panel initialized.',
     'System operating mode: AI Demo Mode (Zero-config deterministic fallback + Razorpay Test Mode)',
   ]);
   const [isRunning, setIsRunning] = useState(false);
@@ -27,7 +27,7 @@ export default function DemoControlPanelPage() {
       await runDemoScenario('growth', (step) => {
         addLog(`Step ${step.stepIndex}/${step.totalSteps}: ${step.title} (${step.agentName})`);
       });
-      addLog('AI Growth Scenario Completed! Incremental revenue attributed to Merchant Dashboard.');
+      addLog('Growth run finished. The added revenue now shows on the dashboard.');
     } catch (err) {
       addLog(`Growth scenario failed: ${err instanceof Error ? err.message : 'unknown error'}`);
     } finally {
@@ -42,7 +42,7 @@ export default function DemoControlPanelPage() {
       await runDemoScenario('recovery', (step) => {
         addLog(`Step ${step.stepIndex}/${step.totalSteps}: ${step.title}`);
       });
-      addLog('Payment Recovery Scenario Completed! Recovered Revenue metric updated.');
+      addLog('Recovery run finished. Recovered revenue is updated.');
     } catch (err) {
       addLog(`Recovery scenario failed: ${err instanceof Error ? err.message : 'unknown error'}`);
     } finally {
@@ -63,7 +63,7 @@ export default function DemoControlPanelPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
+    <div className="min-h-screen bg-paper text-ink font-sans pb-16">
       <Navbar />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -73,7 +73,7 @@ export default function DemoControlPanelPage() {
               <Terminal className="w-4 h-4" />
               <span>Demo control center</span>
             </div>
-            <h1 className="text-2xl font-black text-zinc-900 tracking-tight">
+            <h1 className="text-2xl text-zinc-900 tracking-tight">
               Guided Scenario Simulator
             </h1>
             <p className="text-xs text-zinc-500 mt-0.5">
@@ -94,10 +94,10 @@ export default function DemoControlPanelPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="p-6 rounded-2xl bg-white border border-zinc-200/80 shadow-subtle flex flex-col justify-between space-y-4">
             <div>
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded border border-teal-200">
+              <span className="text-xs font-mono font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded border border-teal-200">
                 Primary Demo Scenario 1
               </span>
-              <h3 className="text-base font-extrabold text-zinc-900 mt-2">
+              <h3 className="text-base text-zinc-900 mt-2">
                 Run AI Growth Flow
               </h3>
               <p className="text-xs text-zinc-500 leading-relaxed mt-1">
@@ -108,7 +108,7 @@ export default function DemoControlPanelPage() {
             <button
               onClick={handleRunGrowthScenario}
               disabled={isRunning}
-              className="w-full py-3 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
+              className="w-full py-3 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               Run Growth Scenario (60s)
@@ -117,10 +117,10 @@ export default function DemoControlPanelPage() {
 
           <div className="p-6 rounded-2xl bg-white border border-zinc-200/80 shadow-subtle flex flex-col justify-between space-y-4">
             <div>
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded border border-amber-200">
+              <span className="text-xs font-mono font-bold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded border border-amber-200">
                 Primary Demo Scenario 2
               </span>
-              <h3 className="text-base font-extrabold text-zinc-900 mt-2">
+              <h3 className="text-base text-zinc-900 mt-2">
                 Simulate Payment Failure & Recovery
               </h3>
               <p className="text-xs text-zinc-500 leading-relaxed mt-1">
@@ -131,7 +131,7 @@ export default function DemoControlPanelPage() {
             <button
               onClick={handleRunRecoveryScenario}
               disabled={isRunning}
-              className="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
+              className="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
             >
               <AlertTriangle className="w-3.5 h-3.5" />
               Simulate Failed Payment
@@ -141,10 +141,10 @@ export default function DemoControlPanelPage() {
           {canReset && (
           <div className="p-6 rounded-2xl bg-white border border-zinc-200/80 shadow-subtle flex flex-col justify-between space-y-4">
             <div>
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-600 bg-zinc-100 px-2.5 py-0.5 rounded">
+              <span className="text-xs font-mono font-bold text-zinc-600 bg-zinc-100 px-2.5 py-0.5 rounded">
                 Reset Utility
               </span>
-              <h3 className="text-base font-extrabold text-zinc-900 mt-2">
+              <h3 className="text-base text-zinc-900 mt-2">
                 Reset Demo Data State
               </h3>
               <p className="text-xs text-zinc-500 leading-relaxed mt-1">
@@ -155,7 +155,7 @@ export default function DemoControlPanelPage() {
             <button
               onClick={handleResetData}
               disabled={isRunning}
-              className="w-full py-3 px-4 rounded-xl border border-zinc-300 hover:bg-zinc-100 text-zinc-800 font-extrabold text-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+              className="w-full py-3 px-4 rounded-xl border border-zinc-300 hover:bg-zinc-100 text-zinc-800 text-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset All Seed Data

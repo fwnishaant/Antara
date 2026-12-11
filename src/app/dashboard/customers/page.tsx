@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Users, Search, Filter, ShieldAlert, Sparkles, ShoppingCart, ArrowRight, Eye, ChevronRight } from 'lucide-react';
+import { Users, Search, Filter, ShieldAlert, ShoppingCart, ArrowRight, Eye, ChevronRight } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { LoadError } from '@/components/common/LoadError';
 import { formatINR, formatDate } from '@/lib/utils';
@@ -34,7 +34,7 @@ export default function CustomersDashboardPage() {
             <Users className="w-4 h-4" />
             <span>Behavioral Profiling & Segment Intelligence</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
             Customer Intent Intelligence
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -69,7 +69,7 @@ export default function CustomersDashboardPage() {
               }`}
             >
               <div className="flex items-center justify-between text-xs font-bold text-zinc-500">
-                <span className="uppercase tracking-wider">{seg.name}</span>
+                <span className="">{seg.name}</span>
                 <span className="font-mono bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded text-zinc-700 dark:text-zinc-300">
                   {seg.customerCount} customers
                 </span>
@@ -77,13 +77,13 @@ export default function CustomersDashboardPage() {
 
               <div className="mt-3 flex items-baseline justify-between">
                 <div>
-                  <span className="text-lg font-extrabold text-zinc-900 dark:text-zinc-100 block">
+                  <span className="text-lg text-zinc-900 dark:text-zinc-100 block">
                     {formatINR(seg.averageOrderValue)}
                   </span>
                   <span className="text-[11px] text-zinc-400 font-medium">Avg Order Value</span>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs font-extrabold text-emerald-600 block">
+                  <span className="text-xs text-emerald-600 block">
                     {seg.conversionRate}%
                   </span>
                   <span className="text-[11px] text-zinc-400 font-medium">Conv Rate</span>
@@ -147,7 +147,7 @@ export default function CustomersDashboardPage() {
 
                   <div className="flex items-center gap-6 text-right">
                     <div>
-                      <span className="text-xs font-mono font-black text-teal-600 block">
+                      <span className="text-xs font-mono text-teal-600 block">
                         Intent {cust.intentScore}/100
                       </span>
                       <span className="text-[10px] text-zinc-400">
@@ -155,7 +155,7 @@ export default function CustomersDashboardPage() {
                       </span>
                     </div>
                     <div className="hidden sm:block">
-                      <span className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100 block">
+                      <span className="text-xs text-zinc-900 dark:text-zinc-100 block">
                         {formatINR(cust.lifetimeValue)}
                       </span>
                       <span className="text-[10px] text-zinc-400">{cust.ordersCount} orders</span>
@@ -174,7 +174,7 @@ export default function CustomersDashboardPage() {
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-zinc-100 dark:border-zinc-800">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-teal-700 text-white font-black text-sm flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-full bg-teal-700 text-white text-sm flex items-center justify-center">
                     {selectedCustomer.name.substring(0, 2).toUpperCase()}
                   </div>
                   <div>
@@ -184,7 +184,7 @@ export default function CustomersDashboardPage() {
                     <span className="text-xs text-zinc-500 font-mono">{selectedCustomer.id}</span>
                   </div>
                 </div>
-                <span className="text-xs font-extrabold text-teal-700 font-mono px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200">
+                <span className="text-xs text-teal-700 font-mono px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200">
                   {selectedCustomer.intentScore} Intent Score
                 </span>
               </div>
@@ -192,15 +192,15 @@ export default function CustomersDashboardPage() {
               {/* Customer Stats Grid */}
               <div className="grid grid-cols-2 gap-3 my-5">
                 <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800">
-                  <span className="text-[10px] text-zinc-400 uppercase font-bold block">Lifetime Value</span>
-                  <span className="text-base font-extrabold text-zinc-900 dark:text-zinc-100 mt-0.5 block">
+                  <span className="text-[10px] text-zinc-400 font-bold block">Lifetime Value</span>
+                  <span className="text-base text-zinc-900 dark:text-zinc-100 mt-0.5 block">
                     {formatINR(selectedCustomer.lifetimeValue)}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800">
-                  <span className="text-[10px] text-zinc-400 uppercase font-bold block">AI Attributed</span>
-                  <span className="text-base font-extrabold text-emerald-600 mt-0.5 block">
+                  <span className="text-[10px] text-zinc-400 font-bold block">AI Attributed</span>
+                  <span className="text-base text-emerald-600 mt-0.5 block">
                     {formatINR(selectedCustomer.aiAttributedRevenue)}
                   </span>
                 </div>

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShoppingBag, Trash2, ArrowRight, Sparkles } from 'lucide-react';
+import { ShoppingBag, Trash2, ArrowRight } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
 import { Product, type DecisionSource } from '@/types';
 import { SourceBadge } from '@/components/common/SourceBadge';
@@ -116,19 +116,19 @@ export default function CartPage() {
 
   if (lines === null || (lines.length > 0 && !products)) {
     return (
-      <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
+      <div className="min-h-screen bg-paper text-ink font-sans pb-16">
         <Navbar />
-        <p className="max-w-6xl mx-auto px-4 py-16 text-xs font-mono text-zinc-500 animate-pulse">Loading your cart...</p>
+        <p className="max-w-6xl mx-auto px-4 py-16 text-xs font-mono text-zinc-500">Loading your cart...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
+    <div className="min-h-screen bg-paper text-ink font-sans pb-16">
       <Navbar />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        <h1 className="text-2xl sm:text-3xl font-black text-zinc-900 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl text-zinc-900 tracking-tight">
           Shopping Cart ({rows.length} items)
         </h1>
 
@@ -171,7 +171,6 @@ export default function CartPage() {
                           </span>
                           {line.bundleActionId && (
                             <span className="text-[10px] font-bold text-teal-700 flex items-center gap-1 mt-0.5">
-                              <Sparkles className="w-3 h-3" />
                               AI bundle item
                             </span>
                           )}
@@ -197,7 +196,7 @@ export default function CartPage() {
                           </button>
                         </div>
 
-                        <span className="text-sm font-extrabold text-zinc-900 w-20 text-right">
+                        <span className="text-sm text-zinc-900 w-20 text-right">
                           {formatINR(priced?.lineTotal ?? product.price * line.quantity)}
                         </span>
 
@@ -226,12 +225,11 @@ export default function CartPage() {
                 growthIntervention.expectedAdditionalRevenue > 0 && (
                 <div className="p-5 rounded-2xl bg-teal-500/10 border border-teal-500/30 text-teal-950 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-teal-700 flex items-center gap-1.5 font-mono">
-                      <Sparkles className="w-4 h-4" />
+                    <span className="text-xs font-bold text-teal-700 flex items-center gap-1.5 font-mono">
                       Revenue Growth Agent Bundle Recommendation
                       <SourceBadge source={growthIntervention.decision.source} />
                     </span>
-                    <span className="text-xs font-extrabold text-teal-700">
+                    <span className="text-xs text-teal-700">
                       +{formatINR(growthIntervention.expectedAdditionalRevenue)} AOV Lift
                     </span>
                   </div>
@@ -243,7 +241,7 @@ export default function CartPage() {
 
             {/* Right: Order Summary Card */}
             <div className="bg-white border border-zinc-200/80 rounded-2xl p-6 shadow-subtle space-y-6">
-              <h3 className="text-base font-extrabold text-zinc-900">Order Summary</h3>
+              <h3 className="text-base text-zinc-900">Order Summary</h3>
 
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between text-zinc-600">
@@ -260,7 +258,7 @@ export default function CartPage() {
                   <span>Estimated Express Delivery</span>
                   <span className="font-bold text-emerald-600">FREE</span>
                 </div>
-                <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-sm font-black text-zinc-900">
+                <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-sm text-zinc-900">
                   <span>Total Amount</span>
                   <span className="text-lg">{quote ? formatINR(quote.total) : '—'}</span>
                 </div>
@@ -270,7 +268,7 @@ export default function CartPage() {
               <button
                 onClick={() => router.push('/checkout')}
                 disabled={!quote || !!quoteError}
-                className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3.5 px-6 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Proceed to Checkout
                 <ArrowRight className="w-4 h-4" />

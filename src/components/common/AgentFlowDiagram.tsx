@@ -4,13 +4,13 @@ import React, { useState } from 'react';
 import {
   UserCheck,
   BrainCircuit,
-  Sparkles,
   TrendingUp,
   CreditCard,
   CheckCircle2,
   LineChart,
   ChevronRight,
   ShieldCheck,
+  PackageCheck,
 } from 'lucide-react';
 
 interface FlowNode {
@@ -43,7 +43,7 @@ const FLOW_NODES: FlowNode[] = [
     id: 'recommendation',
     name: 'Recommendation Agent',
     role: 'Product Selection',
-    icon: Sparkles,
+    icon: PackageCheck,
     color: 'border-indigo-500/40 text-indigo-700 bg-indigo-50 dark:bg-indigo-950/40',
     description: 'Selects optimal catalog choices & complementary accessories.',
   },
@@ -98,7 +98,7 @@ export const AgentFlowDiagram: React.FC<AgentFlowDiagramProps> = ({
         <div>
           <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-teal-600" />
-            Autonomous Agentic Commerce Pipeline
+            How a shopper moves through the agents
           </h3>
           <p className="text-xs text-zinc-500 mt-0.5">
             Real-time event stream orchestration from customer intent to revenue attribution
@@ -122,7 +122,7 @@ export const AgentFlowDiagram: React.FC<AgentFlowDiagramProps> = ({
                 onClick={() => interactive && setSelectedNode(node)}
                 className={`w-full flex flex-col items-center p-3 rounded-xl border transition-all text-center relative ${node.color} ${
                   isSelected ? 'ring-2 ring-teal-500 shadow-md scale-105' : 'hover:border-zinc-400'
-                } ${isActive ? 'animate-soft-pulse ring-2 ring-amber-400' : ''}`}
+                } ${isActive ? ' ring-2 ring-amber-400' : ''}`}
               >
                 <div className="p-2 rounded-lg bg-white/80 dark:bg-zinc-800/80 mb-2 shadow-xs">
                   <Icon className="w-5 h-5 stroke-[2]" />

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Play, RotateCcw, AlertTriangle, ShieldCheck, Sparkles } from 'lucide-react';
+import { Play, RotateCcw, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { resetDemoData, runDemoScenario } from '@/lib/demo/client';
 import { useRole } from '@/lib/api/useRole';
 
@@ -29,7 +29,7 @@ export const DemoBanner: React.FC = () => {
       await runDemoScenario(scenario, (step) => {
         setStatusMsg(`Step ${step.stepIndex}/${step.totalSteps}: ${step.title}${step.agentName ? ` (${step.agentName})` : ''}`);
       });
-      finish(scenario === 'growth' ? 'Scenario Complete! Dashboard metrics updated.' : 'Payment Recovery Complete! Recovered Revenue updated.');
+      finish(scenario === 'growth' ? 'Growth run finished. Dashboard updated.' : 'Recovery run finished. Recovered Revenue updated.');
     } catch (err) {
       finish(`Demo failed: ${err instanceof Error ? err.message : 'unknown error'}`);
     }
@@ -49,7 +49,6 @@ export const DemoBanner: React.FC = () => {
     <div className="bg-zinc-900 text-zinc-100 px-4 py-2 text-xs border-b border-zinc-800 flex flex-wrap items-center justify-between gap-3 font-sans">
       <div className="flex items-center gap-2">
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-400 font-medium border border-teal-500/20">
-          <Sparkles className="w-3 h-3" />
           AI Demo Mode Active
         </span>
         <span className="hidden sm:inline text-zinc-400">
@@ -58,7 +57,7 @@ export const DemoBanner: React.FC = () => {
       </div>
 
       {statusMsg && (
-        <div className="text-amber-400 font-mono font-medium animate-pulse text-xs">
+        <div className="text-amber-400 font-mono font-medium text-xs">
           {statusMsg}
         </div>
       )}

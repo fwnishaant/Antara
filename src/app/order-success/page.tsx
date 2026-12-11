@@ -3,7 +3,7 @@
 import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { CheckCircle2, Sparkles, ShoppingBag, LayoutDashboard } from 'lucide-react';
+import { CheckCircle2, ShoppingBag, LayoutDashboard } from 'lucide-react';
 import { Navbar } from '@/components/layout/Navbar';
 import { useApi } from '@/lib/api/hooks';
 import { formatINR } from '@/lib/utils';
@@ -19,7 +19,7 @@ function OrderSuccessContent() {
   if (!orderId || (error && !order)) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-black text-zinc-900">We couldn&apos;t find that order</h1>
+        <h1 className="text-xl text-zinc-900">We couldn&apos;t find that order</h1>
         <Link href="/shop" className="text-xs font-bold text-teal-700 underline">
           Return to the store
         </Link>
@@ -28,7 +28,7 @@ function OrderSuccessContent() {
   }
 
   if (isLoading || !order) {
-    return <div className="text-xs font-mono text-zinc-500 animate-pulse">Loading order confirmation...</div>;
+    return <div className="text-xs font-mono text-zinc-500">Loading order confirmation...</div>;
   }
 
   const paid = order.status === 'completed' || order.status === 'recovered';
@@ -39,8 +39,8 @@ function OrderSuccessContent() {
         <CheckCircle2 className="w-10 h-10 stroke-[2.5]" />
       </div>
 
-      <h1 className="text-3xl font-black text-zinc-900 tracking-tight">
-        {paid ? 'Payment Verified & Order Confirmed!' : 'Order Received'}
+      <h1 className="text-3xl text-zinc-900 tracking-tight">
+        {paid ? 'Payment received, order confirmed' : 'Order Received'}
       </h1>
 
       <p className="text-xs text-zinc-500 max-w-md mx-auto leading-relaxed">
@@ -57,7 +57,7 @@ function OrderSuccessContent() {
             <span className="font-bold shrink-0">{formatINR((item.unitPrice ?? item.product.price) * item.quantity)}</span>
           </div>
         ))}
-        <div className="pt-2 border-t border-zinc-100 flex items-center justify-between text-sm font-black text-zinc-900">
+        <div className="pt-2 border-t border-zinc-100 flex items-center justify-between text-sm text-zinc-900">
           <span>Total Paid</span>
           <span>{formatINR(order.totalAmount)}</span>
         </div>
@@ -66,7 +66,6 @@ function OrderSuccessContent() {
       {order.isAiAttributed && (
         <div className="p-4 rounded-2xl bg-teal-500/10 border border-teal-500/30 text-teal-950 text-xs text-left space-y-1 max-w-md mx-auto">
           <div className="flex items-center gap-1.5 font-bold text-teal-800 font-mono">
-            <Sparkles className="w-4 h-4 text-teal-600" />
             AI Revenue Attribution Logged
           </div>
           <p className="text-[11px] text-teal-900 leading-relaxed font-medium">
@@ -101,11 +100,11 @@ function OrderSuccessContent() {
 
 export default function OrderSuccessPage() {
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
+    <div className="min-h-screen bg-paper text-ink font-sans pb-16">
       <Navbar />
 
       <main className="max-w-2xl mx-auto px-4 py-16 text-center">
-        <Suspense fallback={<div className="text-xs font-mono text-zinc-500 animate-pulse">Loading order confirmation...</div>}>
+        <Suspense fallback={<div className="text-xs font-mono text-zinc-500">Loading order confirmation...</div>}>
           <OrderSuccessContent />
         </Suspense>
       </main>

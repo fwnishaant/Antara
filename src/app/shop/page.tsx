@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Search, Filter, Sparkles, Star, ShoppingBag, ArrowRight } from 'lucide-react';
+import { Search, Filter, Star, ShoppingBag, ArrowRight } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { trackEvent } from '@/lib/api/track';
 import { formatINR } from '@/lib/utils';
@@ -39,21 +39,21 @@ export default function StorefrontPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
+    <div className="min-h-screen bg-paper text-ink font-sans pb-16">
       <Navbar />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Storefront Editorial Hero */}
         <div className="rounded-3xl bg-zinc-900 text-white p-8 md:p-12 relative overflow-hidden shadow-2xl">
           <div className="max-w-2xl relative z-10 space-y-4">
-            <span className="text-xs font-mono font-bold uppercase tracking-widest text-teal-400 bg-teal-950/80 px-3 py-1 rounded-full border border-teal-500/30">
-              ANTARA Intelligent Storefront Demo
+            <span className="text-xs font-mono font-bold text-teal-400 bg-teal-950/80 px-3 py-1 rounded-full border border-teal-500/30">
+              Antara Intelligent Storefront Demo
             </span>
-            <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-tight">
+            <h1 className="text-3xl md:text-5xl tracking-tight leading-tight">
               Curated High-Performance Gear & Smart Accessories
             </h1>
             <p className="text-xs md:text-sm text-zinc-300 leading-relaxed font-normal">
-              Experience intent-driven shopping. Every search query and product view is analyzed in real time by autonomous AI agents to curate hyper-relevant catalog choices and dynamic bundle savings.
+              Experience intent-driven shopping. Every search query and product view is analyzed in real time by Antara's agents to curate hyper-relevant catalog choices and dynamic bundle savings.
             </p>
           </div>
         </div>
@@ -91,7 +91,7 @@ export default function StorefrontPage() {
         </div>
 
         {isLoading && (
-          <p className="text-xs font-mono text-zinc-500 animate-pulse">Loading catalog...</p>
+          <p className="text-xs font-mono text-zinc-500">Loading catalog...</p>
         )}
         {error && !data && (
           <p className="text-xs font-bold text-rose-600">Could not load products: {error.message}</p>
@@ -133,7 +133,7 @@ export default function StorefrontPage() {
                     <span className="text-zinc-400 font-normal">({product.reviewsCount})</span>
                   </div>
 
-                  <h3 className="text-sm font-extrabold text-zinc-900 group-hover:text-teal-700 transition-colors line-clamp-1">
+                  <h3 className="text-sm text-zinc-900 group-hover:text-teal-700 transition-colors line-clamp-1">
                     {product.name}
                   </h3>
                   <p className="text-xs text-zinc-500 mt-1 line-clamp-2 leading-relaxed">
@@ -144,7 +144,7 @@ export default function StorefrontPage() {
 
               <div className="p-5 pt-0 border-t border-zinc-100 flex items-center justify-between mt-2">
                 <div>
-                  <span className="text-base font-black text-zinc-900 block">
+                  <span className="text-base text-zinc-900 block">
                     {formatINR(product.price)}
                   </span>
                   {product.originalPrice && (

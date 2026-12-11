@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Target, Play, Pause, Sparkles, ArrowLeft, BrainCircuit, ShieldAlert, TrendingUp, Users, DollarSign } from 'lucide-react';
+import { Target, Play, Pause, ArrowLeft, BrainCircuit, ShieldAlert, TrendingUp, Users, DollarSign } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
 import { useRole } from '@/lib/api/useRole';
@@ -63,17 +63,17 @@ export default function CampaignsDashboardPage() {
             className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-zinc-900 transition-colors mb-1 group"
           >
             <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-teal-600" />
-            <span>Back to ANTARA</span>
+            <span>Back to Antara</span>
           </Link>
           <div className="flex items-center gap-2 text-xs font-semibold text-teal-700 dark:text-teal-400">
             <Target className="w-4 h-4 text-teal-600" />
-            <span>Autonomous Revenue Interventions</span>
+            <span>Campaigns</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
             AI Growth Campaigns
           </h1>
           <p className="text-xs text-zinc-500 max-w-2xl leading-relaxed">
-            Autonomous campaigns designed to increase conversion, recover lost revenue, and grow average order value.
+            Offers and recovery flows the agents run, and what each one returned.
           </p>
         </div>
       </div>
@@ -82,11 +82,11 @@ export default function CampaignsDashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-subtle">
           <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Active Campaigns</span>
+            <span className="text-xs font-bold">Active Campaigns</span>
             <Target className="w-4 h-4 text-teal-600" />
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 block">
+            <span className="text-2xl text-zinc-900 dark:text-zinc-100 block">
               {activeCount} / {campaigns.length}
             </span>
             <span className="text-[11px] font-semibold text-emerald-600 mt-1 block">
@@ -97,11 +97,10 @@ export default function CampaignsDashboardPage() {
 
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-teal-500/30 shadow-subtle">
           <div className="flex items-center justify-between text-teal-700 dark:text-teal-400">
-            <span className="text-xs font-bold uppercase tracking-wider">Realized Revenue</span>
-            <Sparkles className="w-4 h-4 text-teal-600" />
+            <span className="text-xs font-bold">Realized Revenue</span>
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-black text-teal-950 dark:text-teal-100 block">
+            <span className="text-2xl text-teal-950 dark:text-teal-100 block">
               {formatINR(totalRealizedRev)}
             </span>
             <span className="text-[11px] font-mono text-teal-700 dark:text-teal-300 mt-1 block">
@@ -112,11 +111,11 @@ export default function CampaignsDashboardPage() {
 
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-subtle">
           <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Target Audience</span>
+            <span className="text-xs font-bold">Target Audience</span>
             <Users className="w-4 h-4 text-zinc-400" />
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 block">
+            <span className="text-2xl text-zinc-900 dark:text-zinc-100 block">
               {totalAudience} shoppers
             </span>
             <span className="text-[11px] font-semibold text-zinc-500 mt-1 block">
@@ -127,11 +126,11 @@ export default function CampaignsDashboardPage() {
 
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-subtle">
           <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Avg AI Confidence</span>
+            <span className="text-xs font-bold">Avg AI Confidence</span>
             <BrainCircuit className="w-4 h-4 text-teal-600" />
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-extrabold text-teal-600 block">
+            <span className="text-2xl text-teal-600 block">
               {avgConfidence}%
             </span>
             <span className="text-[11px] font-semibold text-zinc-500 mt-1 block">
@@ -154,7 +153,7 @@ export default function CampaignsDashboardPage() {
             >
               <div>
                 <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <span className={`text-[10px] font-bold uppercase tracking-wider font-mono px-2.5 py-0.5 rounded border flex items-center gap-1 ${agent.color}`}>
+                  <span className={`text-[10px] font-bold font-mono px-2.5 py-0.5 rounded border flex items-center gap-1 ${agent.color}`}>
                     <AgentIcon className="w-3 h-3" />
                     {agent.name}
                   </span>
@@ -171,7 +170,7 @@ export default function CampaignsDashboardPage() {
                   </span>
                 </div>
 
-                <h3 className="text-base font-extrabold text-zinc-900 dark:text-zinc-100">
+                <h3 className="text-base text-zinc-900 dark:text-zinc-100">
                   {cmp.name}
                 </h3>
                 <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
@@ -188,20 +187,20 @@ export default function CampaignsDashboardPage() {
                 {/* Performance Metrics Grid */}
                 <div className="grid grid-cols-3 gap-3 my-5 p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800">
                   <div>
-                    <span className="text-[10px] text-zinc-400 font-bold uppercase block">Target Audience</span>
-                    <span className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100 mt-0.5 block">
+                    <span className="text-[10px] text-zinc-400 font-bold block">Target Audience</span>
+                    <span className="text-sm text-zinc-900 dark:text-zinc-100 mt-0.5 block">
                       {cmp.audienceSize} shoppers
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-zinc-400 font-bold uppercase block">Potential Rev</span>
-                    <span className="text-sm font-extrabold text-teal-600 mt-0.5 block">
+                    <span className="text-[10px] text-zinc-400 font-bold block">Potential Rev</span>
+                    <span className="text-sm text-teal-600 mt-0.5 block">
                       {formatINR(cmp.expectedRevenue)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-zinc-400 font-bold uppercase block">Realized Rev</span>
-                    <span className="text-sm font-extrabold text-emerald-600 mt-0.5 block">
+                    <span className="text-[10px] text-zinc-400 font-bold block">Realized Rev</span>
+                    <span className="text-sm text-emerald-600 mt-0.5 block">
                       {formatINR(cmp.realizedRevenue)}
                     </span>
                   </div>

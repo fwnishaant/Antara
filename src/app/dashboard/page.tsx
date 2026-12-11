@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   TrendingUp,
-  Sparkles,
   DollarSign,
   ShoppingCart,
   Users,
@@ -54,7 +53,7 @@ export default function DashboardOverviewPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 font-sans pb-16">
       <LoadError error={overviewError ?? activityError ?? opportunitiesError} />
-      {/* Back to ANTARA & Page Header */}
+      {/* Back to Antara & Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200/80 dark:border-zinc-800 pb-5">
         <div className="space-y-1">
           <Link
@@ -62,13 +61,12 @@ export default function DashboardOverviewPage() {
             className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-zinc-900 transition-colors mb-1 group"
           >
             <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            <span>Back to ANTARA</span>
+            <span>Back to Antara</span>
           </Link>
           <div className="flex items-center gap-2 text-xs font-semibold text-teal-700 dark:text-teal-400">
-            <Sparkles className="w-4 h-4 text-teal-600" />
-            <span>Autonomous AI Growth Command</span>
+            <span>Overview</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
             Revenue Performance Overview
           </h1>
           <p className="text-xs text-zinc-500">
@@ -99,11 +97,11 @@ export default function DashboardOverviewPage() {
         {/* Card 1: Total Revenue */}
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-subtle flex flex-col justify-between h-32">
           <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Total Revenue</span>
+            <span className="text-xs font-bold">Total Revenue</span>
             <DollarSign className="w-4 h-4 text-zinc-400" />
           </div>
           <div>
-            <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-100 block">
+            <span className="text-xl text-zinc-900 dark:text-zinc-100 block">
               {analytics ? formatINR(analytics.totalRevenue) : '—'}
             </span>
             <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 mt-1">
@@ -116,11 +114,10 @@ export default function DashboardOverviewPage() {
         {/* Card 2: AI-Attributed Revenue */}
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-teal-500/30 dark:border-teal-500/30 shadow-subtle flex flex-col justify-between h-32">
           <div className="flex items-center justify-between text-teal-700 dark:text-teal-400">
-            <span className="text-xs font-bold uppercase tracking-wider">AI Revenue</span>
-            <Sparkles className="w-4 h-4 text-teal-600" />
+            <span className="text-xs font-bold">AI Revenue</span>
           </div>
           <div>
-            <span className="text-xl font-black text-teal-950 dark:text-teal-100 block">
+            <span className="text-xl text-teal-950 dark:text-teal-100 block">
               {analytics ? formatINR(analytics.aiAttributedRevenue) : '—'}
             </span>
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-teal-700 dark:text-teal-300 mt-1 font-mono">
@@ -132,11 +129,11 @@ export default function DashboardOverviewPage() {
         {/* Card 3: Conversion Rate */}
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-subtle flex flex-col justify-between h-32">
           <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Conversion</span>
+            <span className="text-xs font-bold">Conversion</span>
             <ShoppingCart className="w-4 h-4 text-zinc-400" />
           </div>
           <div>
-            <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-100 block">
+            <span className="text-xl text-zinc-900 dark:text-zinc-100 block">
               {analytics ? `${analytics.conversionRate}%` : '—'}
             </span>
             <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 mt-1">
@@ -149,11 +146,11 @@ export default function DashboardOverviewPage() {
         {/* Card 4: Average Order Value */}
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-subtle flex flex-col justify-between h-32">
           <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Avg Order (AOV)</span>
+            <span className="text-xs font-bold">Avg Order (AOV)</span>
             <DollarSign className="w-4 h-4 text-zinc-400" />
           </div>
           <div>
-            <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-100 block">
+            <span className="text-xl text-zinc-900 dark:text-zinc-100 block">
               {analytics ? formatINR(analytics.averageOrderValue) : '—'}
             </span>
             <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 mt-1">
@@ -165,11 +162,11 @@ export default function DashboardOverviewPage() {
         {/* Card 5: Recovered Revenue */}
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-amber-500/30 dark:border-amber-500/30 shadow-subtle flex flex-col justify-between h-32">
           <div className="flex items-center justify-between text-amber-800 dark:text-amber-300">
-            <span className="text-xs font-bold uppercase tracking-wider">Recovered Rev</span>
+            <span className="text-xs font-bold">Recovered Rev</span>
             <ShieldCheck className="w-4 h-4 text-amber-600" />
           </div>
           <div>
-            <span className="text-xl font-black text-amber-950 dark:text-amber-100 block">
+            <span className="text-xl text-amber-950 dark:text-amber-100 block">
               {analytics ? formatINR(analytics.recoveredRevenue) : '—'}
             </span>
             <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 mt-1">
@@ -181,11 +178,11 @@ export default function DashboardOverviewPage() {
         {/* Card 6: Active AI Agents */}
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-subtle flex flex-col justify-between h-32">
           <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Active Agents</span>
+            <span className="text-xs font-bold">Active Agents</span>
             <BrainCircuit className="w-4 h-4 text-teal-600" />
           </div>
           <div>
-            <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-100 block">
+            <span className="text-xl text-zinc-900 dark:text-zinc-100 block">
               {analytics ? `${analytics.activeAgentsCount} / 5` : '—'}
             </span>
             <div className="flex items-center gap-1 text-[11px] font-semibold text-teal-600 mt-1">
@@ -234,7 +231,6 @@ export default function DashboardOverviewPage() {
           <div>
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-zinc-100 dark:border-zinc-800">
               <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-teal-600" />
                 AI Growth Opportunities
               </h3>
               <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
@@ -250,7 +246,7 @@ export default function DashboardOverviewPage() {
                 >
                   <div className="flex items-center justify-between text-xs">
                     <span
-                      className={`font-extrabold uppercase text-[10px] px-2 py-0.5 rounded ${
+                      className={` text-[10px] px-2 py-0.5 rounded ${
                         opp.priority === 'high'
                           ? 'bg-rose-100 text-rose-700'
                           : 'bg-amber-100 text-amber-700'
@@ -258,7 +254,7 @@ export default function DashboardOverviewPage() {
                     >
                       {opp.priority} Priority
                     </span>
-                    <span className="font-extrabold text-teal-700 dark:text-teal-400">
+                    <span className="text-teal-700 dark:text-teal-400">
                       +{formatINR(opp.potentialRevenue)}
                     </span>
                   </div>
@@ -334,7 +330,7 @@ export default function DashboardOverviewPage() {
 
               <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
                 <div className="text-right">
-                  <span className="text-xs font-extrabold text-emerald-600 block">
+                  <span className="text-xs text-emerald-600 block">
                     +{formatINR(act.attributedRevenue || act.expectedRevenue)}
                   </span>
                   <span className="text-[10px] text-zinc-400 font-mono">

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { LineChart, Sparkles, TrendingUp, Filter, BarChart2, PieChart } from 'lucide-react';
+import { LineChart, TrendingUp, Filter, BarChart2, PieChart } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { ChartPlaceholder } from '@/components/charts/ChartPlaceholder';
 import { useApi } from '@/lib/api/hooks';
@@ -33,7 +33,7 @@ export default function AnalyticsDashboardPage() {
             <LineChart className="w-4 h-4" />
             <span>Revenue Breakdown & Conversion Metrics</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
             Revenue Analytics & Attribution
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -62,7 +62,7 @@ export default function AnalyticsDashboardPage() {
               <div key={item.name} className="p-2 rounded-xl bg-zinc-50 dark:bg-zinc-800/40">
                 <span className="w-2 h-2 rounded-full inline-block mr-1" style={{ backgroundColor: item.color }} />
                 <span className="text-[10px] text-zinc-500 font-bold block">{item.name}</span>
-                <span className="text-xs font-black text-zinc-900 dark:text-zinc-100">{formatINR(item.value)}</span>
+                <span className="text-xs text-zinc-900 dark:text-zinc-100">{formatINR(item.value)}</span>
               </div>
             ))}
           </div>
@@ -72,7 +72,7 @@ export default function AnalyticsDashboardPage() {
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-subtle flex flex-col justify-between">
           <div>
             <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 mb-1">
-              Autonomous Conversion Funnel
+              Conversion funnel
             </h3>
             <p className="text-xs text-zinc-500 mb-6">
               Conversion progression across intent detection to Razorpay order capture

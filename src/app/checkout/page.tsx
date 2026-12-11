@@ -165,7 +165,7 @@ export default function CheckoutPage() {
           order_id: checkout.razorpayOrderId,
           amount: checkout.amountPaise,
           currency: checkout.currency,
-          name: 'ANTARA Store',
+          name: 'Antara Store',
           description: 'Order payment',
           prefill: { name: customer.name, email: customer.email, contact: customer.phone },
           theme: { color: '#0f766e' },
@@ -237,7 +237,7 @@ export default function CheckoutPage() {
 
   if (lines !== null && lines.length === 0) {
     return (
-      <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
+      <div className="min-h-screen bg-paper text-ink font-sans pb-16">
         <Navbar />
         <main className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
           <ShoppingBag className="w-12 h-12 text-zinc-300 mx-auto" />
@@ -267,16 +267,16 @@ export default function CheckoutPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#111318] font-sans pb-16">
+    <div className="min-h-screen bg-paper text-ink font-sans pb-16">
       <Navbar />
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
           <div>
-            <span className="text-xs font-mono font-bold uppercase tracking-widest text-teal-700">
+            <span className="text-xs font-mono font-bold text-teal-700">
               Razorpay Secured Checkout {liveMode === false && '· Demo Mode'}
             </span>
-            <h1 className="text-2xl font-black text-zinc-900 tracking-tight">Review & Payment Authorization</h1>
+            <h1 className="text-2xl text-zinc-900 tracking-tight">Review & Payment Authorization</h1>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-zinc-500 font-medium">
             <Lock className="w-4 h-4 text-emerald-600" />
@@ -297,7 +297,7 @@ export default function CheckoutPage() {
         {recovery && (
           <div className="p-6 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase text-amber-800 font-mono flex items-center gap-1.5">
+              <span className="text-xs text-amber-800 font-mono flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-amber-600" />
                 Payment Failed — Recovery Agent Activated
               </span>
@@ -305,7 +305,7 @@ export default function CheckoutPage() {
             </div>
 
             <p className="text-xs text-amber-900 leading-relaxed font-medium">
-              The payment did not go through. The ANTARA Revenue Recovery Agent created a Razorpay Payment Link (
+              The payment did not go through. The Antara Revenue Recovery Agent created a Razorpay Payment Link (
               {recovery.info.paymentLinkId}) for this order{liveMode ? ' and sent it to your email and phone' : ''}.
             </p>
 
@@ -320,7 +320,7 @@ export default function CheckoutPage() {
                   href={recovery.info.paymentUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-extrabold text-xs hover:bg-emerald-700 text-center shrink-0"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs hover:bg-emerald-700 text-center shrink-0"
                 >
                   Open Payment Link
                 </a>
@@ -328,7 +328,7 @@ export default function CheckoutPage() {
                 <button
                   onClick={handlePayRecoveryLink}
                   disabled={isProcessing}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-extrabold text-xs hover:bg-emerald-700 disabled:opacity-50 shrink-0"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs hover:bg-emerald-700 disabled:opacity-50 shrink-0"
                 >
                   Pay via Recovery Link (simulated)
                 </button>
@@ -381,10 +381,10 @@ export default function CheckoutPage() {
 
           {/* Right Summary & Payment Execution Buttons */}
           <div className="bg-white border border-zinc-200/80 rounded-2xl p-6 shadow-subtle space-y-6">
-            <h3 className="text-sm font-extrabold text-zinc-900">Order Items</h3>
+            <h3 className="text-sm text-zinc-900">Order Items</h3>
 
             <div className="space-y-2 text-xs">
-              {!quote && <p className="font-mono text-zinc-500 animate-pulse">Calculating total...</p>}
+              {!quote && <p className="font-mono text-zinc-500">Calculating total...</p>}
               {quote?.lines.map((line) => (
                 <div key={line.productId} className="flex items-center justify-between text-zinc-700">
                   <span className="truncate pr-2">
@@ -401,7 +401,7 @@ export default function CheckoutPage() {
                 </div>
               )}
 
-              <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-sm font-black text-zinc-900">
+              <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-sm text-zinc-900">
                 <span>Total Amount</span>
                 <span>{quote ? formatINR(quote.total) : '—'}</span>
               </div>
@@ -411,7 +411,7 @@ export default function CheckoutPage() {
               <button
                 onClick={handlePay}
                 disabled={isProcessing || !quote}
-                className="w-full py-3.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <CreditCard className="w-4 h-4" />
                 {isProcessing ? 'Processing Payment...' : quote ? `Pay ${formatINR(quote.total)}` : 'Pay'}

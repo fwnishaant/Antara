@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShoppingBag, LayoutDashboard, Sparkles, Terminal, ArrowRight } from 'lucide-react';
+import { ShoppingBag, LayoutDashboard, Terminal, ArrowRight } from 'lucide-react';
 import { Logo } from '@/components/common/Logo';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { recordExposure } from '@/lib/api/arm';
@@ -23,7 +23,7 @@ export const Navbar: React.FC = () => {
   }, [isStorePage]);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md font-sans">
+    <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 font-sans">
       <DemoBanner />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -91,7 +91,6 @@ export const Navbar: React.FC = () => {
             href="/dashboard"
             className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-sm transition-all"
           >
-            <Sparkles className="w-3.5 h-3.5 text-teal-200" />
             Launch Dashboard
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>

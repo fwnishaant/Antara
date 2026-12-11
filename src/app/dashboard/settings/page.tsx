@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Settings, ShieldCheck, Sliders, Key, CreditCard, Sparkles, RefreshCw } from 'lucide-react';
+import { Settings, ShieldCheck, Sliders, Key, CreditCard, RefreshCw } from 'lucide-react';
 import { useApi } from '@/lib/api/hooks';
 import { apiSend } from '@/lib/api/client';
 import { useRole } from '@/lib/api/useRole';
@@ -48,8 +48,8 @@ export default function SettingsDashboardPage() {
             <Settings className="w-4 h-4" />
             <span>Platform Configuration & API Governance</span>
           </div>
-          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
-            ANTARA Settings & Credentials
+          <h1 className="text-2xl text-zinc-900 dark:text-zinc-100 tracking-tight">
+            Antara Settings & Credentials
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
             Configure AI execution mode, governance levels, Razorpay keys, and webhook integration endpoints.
@@ -74,7 +74,6 @@ export default function SettingsDashboardPage() {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-teal-600" />
               AI Agent Execution Mode
             </h3>
             <p className="text-xs text-zinc-500 mt-0.5">
@@ -126,7 +125,6 @@ export default function SettingsDashboardPage() {
 
           <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Sparkles className="w-5 h-5 text-indigo-600" />
               <div>
                 <span className="font-bold text-zinc-900 dark:text-zinc-100 block">
                   LLM Provider Credentials

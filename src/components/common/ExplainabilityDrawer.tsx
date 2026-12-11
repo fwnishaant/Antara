@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Sparkles, HelpCircle, CheckCircle2, TrendingUp, ShieldAlert, ArrowUpRight } from 'lucide-react';
+import { X, HelpCircle, CheckCircle2, TrendingUp, ShieldAlert, ArrowUpRight } from 'lucide-react';
 import { AgentAction, type AiCallLog, type DecisionMeta } from '@/types';
 import { formatINR, formatDate } from '@/lib/utils';
 import { apiGet } from '@/lib/api/client';
@@ -64,7 +64,7 @@ function DecisionPanel({ decision }: { decision: DecisionMeta | undefined }) {
                 ['Model output', log.rawOutput ?? '(no model call: rules answered)'],
               ].map(([label, text]) => (
                 <div key={label}>
-                  <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">{label}</span>
+                  <span className="text-[10px] text-zinc-500 font-bold">{label}</span>
                   <pre className="mt-1 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 text-[11px] whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
                     {text}
                   </pre>
@@ -93,7 +93,7 @@ export const ExplainabilityDrawer: React.FC<ExplainabilityDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden font-sans">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/40 transition-opacity" onClick={onClose} />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
         <div className="w-screen max-w-md bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 shadow-2xl p-6 overflow-y-auto flex flex-col justify-between">
@@ -102,7 +102,6 @@ export const ExplainabilityDrawer: React.FC<ExplainabilityDrawerProps> = ({
             <div className="flex items-center justify-between pb-4 border-b border-zinc-100 dark:border-zinc-800">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400">
-                  <Sparkles className="w-4 h-4 stroke-[2]" />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
@@ -122,10 +121,10 @@ export const ExplainabilityDrawer: React.FC<ExplainabilityDrawerProps> = ({
             {/* Main Action Overview */}
             <div className="mt-6 space-y-4">
               <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                <span className="text-[10px] font-bold text-teal-700 dark:text-teal-400">
                   {action.agentName}
                 </span>
-                <h4 className="text-base font-extrabold text-zinc-900 dark:text-zinc-100 mt-1">
+                <h4 className="text-base text-zinc-900 dark:text-zinc-100 mt-1">
                   {action.title}
                 </h4>
                 <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-1 leading-relaxed">
@@ -137,7 +136,7 @@ export const ExplainabilityDrawer: React.FC<ExplainabilityDrawerProps> = ({
 
               {/* Rationale & Signals */}
               <div className="space-y-3">
-                <h5 className="text-xs font-bold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider flex items-center gap-1.5">
+                <h5 className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
                   <HelpCircle className="w-3.5 h-3.5 text-zinc-500" />
                   Why did the agent decide this?
                 </h5>
@@ -164,19 +163,19 @@ export const ExplainabilityDrawer: React.FC<ExplainabilityDrawerProps> = ({
               {/* Performance Metrics Grid */}
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-                  <span className="text-[10px] text-zinc-500 font-medium uppercase tracking-wider block">
+                  <span className="text-[10px] text-zinc-500 font-medium block">
                     Agent Confidence{action.decision?.source === 'llm' ? ' (model-reported)' : ''}
                   </span>
-                  <span className="text-lg font-black text-teal-600 dark:text-teal-400 mt-0.5 block">
+                  <span className="text-lg text-teal-600 dark:text-teal-400 mt-0.5 block">
                     {action.confidence}%
                   </span>
                 </div>
 
                 <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-                  <span className="text-[10px] text-zinc-500 font-medium uppercase tracking-wider block">
+                  <span className="text-[10px] text-zinc-500 font-medium block">
                     Expected Revenue
                   </span>
-                  <span className="text-lg font-black text-zinc-900 dark:text-zinc-100 mt-0.5 block">
+                  <span className="text-lg text-zinc-900 dark:text-zinc-100 mt-0.5 block">
                     {formatINR(action.expectedRevenue)}
                   </span>
                 </div>
@@ -192,7 +191,7 @@ export const ExplainabilityDrawer: React.FC<ExplainabilityDrawerProps> = ({
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-emerald-500/20 text-xs">
                   <span className="text-zinc-600 dark:text-zinc-400">Attributed Incremental Revenue:</span>
-                  <span className="font-extrabold text-emerald-700 dark:text-emerald-400">
+                  <span className="text-emerald-700 dark:text-emerald-400">
                     {formatINR(action.attributedRevenue)}
                   </span>
                 </div>
