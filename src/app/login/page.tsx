@@ -1,9 +1,10 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, Loader2, LogIn } from 'lucide-react';
 import { ApiError, apiSend } from '@/lib/api/client';
+import { prefetchPage } from '@/lib/api/prefetch';
 
 /** Only same-site dashboard paths are allowed as the post-login destination (no open redirect). */
 function safeNext(next: string | null): string {
@@ -18,12 +19,20 @@ function LoginForm() {
   const [busy, setBusy] = useState<'merchant' | 'demo' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // A first visit otherwise pays a serverless cold start for the sign-in and again for each
+  // dashboard read. Wake those functions and load the dashboard's code while the visitor reads.
+  useEffect(() => {
+    router.prefetch(next);
+    void fetch('/api/auth/demo', { cache: 'no-store' }).catch(() => undefined);
+  }, [router, next]);
+
   const go = async (kind: 'merchant' | 'demo') => {
     setBusy(kind);
     setError(null);
     try {
       if (kind === 'merchant') await apiSend('/api/auth/login', 'POST', { email, password });
       else await apiSend('/api/auth/demo', 'POST');
+      prefetchPage(next); // start the dashboard reads now, in parallel with the page change
       router.replace(next);
       router.refresh();
     } catch (err) {
