@@ -56,10 +56,10 @@ export function ReportPreview() {
             return (
               <div
                 key={r.name}
-                className={`grid grid-cols-1 items-center gap-2 py-4 sm:grid-cols-[180px_1fr_170px] sm:gap-4 ${i ? 'border-t border-ink/10' : ''}`}
+                className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 py-4 lg:grid-cols-[180px_1fr_170px] ${i ? 'border-t border-ink/10' : ''}`}
               >
                 <span className="text-sm font-normal">{r.name}</span>
-                <div className="relative h-7" aria-hidden>
+                <div className="relative order-last col-span-2 h-7 lg:order-none lg:col-span-1" aria-hidden>
                   <span className="absolute inset-x-0 top-1/2 h-px bg-ink/15" />
                   <span className="absolute top-0.5 bottom-0.5 w-px bg-ink" style={{ left: `${g.zero}%` }} />
                   <motion.span
@@ -79,7 +79,7 @@ export function ReportPreview() {
                     transition={{ duration: 0.4, delay: 1.1 + i * 0.12 }}
                   />
                 </div>
-                <span className="font-mono text-[13px] text-zinc-600 sm:text-right">
+                <span className="text-right font-mono text-[13px] text-zinc-600">
                   <span className="text-ink">{r.text}</span> {r.range}
                 </span>
               </div>
