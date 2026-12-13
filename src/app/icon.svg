@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- Antara ("difference"): one disc split in two, the right half lifted. The holdout and the AI group. -->
+  <rect width="32" height="32" rx="7.5" fill="#131311"/>
+  <path d="M15 8.5a9 9 0 0 0 0 18z" fill="#ffffff"/>
+  <path d="M17 5.5a9 9 0 0 1 0 18z" fill="#ffffff"/>
+</svg>
