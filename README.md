@@ -6,7 +6,7 @@
 Antara puts AI shopping agents into a store and then measures, with a live A/B holdout, whether
 they actually raise conversion and order value.
 
-[![Live demo](https://img.shields.io/badge/Live_demo-e8a33d?style=for-the-badge)](https://antara-nu-coral.vercel.app)
+[![Live demo](https://img.shields.io/badge/Live_demo-131311?style=for-the-badge)](https://antara-nu-coral.vercel.app)
 [![Architecture](https://img.shields.io/badge/Architecture-2a2f36?style=for-the-badge)](docs/ARCHITECTURE.md)
 [![Roadmap](https://img.shields.io/badge/Roadmap-2a2f36?style=for-the-badge)](docs/ROADMAP.md)
 [![CI](https://github.com/fwnishaant/Antara/actions/workflows/ci.yml/badge.svg)](https://github.com/fwnishaant/Antara/actions/workflows/ci.yml)
