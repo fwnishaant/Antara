@@ -55,8 +55,11 @@ h1, h2, h3 {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
+/* `backwards`, not `both`: a fill that outlives the animation keeps a transform on the wrapper,
+   which makes it the containing block for every position: fixed descendant (the shop's assistant
+   button and panel ended up placed against the whole page instead of the screen). */
 .page-enter {
-  animation: page-enter 420ms var(--ease) both;
+  animation: page-enter 420ms var(--ease) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
